@@ -16,3 +16,6 @@ export type { Amount, Component, MoneyError, Paise } from './money.ts';
 export { parsePaise, addPaise, parseAmount, parseComponent, formatAmount } from './money.ts';
 export type { Total } from './totals.ts';
 export { sumComponents, parseTotal, strictlyCheaper } from './totals.ts';
+
+export type { Evidence, EvidenceError, Labelled } from './evidence.ts';
+export { parseEvidence, describeBasis, ageAt, combineAges, parseLabelled, describeLabel } from './evidence.ts';

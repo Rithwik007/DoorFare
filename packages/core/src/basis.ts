@@ -14,3 +14,7 @@ export function parseSource(basis: unknown, source: unknown): Result<Source, Sou
   if (source === 'scenario:edit' && basis !== 'estimated') return fail('scenario_basis');
   return ok(Object.freeze({ basis, source }));
 }
+
+export function amountKind(basis: Basis): 'estimated' | 'missing' | 'exact' {
+  return basis === 'estimated' || basis === 'missing' ? basis : 'exact';
+}

@@ -1,4 +1,4 @@
-import { parseSource } from './basis.ts';
+import { amountKind, parseSource } from './basis.ts';
 import type { Basis, SourceError } from './basis.ts';
 import { fail, hasFields, ok } from './result.ts';
 import type { Result } from './result.ts';
@@ -77,9 +77,7 @@ export function parseComponent(input: unknown): Result<Component, MoneyError> {
   if (!ref.ok) return ref;
   const amount = parseAmount(input.amount);
   if (!amount.ok) return amount;
-  const basis = ref.value.basis;
-  const expected = basis === 'estimated' || basis === 'missing' ? basis : 'exact';
-  if (amount.value.kind !== expected) return fail('amount_basis');
+  if (amount.value.kind !== amountKind(ref.value.basis)) return fail('amount_basis');
   return ok(Object.freeze({ name, ...ref.value, amount: amount.value }));
 }
 

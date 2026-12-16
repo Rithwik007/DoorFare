@@ -72,7 +72,7 @@ export function renderService(t: ServiceInstant): Result<ServiceReading, TimeErr
   return ok(Object.freeze({ ...reading(date.value, parts.remainder), dayOffset: parts.days, label }));
 }
 
-export function parseObservation(input: unknown): Result<Observation, TimeError> {
+export function parseObservation(input: unknown): Result<Observation, 'observation_shape' | 'epoch_integer'> {
   if (!hasFields(input, 'epochSeconds')) return fail('observation_shape');
   const n = input.epochSeconds;
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || Object.is(n, -0)) return fail('epoch_integer');
