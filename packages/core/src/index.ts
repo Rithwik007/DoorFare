@@ -10,3 +10,9 @@ export {
   parseService, parseEdit, align, compareInstants, addSeconds, subtractSeconds,
   canTransfer, renderService, parseObservation, renderObservation
 } from './time.ts';
+
+export type { Basis } from './basis.ts';
+export type { Amount, Component, MoneyError, Paise } from './money.ts';
+export { parsePaise, addPaise, parseAmount, parseComponent, formatAmount } from './money.ts';
+export type { Total } from './totals.ts';
+export { sumComponents, parseTotal, strictlyCheaper } from './totals.ts';
