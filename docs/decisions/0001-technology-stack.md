@@ -1,6 +1,6 @@
 # 0001 · Technology stack for DoorFare
 
-**Status** — proposed, awaiting decision by Rithwik
+**Status** — accepted
 
 **Scope** — Milestone 1 (Stages 0–2), the later passenger interface and Stage 4 tracking. This record authorises no framework, package, data import, schema or product work. No stack has been selected.
 
@@ -72,3 +72,18 @@ Android-first brings the actual device, accessibility, local data and restart te
 **Recommendation for Rithwik’s decision.** If a disconnected browser is acceptable, B with a small local schedule search is the shortest path to a defensible result using current skills. Keep the API out of the critical offline action. Defer OTP until a comparison justifies its cost. C is viable if a laptop demonstration is accepted and a Python backend is an explicit priority.
 
 **Strongest objection.** The plan explicitly calls for a real Android screen. If the first user must reopen the journey in airplane mode on Android and the web interface has no long-term audience, B creates disposable UI and a future second implementation of the most important rule. In that case the staged form of A deserves priority. Rithwik has not selected an option.
+
+## Decision
+
+**Accepted by Rithwik on 17 December 2026.** This section supersedes the proposal language above. The comparison remains as it was when the options were open.
+
+1. **Option B.** Use a portable TypeScript core and Node 24. React and a Node API come later. Milestone 1 excludes a database, OpenTripPlanner, Python and Android. Reconsider native Android at Stage 4.
+2. **Offline client.** Stage 2 includes a self-contained browser page that works after a cold start with the network disabled. No location access of any kind, GPS, live provider calls or machine learning. The full passenger interface belongs to Stage 3.
+3. **Objective.** Among feasible journeys prefer earliest arrival at the final door. Break ties by fewer changes, then lower total cost, then later required leave time. Show the earliest qualifying onward departure separately. See [0002](0002-domain-rules.md).
+4. **Privacy.** Retain the recorded coordinates in the private repository. Require rights and privacy review before publishing any code, data or demonstration.
+
+**Strongest objection.** Native Android could require replacing the web UI and porting the offline calculation, storage and tests. Platform-independent TypeScript is portable between Node and browsers. Direct Kotlin reuse is unproven. Retain reviewed cases to test parity if Android is adopted.
+
+### Development tool for this decision
+
+Pin [TypeScript 5.9.3](https://registry.npmjs.org/typescript/5.9.3) as the sole external development dependency (Apache-2.0). [Node 24.16 type stripping](https://nodejs.org/download/release/v24.16.0/docs/api/typescript.html) executes erasable syntax without checking types. The compiler enforces strict static checks with no output. Use the [built-in test runner](https://nodejs.org/download/release/v24.16.0/docs/api/test.html). No runtime dependency, test framework, transpiler or browser install is required for the scaffold.
