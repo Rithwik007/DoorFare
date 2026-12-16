@@ -1,0 +1,20 @@
+{
+  "operator": "TGSRTC",
+  "source": "https://www.tgsrtcbus.in/",
+  "from": "Hyderabad",
+  "to": "Bengaluru",
+  "journey_date_label": "16 Dec'26 Wednesday",
+  "observed_utc": "2026-12-15T21:12:02.599Z",
+  "service": "8207",
+  "route": "HNK-BNGL",
+  "departure": "17:30",
+  "arrival": "04:30",
+  "listed_paise": 97000,
+  "displayed_seats": 30,
+  "boarding": "MGBS - 17:30",
+  "alighting": "KEMPEGOWDA BS - 04:30",
+  "elapsed_ms": 11757,
+  "method": "public page, visible DOM only",
+  "checkout_total_paise": null,
+  "booking_status": "not attempted"
+}

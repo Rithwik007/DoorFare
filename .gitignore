@@ -1,0 +1,90 @@
+# Node and generated output
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+dist/
+out/
+.next/
+.vite/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+*.log
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# JVM, Gradle and Android
+.gradle/
+.kotlin/
+build/
+target/
+*.class
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Editors and OS metadata
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+~$*
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local configuration and secrets
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases and sidecars
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.mv.db
+pgdata/
+postgres-data/
+
+# Browser profiles, sessions and saved authentication
+*profile*/
+*session*/
+*user-data*/
+*userdata*/
+**/User Data/
+.playwright/
+playwright/.auth/
+.auth/
+storageState*.json
+storage-state*.json
+*cookie*.json
+cookies.txt
+playwright-report/
+test-results/

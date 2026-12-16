@@ -1,0 +1,114 @@
+# DoorFare implementation plan
+
+Engineering sequence for the first corridor, 16 December 2026. Start with one reliable trip calculation and a small interface that a traveller can actually use. Add more coverage only after each component passes its checks.
+
+## 1. What to build first
+
+**Start with the data and the calculation.** Draw the result and active-trip screens on paper first to decide what users need. Then implement one end-to-end example, from a known request through the planner to a real Android screen. The remaining screens and the live provider checks can follow independently.
+
+| Stage | Deliverable and exit test |
+|---|---|
+| 0. Evidence and scope | Keep only the sanitised observations and offline test cases. Run T01–T10. Mark the browser experiment as research. Validate data rights separately. |
+| 1. Journey contracts | Create plan, leg, price and evidence types. Document a versioned request and response. Verify overnight times, missing fares and duplicate edits in unit tests. |
+| 2. First working trip | Route Punjagutta to CHRIST using a pinned data sample. Return the stop pair, walking times, fare breakdown, leave time and one backup. Prove the 04:30 versus 04:37 change. |
+| 3. Passenger interface | Connect the result to search, save, ticket state, edit and offline view. Verify a friend’s lift, a walk-up rider and a locked ticket on a phone. |
+| 4. Network and tracking | Import supported services. Match live observations, degrade gracefully and reconcile after losing coverage. Replay the seven samples in the evidence file. |
+| 5. Field pilot | Run actual trips, compare predictions and measure decisions. Evaluate the optional operator adapter separately from the routing release. |
+| 6. Learning and expansion | Train only with usable observations. Add each new mode behind its own data checks. Keep the old baseline deployable. |
+
+First milestone ends when someone can change their arrival time, see the next viable bus and understand the change with the network disabled. No model training is needed for this milestone.
+
+---
+
+## 2. Build the routing service
+
+**Data import.** Start with [Hyderabad Metro](https://hmrl.co.in/open-data/), [TGSRTC open data](https://tgsrtc.telangana.gov.in/open-data), the [community intercity supplement](https://github.com/reclaimchennai/tgsrtc) and the [BMTC dataset](https://github.com/Vonter/bmtc-gtfs). Record licence, attribution, source, hash and validity separately. Official open-data terms do not automatically cover booking results or community additions.
+
+**Prepare the graph.** Import stops, times, exceptions, fare rules, platforms and shapes into a staging schema. Use provider-scoped stop keys. Mark ambiguous duplicates for review. Reject broken references and impossible stop ordering. Quarantine implausible intervals and retain the last healthy graph. The [GTFS reference](https://gtfs.org/documentation/schedule/reference/) allows times over 24 hours. Keep service day plus seconds since midnight until final rendering.
+
+**Route in three parts.** Use OpenTripPlanner for city legs and a small corridor table for intercity trips. For each eligible dated service, enumerate permitted stop pairs in order. Check reservations and reporting rules. Compute the earliest onward arrival with required walking and waiting. For an arrive-by query, work backwards to the latest safe feeder, then replay forward. Drop combinations that violate constraints and keep useful differences in cost, arrival, changes and walking. Merge duplicate outcomes.
+
+## Worked acceptance case
+
+**Assumptions.** One adult. Leave the mall around 16:00. Metro departure 16:15, MGBS 16:29. The 17:30 intercity bus arrives next morning. The mapped walk inside the Bengaluru transfer area was about 612 metres. Allow 15 minutes in total, including walking. Field-check actual bays.
+
+**Expected output.** At 04:30, the earliest eligible departure in the tested subset is 04:45. At 04:37, it becomes 04:55 and reaches the stop at 05:19. Allow about three more minutes to Gate 1. At 05:00, the same filters select 347-C at 05:15. Label every result scheduled. A gate arrival does not establish that the campus is open.
+
+---
+
+## 3. Define interfaces and the passenger experience
+
+Build the following interfaces as proposed internal contracts. A journey ID must belong to the requesting device or account. The phone can keep a local itinerary without creating an account.
+
+| Interface | Input, response and check |
+|---|---|
+| POST /plans | Place IDs, dates, constraints and party size. Return alternatives, per-leg evidence, coverage and warnings. Retain all-day dates across midnight. |
+| PATCH /plans/{id} | Revision, edit ID and changed leg. Recalculate dependent timings and return a preview. Reject stale revisions. Require acceptance to save it. |
+| POST /lookups | One allowed seller, route, date and service. Return listed amount, timestamp and count, or a typed unavailable result. Keep disabled pending source review. |
+| GET /progress/{id} | Dated trip key and last observation ID. Return last fix, source age, match quality and optional stop estimates. Do not accept arbitrary tracking targets. |
+| Local journey events | Start, board, advance, pause, resume, end and delete. Save a revision and sequence number. Replaying events must leave the same trip state. |
+
+## Screen order
+
+**Search and results.** Two places, day, leave or arrive preference and optional constraints. Put the arrival day, leave time, full cost basis, walking distance and critical change on the first screen. Show alternate stops and why another option lost. Explain uncovered modes.
+
+**Plan and ticket.** Use a timeline with one editable row per leg. Allow “Friend dropping me” with meeting pin and time. A lock badge explains what stays fixed. Return from the provider to a neutral booking prompt. Accept one explicitly shared ticket and show a confirmation screen before importing. Never scan an inbox.
+
+**Travel.** Make the next action the largest text. Show the next stop and direction above a compact map or ordered list. Put “Change my ride”, “I’m here” and “Stop sharing location” within reach. Use large targets, screen-reader labels and a text-only offline view. Avoid rerouting alerts when the recommended action is unchanged.
+
+---
+
+## 4. Implement location and recovery
+
+**Phone first during travel.** Start optional navigation from a visible screen. Follow [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions) and current foreground service rules. Explain why a location is needed, handle approximate access and test screen lock, loss of signal and battery saver. No permission means the stop list and manual progress still work.
+
+**Keep a small route on the device.** Save the dated route shape, ordered stop IDs, cumulative distance, scheduled offsets, planned exit and the nearest backup service. Keep the last reliable point and time, recent movement, last confirmed stop and next candidate. Persist the journey state across restart. Remove location observations at trip end. Avoid downloading public map tiles for offline storage without [permitted tile access](https://operations.osmfoundation.org/policies/tiles/).
+
+## Decision sequence for every observation
+
+**1. Validate.** Reject an older timestamp, implausible jump, wrong date or direction. Read fix time independently of feed publication time. A repeated fix never refreshes its age. Keep the rider’s location separate from the vehicle.
+
+**2. Match.** Use [GTFS Realtime](https://gtfs.org/documentation/realtime/reference/) trip identity first. Otherwise project the recent GPS fixes onto nearby route segments. Score distance to the shape, direction and progress from the previous stop. Check repeated stops by sequence. Ask the rider when two branches fit. Never broadcast one phone as the operator’s bus.
+
+**3. Lose and recover.** With a lost trip link, only infer for a short window if the same vehicle has a fresh and plausible fix. Cache the last point if all measurements stop. Mark future stops as scheduled. On reconnection require a current matching trip and plausible movement before restoring the feed label. End the inference immediately on conflicting evidence.
+
+**4. Replan.** Add the transfer allowance to the later credible arrival. Find an eligible departure at or after that time. Alert once when the plan changes. A reserved leg stays locked even when a different service would be faster. An at-risk connection triggers a decision, never an automatic purchase.
+
+---
+
+## 5. Keep price checks independent
+
+**Begin with the operator.** Reproduce the public query in research/check-8207.cjs only when appropriate. [Playwright locators](https://playwright.dev/docs/locators) use the visible browser controls. A fixed sequence can check a fare without paying for an AI call on every search. For a new provider, inspect its own access terms before attempting any integration.
+
+| Failure | Product response |
+|---|---|
+| Search widget loads late | Validate selected cities and date before sending the query. One bounded interaction retry is enough. A blank form is a failed check. |
+| Page layout or service changes | Stop when a row is missing, ambiguous or on a different day. Suppress old counts. Offer the provider link. |
+| Price range or multiple vehicle classes | Keep the class, unit and range only if the provider identifies them. Otherwise show “Check fare”. No automatic minimum. |
+| Challenge, login, rate limit or policy change | Stop the worker. No retry through another identity. Disable that adapter and continue planning. |
+| Operator link opened | Keep purchase status unknown. Never infer a sale from page navigation or a falling seat count. |
+
+**Deployment gate.** The research script opens an isolated browser locally. A public implementation would need an allowed integration, a fixed host and path list, outbound network isolation, a process deadline, no stored session, bounded concurrency and operator-specific rate limits. Only pass a city pair, date and service. Exclude GPS points, names, IDs and payment data. Reject user-supplied URLs. Treat all webpage text as data.
+
+**Fallbacks.** Return schedule results immediately. If permitted, refresh the requested quote separately and stamp the time. After expiry omit seats. Never reuse another passenger’s personalised fare. An independent fare table needs its own source and date. An external link and manual ticket entry remain usable if this worker never launches.
+
+---
+
+## 6. Measure before training
+
+**Arrival time model.** Begin with scheduled arrival and a second baseline that carries the last observed delay forward. With sufficient past runs, calculate median remaining time by segment and departure window. Train a candidate such as CatBoost to predict remaining seconds from progress, time of day, recent speed, previous delay, stop dwell and data age. Exclude any measurements made after prediction time.
+
+**Labels and tests.** Use validated stop arrivals. Retain source and uncertainty. Mark missing outcomes as unlabelled. Split whole journeys by date and evaluate new service days separately. Report median and 90th-percentile absolute errors, prediction interval coverage and missed connections at 15, 30 and 60 minutes ahead. Reject a model that improves average error while making critical transfers worse. Roll back to the better baseline when coverage drops.
+
+**Fare model.** Defer training. Collect voluntary, de-identified examples with city, mode, route distance, duration, time band and party size. Separate quotes from final paid fares. Compare a city tariff or median baseline with a quantile model. Return a range only for supported cases. Use held-out dates to check interval coverage and error. Never predict live seats, private discounts or a named provider’s current price.
+
+## Validate before expanding
+
+| Test group | Proposed decision rule |
+|---|---|
+| Data and routing | Reject impossible stop order, wrong service day and unverified pickup. Every case in A01–A07 must pass. |
+| Passenger pilot | Collect 20 paired journey plans and at least five accompanied or volunteered journeys with consent. Measure planning time, wrong stops, actual walks, missed connections and confidence in the next action. |
+| Release | Block release on a changed ticket, false booking confirmation, leaked location, silent stale inventory or inaccessible emergency controls. Disable any unreliable integration independently. |
+| Expansion | Test another service and neighborhood before a new corridor. Add rail only with a timetable, stop model, entitlement rules and an independently evaluated live source. |
+
+The sample sizes are initial learning goals. They cannot establish citywide accuracy. Publish measured results with coverage and dates, including failed trips and unknown outcomes.

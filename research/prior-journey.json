@@ -1,0 +1,654 @@
+{
+  "title": "DoorFare | Hyderabad to Bengaluru | 8207",
+  "timezone": "Asia/Kolkata",
+  "scope": "One adult, one way, schedule replay plus separate live samples. No booking, checkout, physical journey or observed final arrival.",
+  "booking": {
+    "source": "https://www.tgsrtcbus.in/",
+    "checked_date": "2026-12-15",
+    "method": "Operator website, Hyderabad to Bengaluru, 16 December, General Public, View seats, MGBS to Kempegowda BS. No seat selected.",
+    "service": 8207,
+    "class": "Super Luxury non-AC 2+2",
+    "date": "2026-12-16",
+    "date_at_drop": "2026-12-17",
+    "boarding": "MGBS 17:30",
+    "drop": "KEMPEGOWDA BS 04:30",
+    "other_drop": "HEBBAL OPP TO PS 04:10",
+    "listed_paise": 97000,
+    "displayed_seats": 30,
+    "checked_out": false
+  },
+  "first_leg": {
+    "from": "Street by Next Galleria Mall, Panjagutta",
+    "to": "MGBS Arm A",
+    "metro": "PUN1 to MGB1, Red line to LB Nagar",
+    "trip": "WK_169003",
+    "departure": "16:15:17",
+    "arrival": "16:29:12",
+    "fare_paise": 4000,
+    "timetable_url": "https://github.com/nexleg/hmrl-gtfs",
+    "fare_rule": "PUN to MGB_R",
+    "enter_station_allowance_min": 15
+  },
+  "intercity_static": {
+    "source": "https://maps.reclaim.city/gtfs/tgsrtc.zip",
+    "feed_version": "20260901",
+    "trip": "tgc-761099",
+    "route": "tgc-8207-super-luxury",
+    "service": "daily",
+    "mgbs": "17:30",
+    "hebbal_next_day": "04:23",
+    "kempegowda_next_day": "04:37",
+    "fare_available": false
+  },
+  "live_sources": {
+    "observed_service_date": "2026-12-15",
+    "vehicle": "https://maps.reclaim.city/tgsrtc/rt/vehicle_positions.json",
+    "eta": "https://maps.reclaim.city/tgsrtc/rt/trip_updates.json",
+    "bmtc": "https://maps.reclaim.city/bengaluru/rt/trip_updates.json",
+    "source_notes": "Reclaim City. Each sample matches by tripId. The same vehicle appeared without the trip association later. Vehicle identifiers omitted."
+  },
+  "live_tgsrtc": [
+    {
+      "position_feed_time": "2026-12-15T22:45:53+05:30",
+      "eta_feed_time": "2026-12-15T22:45:53+05:30",
+      "positions": 6659,
+      "network_updates": 60,
+      "exact_trip_position_matches": 1,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": [
+        {
+          "fix": "2026-12-15T22:42:40+05:30",
+          "position": {
+            "latitude": 15.74202,
+            "longitude": 78.01057,
+            "bearing": 206,
+            "speed": 18.055555
+          },
+          "age_seconds": 193
+        }
+      ]
+    },
+    {
+      "position_feed_time": "2026-12-15T22:46:44+05:30",
+      "eta_feed_time": "2026-12-15T22:46:44+05:30",
+      "positions": 6643,
+      "network_updates": 65,
+      "exact_trip_position_matches": 1,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": [
+        {
+          "fix": "2026-12-15T22:45:51+05:30",
+          "position": {
+            "latitude": 15.71439,
+            "longitude": 77.99724,
+            "bearing": 216,
+            "speed": 20.555555
+          },
+          "age_seconds": 53
+        }
+      ]
+    },
+    {
+      "position_feed_time": "2026-12-15T22:48:36+05:30",
+      "eta_feed_time": "2026-12-15T22:48:36+05:30",
+      "positions": 6598,
+      "network_updates": 67,
+      "exact_trip_position_matches": 1,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": [
+        {
+          "fix": "2026-12-15T22:45:51+05:30",
+          "position": {
+            "latitude": 15.71439,
+            "longitude": 77.99724,
+            "bearing": 216,
+            "speed": 20.555555
+          },
+          "age_seconds": 165
+        }
+      ]
+    },
+    {
+      "position_feed_time": "2026-12-15T22:49:46+05:30",
+      "eta_feed_time": "2026-12-15T22:49:46+05:30",
+      "positions": 6573,
+      "network_updates": 68,
+      "exact_trip_position_matches": 0,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": []
+    },
+    {
+      "position_feed_time": "2026-12-15T22:50:15+05:30",
+      "eta_feed_time": "2026-12-15T22:50:15+05:30",
+      "positions": 6569,
+      "network_updates": 67,
+      "exact_trip_position_matches": 0,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": []
+    },
+    {
+      "position_feed_time": "2026-12-15T22:52:39+05:30",
+      "eta_feed_time": "2026-12-15T22:52:39+05:30",
+      "positions": 6520,
+      "network_updates": 65,
+      "exact_trip_position_matches": 0,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": []
+    },
+    {
+      "position_feed_time": "2026-12-15T22:53:49+05:30",
+      "eta_feed_time": "2026-12-15T22:53:49+05:30",
+      "positions": 6499,
+      "network_updates": 61,
+      "exact_trip_position_matches": 0,
+      "exact_trip_updates": 0,
+      "same_vehicle_in_feed": true,
+      "trip_gps": []
+    }
+  ],
+  "walking": {
+    "walkstart": {
+      "metres": 20.5,
+      "seconds": 16.5,
+      "snap_distance_m": [
+        5.3,
+        4.2
+      ]
+    },
+    "walkmet": {
+      "metres": 92.3,
+      "seconds": 74,
+      "snap_distance_m": [
+        0.3,
+        2.4
+      ]
+    },
+    "walkkbs": {
+      "metres": 611.6,
+      "seconds": 489,
+      "snap_distance_m": [
+        48.9,
+        11.3
+      ]
+    },
+    "walkend": {
+      "metres": 214.4,
+      "seconds": 171.5,
+      "snap_distance_m": [
+        0.5,
+        3.4
+      ]
+    }
+  },
+  "live_bmtc": {
+    "eta_feed_time": "2026-12-15T22:46:50+05:30",
+    "route_updates_KBS_3A": 18,
+    "service_dates": [
+      "20261215"
+    ]
+  },
+  "walk_sources": {
+    "attribution": "© OpenStreetMap contributors. OpenStreetMap pedestrian routing via routing.openstreetmap.de. Approximate outdoor segments only, no indoor navigation or proof of access.",
+    "walkstart": "https://routing.openstreetmap.de/routed-foot/route/v1/driving/78.4506403,17.4291160;78.4507538,17.4289675?overview=false&steps=true",
+    "walkmet": "https://routing.openstreetmap.de/routed-foot/route/v1/driving/78.4846781,17.3793931;78.484229,17.378880?overview=false&steps=true",
+    "walkkbs": "https://routing.openstreetmap.de/routed-foot/route/v1/driving/77.573899,12.976814;77.57141,12.97751?overview=false&steps=true",
+    "walkend": "https://routing.openstreetmap.de/routed-foot/route/v1/driving/77.60660,12.93646;77.606312,12.9363509?overview=false&steps=true"
+  },
+  "bmtc_date": "2026-12-17",
+  "bmtc_source": "https://maps.reclaim.city/gtfs/bengaluru.zip",
+  "bmtc_dataset": "https://github.com/Vonter/bmtc-gtfs",
+  "bmtc_feed_version": "20261109",
+  "checked_earlier_drop": {
+    "origin": "Hebbal 04:10",
+    "nearby_radius_m": 700,
+    "nearby_stops": 11,
+    "gate_radius_m": 500,
+    "destination_stops": 5,
+    "first_direct_after_drop": "10:31:15 KIA-7 from Canara Bank Hebbala",
+    "scope": "Thursday schedule only. Connections with transfers, other stop radii and ride-hailing excluded."
+  },
+  "onward": {
+    "origin": "ZL5yEBlN at Kempegowda",
+    "destination": "1QLRUn2a Muneshwara Devasthana then walk to CHRIST Central Campus Gate 1",
+    "minimum_transfer_min": 15,
+    "route_method": "Earliest scheduled arrival for a direct trip with a matched 3500-paise fare for each integer delay between 0 and 210 minutes from 04:30. One row retained per selected trip. This is a subset, not the entire schedule.",
+    "fields": [
+      "depart",
+      "arrive",
+      "route",
+      "fare_paise",
+      "trip_id",
+      "service_id",
+      "route_id",
+      "headsign"
+    ],
+    "selected_options": [
+      [
+        "04:45:00",
+        "05:09:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:0UgXVrtU",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "04:55:00",
+        "05:19:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:xBhJU0Aw",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "05:00:00",
+        "05:23:25",
+        "356-M",
+        3500,
+        "RcNBEMSU:A5vDtF1H",
+        "days:1111111",
+        "BMTC:80641d7b2ad7",
+        "Anekal"
+      ],
+      [
+        "05:05:00",
+        "05:29:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:PCrpMES1",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "05:10:00",
+        "05:34:09",
+        "KBS-3C",
+        3500,
+        "uIgM0Y81:EgKJ9tWt",
+        "days:1111111",
+        "BMTC:768ed1bdc754",
+        "Chandapura"
+      ],
+      [
+        "05:15:00",
+        "05:35:33",
+        "347-C KBS-LMG-CKBR",
+        3500,
+        "8Ni61KGd:vbNE9Szx",
+        "days:1111111",
+        "BMTC:4beab5f1410c",
+        "Chikka Beguru"
+      ],
+      [
+        "05:20:00",
+        "05:40:33",
+        "352-B",
+        3500,
+        "sieXgD3w:CoqaJEyg",
+        "days:1111111",
+        "BMTC:224034de094e",
+        "Mahadeshwara Badavane"
+      ],
+      [
+        "05:25:00",
+        "05:44:53",
+        "346-C",
+        3500,
+        "Z9pftX6S:UQloX7jL",
+        "days:1111111",
+        "BMTC:ef6cddfcde93",
+        "Rayasandra Circle"
+      ],
+      [
+        "05:30:00",
+        "05:50:33",
+        "346-M KBS-GLH",
+        3500,
+        "q2B7c0ee:K0yAekCB",
+        "days:1111111",
+        "BMTC:f0c6287d78e7",
+        "Gollahalli Electronic City"
+      ],
+      [
+        "05:35:00",
+        "05:54:53",
+        "359-A",
+        3500,
+        "oQSNh4yG:cxM0hCDz",
+        "days:1111111",
+        "BMTC:940ef6c83e3b",
+        "Ali Bommasandra"
+      ],
+      [
+        "05:40:00",
+        "06:03:25",
+        "356-M",
+        3500,
+        "RcNBEMSU:H07EJ7HW",
+        "days:1111111",
+        "BMTC:80641d7b2ad7",
+        "Anekal"
+      ],
+      [
+        "05:45:00",
+        "06:04:53",
+        "343-B",
+        3500,
+        "DclFyUZr:vBfQtFqg",
+        "days:1111111",
+        "BMTC:fa287a7a1fc3",
+        "Beguru Lake"
+      ],
+      [
+        "05:50:00",
+        "06:09:53",
+        "352-A",
+        3500,
+        "MZPtD36L:uZmdUDug",
+        "days:1111111",
+        "BMTC:0120efe6ba8c",
+        "Hennagara"
+      ],
+      [
+        "05:55:00",
+        "06:15:33",
+        "351-H KBS-SGA",
+        3500,
+        "U5hK5tji:91TrMirJ",
+        "days:1111111",
+        "BMTC:c4765e91422a",
+        "Singena Agrahara"
+      ],
+      [
+        "06:00:00",
+        "06:19:53",
+        "351-J",
+        3500,
+        "vbDyqbkH:hyHnwA6v",
+        "days:1111111",
+        "BMTC:0c66352b4e10",
+        "Handenahalli Attibele"
+      ],
+      [
+        "06:05:00",
+        "06:24:53",
+        "343-B",
+        3500,
+        "DclFyUZr:Vchh5lki",
+        "days:1111111",
+        "BMTC:fa287a7a1fc3",
+        "Beguru Lake"
+      ],
+      [
+        "06:10:00",
+        "06:29:53",
+        "KBS-3F",
+        3500,
+        "0HfWq9PE:sDBOel3S",
+        "days:1111111",
+        "BMTC:9214ef8a5cf6",
+        "Attibele"
+      ],
+      [
+        "06:15:00",
+        "06:35:33",
+        "350-D KBS-SPN",
+        3500,
+        "fCtiRbwJ:ikW1t241",
+        "days:1111111",
+        "BMTC:70071240e8b7",
+        "Sampige Nagara"
+      ],
+      [
+        "06:20:00",
+        "06:40:33",
+        "352-B",
+        3500,
+        "sieXgD3w:IodfjH47",
+        "days:1111111",
+        "BMTC:224034de094e",
+        "Mahadeshwara Badavane"
+      ],
+      [
+        "06:25:00",
+        "06:49:10",
+        "342-F",
+        3500,
+        "7pFZczan:QIYwtgS0",
+        "days:1111111",
+        "BMTC:e3f79795b09e",
+        "Sarjapura"
+      ],
+      [
+        "06:30:00",
+        "06:49:53",
+        "343-L",
+        3500,
+        "tqQFymMw:vx5xdCeQ",
+        "days:1111111",
+        "BMTC:6c5045d92912",
+        "Hongasandra MICO Layout"
+      ],
+      [
+        "06:35:00",
+        "06:54:53",
+        "348",
+        3500,
+        "n0X19Z3P:LDqEN6Fm",
+        "days:1111111",
+        "BMTC:cfd179966063",
+        "Hosapalya Kudlu Gate"
+      ],
+      [
+        "06:40:00",
+        "06:59:53",
+        "168-E",
+        3500,
+        "OipKZNF3:UrE1TKXf",
+        "days:1111111",
+        "BMTC:a67b4b3a3633",
+        "Jai Bheema Nagara"
+      ],
+      [
+        "06:45:00",
+        "07:08:28",
+        "360-K",
+        3500,
+        "KwoVpHsr:A4mMjrPT",
+        "days:1111111",
+        "BMTC:b4b2aadd62d8",
+        "Attibele"
+      ],
+      [
+        "06:50:00",
+        "07:13:28",
+        "360-K",
+        3500,
+        "KwoVpHsr:2uS4iG5i",
+        "days:1111111",
+        "BMTC:b4b2aadd62d8",
+        "Attibele"
+      ],
+      [
+        "06:55:00",
+        "07:14:53",
+        "351-A",
+        3500,
+        "mPgC5lOX:lGTT8cwA",
+        "days:1111111",
+        "BMTC:9746a55db59a",
+        "Narayanaghatta"
+      ],
+      [
+        "07:00:00",
+        "07:19:53",
+        "KBS-3F",
+        3500,
+        "0HfWq9PE:ibcd5xBo",
+        "days:1111111",
+        "BMTC:9214ef8a5cf6",
+        "Attibele"
+      ],
+      [
+        "07:05:00",
+        "07:29:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:Z16doePx",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "07:10:00",
+        "07:29:53",
+        "346-E KBS-MLS",
+        3500,
+        "3SA5TmjT:Sw8of8dg",
+        "days:1111100",
+        "BMTC:013231e18af1",
+        "Mylasandra"
+      ],
+      [
+        "07:15:00",
+        "07:34:53",
+        "343-B",
+        3500,
+        "DclFyUZr:nfR9KJ82",
+        "days:1111111",
+        "BMTC:fa287a7a1fc3",
+        "Beguru Lake"
+      ],
+      [
+        "07:20:00",
+        "07:39:53",
+        "KBS-3F",
+        3500,
+        "0HfWq9PE:8WkpZFJ2",
+        "days:1111111",
+        "BMTC:9214ef8a5cf6",
+        "Attibele"
+      ],
+      [
+        "07:25:00",
+        "07:48:28",
+        "360-K",
+        3500,
+        "KwoVpHsr:Y8Qcvt8c",
+        "days:1111111",
+        "BMTC:b4b2aadd62d8",
+        "Attibele"
+      ],
+      [
+        "07:30:00",
+        "07:54:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:5Z6FKw2X",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "07:35:00",
+        "07:54:53",
+        "343-B",
+        3500,
+        "DclFyUZr:KWSVYJxb",
+        "days:1111111",
+        "BMTC:fa287a7a1fc3",
+        "Beguru Lake"
+      ],
+      [
+        "07:40:00",
+        "07:59:53",
+        "KBS-3F",
+        3500,
+        "0HfWq9PE:OqS5ybQz",
+        "days:1111111",
+        "BMTC:9214ef8a5cf6",
+        "Attibele"
+      ],
+      [
+        "07:45:00",
+        "08:08:28",
+        "360-K",
+        3500,
+        "KwoVpHsr:7aoDi7q8",
+        "days:1111111",
+        "BMTC:b4b2aadd62d8",
+        "Attibele"
+      ],
+      [
+        "07:50:00",
+        "08:09:53",
+        "KBS-3E FLY",
+        3500,
+        "jQu3S8bR:I4mYuXzh",
+        "days:1111100",
+        "BMTC:df94c2e48798",
+        "Electronic City Wipro Main Gate"
+      ],
+      [
+        "07:55:00",
+        "08:18:28",
+        "360-K",
+        3500,
+        "KwoVpHsr:byNlU4WR",
+        "days:1111111",
+        "BMTC:b4b2aadd62d8",
+        "Attibele"
+      ],
+      [
+        "08:00:00",
+        "08:19:53",
+        "KBS-3E FLY",
+        3500,
+        "jQu3S8bR:5dDEOREP",
+        "days:1111111",
+        "BMTC:df94c2e48798",
+        "Electronic City Wipro Main Gate"
+      ],
+      [
+        "08:05:00",
+        "08:24:53",
+        "168-E",
+        3500,
+        "OipKZNF3:AqYREf6B",
+        "days:1111111",
+        "BMTC:a67b4b3a3633",
+        "Jai Bheema Nagara"
+      ],
+      [
+        "08:10:00",
+        "08:34:08",
+        "KBS-3A",
+        3500,
+        "xYET4ybS:FhWAcG8B",
+        "days:1111111",
+        "BMTC:753815c4ffe6",
+        "Attibele"
+      ],
+      [
+        "08:15:00",
+        "08:34:53",
+        "KBS-3E FLY",
+        3500,
+        "jQu3S8bR:06Q1c9J5",
+        "days:1111100",
+        "BMTC:df94c2e48798",
+        "Electronic City Wipro Main Gate"
+      ]
+    ]
+  }
+}
