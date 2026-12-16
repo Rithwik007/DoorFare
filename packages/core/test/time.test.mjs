@@ -182,3 +182,35 @@ test('time: seeded arithmetic, alignment, ordering and format laws', () => {
     assert.ok(core.compareInstants(x,z)<=0 && core.compareInstants(z,x)>=0);
   }
 });
+
+test('time: validate the edit day even for callers without TypeScript', () => {
+  rejects(core.parseEdit('2100-02-29','04:37'),'invalid_day');
+  rejects(core.parseEdit(null,'04:37'),'day_format');
+});
+
+test('time: rendering endpoints and exact overflow by one second', () => {
+  const lo='0001-01-01', hi='9999-12-31';
+  const start=-62135596800-19800, last=253402300799-19800;
+  for(const [epochSeconds,date,hour,minute,second] of [[start,lo,0,0,0],[last,hi,23,59,59]]) {
+    const observation=value(core.parseObservation({epochSeconds}));
+    assert.deepEqual(value(core.renderObservation(observation)),{day:date,hour,minute,second});
+  }
+  for (const epochSeconds of [start-1,last+1])
+    rejects(core.renderObservation(value(core.parseObservation({epochSeconds}))),'day_range');
+  const end=core.addSeconds(instant(lo,'00:00'),sec(3652059*86400-1));
+  assert.equal(value(core.renderService(end)).day,hi);
+  assert.equal(core.compareInstants(end,instant(hi,'23:59:59')),0);
+  rejects(core.renderService(core.addSeconds(end,sec(1))),'day_range');
+  assert.equal(core.compareInstants(core.addSeconds(end,sec(1)),end),1);
+});
+
+test('time: unlimited hours remain exact beyond numeric precision with and without seconds', () => {
+  const hours='1'+'0'.repeat(30);
+  const n=elapsed(hours+':00');
+  assert.equal(wire(n),'3600'+'0'.repeat(30));
+  const later=instant(before,hours+':00:01');
+  assert.equal(core.formatElapsed(later.seconds),hours+':00:01');
+  assert.deepEqual(value(core.subtractSeconds(later,sec(1))).seconds,n);
+  assert.equal(core.canTransfer(instant(before,hours+':00'),sec(1),later),true);
+  assert.equal(core.canTransfer(instant(before,hours+':00'),sec(2),later),false);
+});

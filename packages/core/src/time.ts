@@ -21,11 +21,13 @@ export function parseService(input: unknown): Result<ServiceInstant, TimeError> 
   return ok(Object.freeze({ day: date.value, seconds: count.value }));
 }
 
-export function parseEdit(day: Day, input: unknown): Result<ServiceInstant, TimeError> {
+export function parseEdit(day: unknown, input: unknown): Result<ServiceInstant, TimeError> {
+  const date = parseDay(day);
+  if (!date.ok) return date;
   if (typeof input !== 'string' || !/^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/.test(input)) return fail('edit_format');
   if (Number(input.slice(0, 2)) >= 24) return fail('hour_range');
   const count = parseElapsed(input);
-  return count.ok ? ok(Object.freeze({ day, seconds: count.value })) : count;
+  return count.ok ? ok(Object.freeze({ day: date.value, seconds: count.value })) : count;
 }
 
 export function align(a: ServiceInstant, b: ServiceInstant) {
