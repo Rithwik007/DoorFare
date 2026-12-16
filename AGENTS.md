@@ -6,6 +6,15 @@ DoorFare helps people plan door-to-door journeys between Hyderabad and Bengaluru
 
 Stages 0 to 2: a person can change their arrival time, see the next viable bus and understand the change with the network disabled. No machine learning, no GPS, no live provider calls.
 
+## Accepted scope
+
+- Follow [decision 0001](docs/decisions/0001-technology-stack.md), [domain rules 0002](docs/decisions/0002-domain-rules.md) and [Milestone 1](docs/milestone-1.md). They resolve the open questions in the Stage 0 review and matrix for this milestone.
+- Option B uses a pure TypeScript core on Node 24 with no Node-only or DOM APIs in library code. React and a Node API come later. No database, OpenTripPlanner, Python or Android in Milestone 1. Reconsider native Android at Stage 4.
+- The Stage 2 client is a static, disconnected browser page, including a cold reopen. No location access of any kind. The full passenger interface stays in Stage 3.
+- Among feasible journeys prefer earliest final-door arrival, then fewer changes, lower total cost and later required leave time. Show earliest qualifying onward departure as secondary information.
+- Retain the recorded research coordinates in this private repository. Publishing requires a rights and privacy review first. Do not publish the repository, sample or demo without clearance.
+- Record every new decision in a new sequentially numbered Markdown file in `docs/decisions/`. Preserve prior decisions and link any superseded rule.
+
 ## Every task
 
 1. Read this file, the assigned task, the relevant Markdown requirements, traceability rows and decisions. Markdown is authoritative. Do only the assigned task, even if the next stage looks obvious.
@@ -32,7 +41,25 @@ Stages 0 to 2: a person can change their arrival time, see the next viable bus a
 
 ## Full test suite
 
-Run from the repository root in PowerShell with Node.js 24. The only suite at Stage 0 is offline. Add exact PowerShell commands here when a later task creates another suite.
+Use PowerShell from the repository root with Node.js 24 and npm. For a fresh checkout install exactly the lockfile with lifecycle scripts disabled. This setup may contact the npm registry on an empty cache.
+
+```powershell
+npm.cmd ci --ignore-scripts --no-audit --no-fund
+```
+
+With the compiler already cached, the clean reinstall can also run offline.
+
+```powershell
+npm.cmd ci --offline --ignore-scripts --no-audit --no-fund
+```
+
+Run **the full suite** after each change.
+
+```powershell
+npm.cmd --offline test
+```
+
+This runs strict core type checking followed by Node test discovery, including the core smoke test and T01–T10. Use test filenames matching Node discovery and verify expected counts. No browser, server or network is required. The following focused check covers research only.
 
 ```powershell
 node --test --test-reporter=spec research/check-8207.test.cjs

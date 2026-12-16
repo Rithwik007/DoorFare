@@ -36,3 +36,17 @@ I checked the [OpenAI skills catalogue](https://github.com/openai/skills/tree/49
 | Accessibility | [Compose accessibility testing](https://developer.android.com/develop/ui/compose/accessibility/testing), [axe-core](https://github.com/dequelabs/axe-core) | Choose checks when the client exists. Include manual TalkBack or browser reader testing of the next action and freshness. No accessibility tooling installed. |
 
 The technology proposal and its trade-offs are in [decision 0001](decisions/0001-technology-stack.md). No other downloaded skill or plugin was installed.
+
+## Task 2 · Tooling after the stack decision
+
+[Decision 0001](decisions/0001-technology-stack.md) now accepts Option B. Node 24 and its built-in test runner handle local execution. TypeScript 5.9.3 is the only new development dependency. The existing verification checklist was reused locally. No additional skills were installed.
+
+| Candidate | Reconsider when | Reason to defer |
+|---|---|---|
+| React and Vite | Stage 3 passenger interface | Stage 2 must open a local file without a server. The current task has no UI. |
+| Express or another Node API framework | A later task requires a network API | The offline core runs in process. |
+| ESLint and a formatter | A concrete consistency problem appears | No additional enforcement tool is required for the single smoke constant. |
+| Third-party test framework or browser automation | A future test needs capabilities beyond the native runner or manual network panel | The current suite uses Node only. Any later browser tooling must stay outside product code and must never contact an operator. |
+| Database, OpenTripPlanner or Android SDK | Stage 4 scope and routing review | Milestone 1 explicitly excludes these. |
+
+These are candidates only. Apply the dependency review rule before adding any of them.
