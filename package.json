@@ -1,0 +1,16 @@
+{
+  "name": "doorfare",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "packages/core"
+  ],
+  "scripts": {
+    "test": "tsc --project packages/core/tsconfig.json && node --test --test-reporter=spec"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
