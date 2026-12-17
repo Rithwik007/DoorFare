@@ -27,14 +27,23 @@ export const defaults = Object.freeze({
   reservation: Object.freeze({ state: 'unknown', source: 'policy:unspecified', observedAt: null })
 });
 
-export function parseReservation(input: unknown): Result<Reservation, ReservationError> {
+// Recognise the syntax of a deferred request without accepting that state on a leg.
+export type LockRequest = Readonly<{ state: ReservationState; source: string; observedAt: Observation | null }>;
+export function readReservation(input: unknown): Result<LockRequest, ReservationError> {
   if (!record(input) || !hasFields(input, 'state','source','observedAt')) return fail('reservation_shape');
   const { state } = input;
   if (!member(reservations, state)) return fail('reservation_state');
-  if (state === 'provider_verified') return fail('provider_verification_deferred');
   const ref = key(input.source, 'policy', 'sample');
   if (!ref.ok) return ref;
   const observed = input.observedAt === null ? ok(null) : parseObservation(input.observedAt);
   if (!observed.ok) return observed;
   return ok(Object.freeze({ state, source: ref.value, observedAt: observed.value }));
+}
+
+export function parseReservation(input: unknown): Result<Reservation, ReservationError> {
+  const parsed = readReservation(input);
+  if (!parsed.ok) return parsed;
+  const { state, source, observedAt } = parsed.value;
+  if (state === 'provider_verified') return fail('provider_verification_deferred');
+  return ok(Object.freeze({ state, source, observedAt }));
 }

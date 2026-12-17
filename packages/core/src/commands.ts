@@ -5,15 +5,15 @@ import { parseLegId, parseRequestId } from './keys.ts';
 import type { LegId, RequestId } from './keys.ts';
 import { fail, hasFields, ok } from './result.ts';
 import type { Result } from './result.ts';
-import { parseReservation } from './states.ts';
-import type { Reservation } from './states.ts';
+import { readReservation } from './states.ts';
+import type { LockRequest } from './states.ts';
 import { list, natural, record } from './wire.ts';
 
 export type Replacement = Readonly<{ legId: LegId; replacement: Leg }>;
 type Operation =
   | { op: 'create'; legs: readonly Leg[] }
   | { op: 'replaceLeg' } & Replacement
-  | { op: 'lockLeg'; legId: LegId; reservation: Reservation };
+  | { op: 'lockLeg'; legId: LegId; reservation: LockRequest };
 export type Payload = Readonly<Operation & { expectedRevision: number }>;
 type Command = Readonly<{ requestId: RequestId; payload: Payload }>;
 export type CommandError = JourneyError | 'command_shape' | 'operation' | 'expected_revision'
@@ -37,10 +37,10 @@ export function readCommand(input: unknown): Result<Command, CommandError> {
   const { op, expectedRevision } = input;
   if (!natural(expectedRevision)) return fail('expected_revision');
   const fields = ['journeyId','requestId','expectedRevision','op'];
+  const request = id.value;
   function command(payload: Payload) {
     return ok(Object.freeze({ requestId: request, payload: Object.freeze(payload) }));
   }
-  const request = id.value;
   switch (op) {
     case 'create': {
       if (!hasFields(input, ...fields, 'legs')) return fail('command_shape');
@@ -62,7 +62,7 @@ export function readCommand(input: unknown): Result<Command, CommandError> {
       if (!hasFields(input, ...fields, 'legId','reservation')) return fail('command_shape');
       const leg = parseLegId(input.legId);
       if (!leg.ok) return leg;
-      const reservation = parseReservation(input.reservation);
+      const reservation = readReservation(input.reservation);
       if (!reservation.ok) return reservation;
       return command({ op, expectedRevision, legId: leg.value, reservation: reservation.value });
     }

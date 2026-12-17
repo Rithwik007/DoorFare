@@ -27,7 +27,7 @@ export type Leg = Readonly<{
 export type LegError = TimeError | EvidenceError | IdentityError | MoneyError | ReservationError
   | 'leg_shape' | 'mode' | 'progress_state' | 'tracking_state' | 'cost_required' | 'leg_order'
   | 'identity_required' | 'identity_forbidden' | 'identity_operator' | 'identity_day'
-  | 'identity_endpoints' | LockError;
+  | 'identity_endpoints' | 'scenario_time_forbidden' | 'scenario_cost_forbidden' | LockError;
 
 function readIdentity(raw: unknown, transit: boolean): Result<Identity | null, LegError> {
   if (!transit) return raw === null ? ok(null) : fail('identity_forbidden');
@@ -67,6 +67,8 @@ export function parseLeg(input: unknown): Result<Leg, LegError> {
   if (!departure.ok) return departure;
   const arrival = readTime(input.arrival);
   if (!arrival.ok) return arrival;
+  if (departure.value?.evidence.source === 'scenario:edit' || arrival.value?.evidence.source === 'scenario:edit')
+    return fail('scenario_time_forbidden');
   const start = departure.value?.value, end = arrival.value?.value;
   if (identity?.kind === 'verified') {
     if (identity.operator !== provider.value) return fail('identity_operator');
@@ -78,6 +80,7 @@ export function parseLeg(input: unknown): Result<Leg, LegError> {
   if (input.cost === null && mode !== 'walk') return fail('cost_required');
   const cost = input.cost === null ? ok(null) : parseComponent(input.cost);
   if (!cost.ok) return cost;
+  if (cost.value?.source === 'scenario:edit') return fail('scenario_cost_forbidden');
   const reservation = parseReservation(input.reservation);
   if (!reservation.ok) return reservation;
   const fields = {
