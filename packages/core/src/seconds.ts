@@ -83,3 +83,12 @@ export function splitSeconds(time: Seconds): Readonly<{ days: number; remainder:
 export function elapsedBetween(start: number, end: number): Seconds | null {
   return start > end ? null : wrap(BigInt(end) - BigInt(start));
 }
+
+// Keep exact duration arithmetic inside the Seconds abstraction.
+export function durationText(s: Seconds): string {
+  const minutes = s[magnitude] / 60n, rest = s[magnitude] % 60n;
+  const words = [];
+  if (minutes) words.push(String(minutes) + (minutes === 1n ? ' minute' : ' minutes'));
+  if (rest) words.push(rest === 1n ? 'one second' : String(rest) + ' seconds');
+  return words.join(' ') || 'zero seconds';
+}

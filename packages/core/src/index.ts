@@ -55,3 +55,10 @@ export { plan } from './planner.ts';
 export type { Candidate } from './planner.ts';
 export { assembleSample } from './assembly.ts';
 export type { Assessment } from './transfer.ts';
+
+export { durationText } from './seconds.ts';
+export type { Plan as PlanResult } from './explain.ts';
+export { sourceName, explainSources, explainConnection, explainBackup, comparePlans,
+  fareEquation, arrivalError } from './explain.ts';
+export type { ReplayView } from './replay-view.ts';
+export { replayView, renderReplay } from './replay-view.ts';
