@@ -44,3 +44,7 @@ export type { Sample, SampleError, Onward } from './sample.ts';
 export { weekday } from './calendar.ts';
 export type { Weekday } from './calendar.ts';
 export { checkCalendar } from './availability.ts';
+
+export type { Reading } from './readings.ts';
+export { firstMile } from './first-mile.ts';
+export { resolveArrival } from './arrival.ts';
