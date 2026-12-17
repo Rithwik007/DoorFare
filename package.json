@@ -8,9 +8,10 @@
     "packages/core"
   ],
   "scripts": {
-    "test": "tsc --project packages/core/tsconfig.json && node --test --test-reporter=spec"
+    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/core/tsconfig.test.json && node --test --test-reporter=spec"
   },
   "devDependencies": {
+    "@types/node": "24.10.1",
     "typescript": "5.9.3"
   }
 }
