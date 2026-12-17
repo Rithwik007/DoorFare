@@ -22,3 +22,6 @@ export { parseEvidence, describeBasis, ageAt, combineAges, parseLabelled, descri
 
 export type { JourneyId, LegId, RequestId, PlaceKey, IdError } from './keys.ts';
 export { parseJourneyId, parseLegId, parseRequestId, parsePlaceKey } from './keys.ts';
+
+export type { Verified, Incomplete, Identity, IdentityError } from './identity.ts';
+export { parseVerified, parseIncomplete, identityKey, verifiedKey } from './identity.ts';
