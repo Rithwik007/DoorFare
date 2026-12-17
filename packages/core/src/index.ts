@@ -37,3 +37,6 @@ export type { Lock, LockError } from './lock.ts';
 export type { CommandError } from './commands.ts';
 export type { Session, Response } from './session.ts';
 export { newSession, applyCommand, preview } from './session.ts';
+
+export { parseSample } from './sample.ts';
+export type { Sample, SampleError, Onward } from './sample.ts';

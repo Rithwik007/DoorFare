@@ -1,0 +1,699 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "commit": "fd09208",
+    "priorSha256": "165aa816e605f165f78ad55444f026467c6343b949f64ca020a6910ff23f2b3d",
+    "observedSha256": "f915c7d3ef6f7b7a09c66a0174a0505c51b2490e3264efadf76080d82d3afc6a"
+  },
+  "aliases": [
+    {
+      "key": "sample:metro_trip",
+      "file": "prior-journey.json",
+      "pointer": "/first_leg"
+    },
+    {
+      "key": "sample:listing_8207",
+      "file": "observed-8207.json",
+      "pointer": ""
+    },
+    {
+      "key": "sample:static_8207",
+      "file": "prior-journey.json",
+      "pointer": "/intercity_static"
+    },
+    {
+      "key": "sample:transfer",
+      "file": "prior-journey.json",
+      "pointer": "/onward/minimum_transfer_min"
+    },
+    {
+      "key": "sample:walk_start",
+      "file": "prior-journey.json",
+      "pointer": "/walking/walkstart"
+    },
+    {
+      "key": "sample:walk_metro",
+      "file": "prior-journey.json",
+      "pointer": "/walking/walkmet"
+    },
+    {
+      "key": "sample:walk_transfer",
+      "file": "prior-journey.json",
+      "pointer": "/walking/walkkbs"
+    },
+    {
+      "key": "sample:walk_end",
+      "file": "prior-journey.json",
+      "pointer": "/walking/walkend"
+    },
+    {
+      "key": "sample:onward_00",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/0"
+    },
+    {
+      "key": "sample:onward_01",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/1"
+    },
+    {
+      "key": "sample:onward_02",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/2"
+    },
+    {
+      "key": "sample:onward_03",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/3"
+    },
+    {
+      "key": "sample:onward_04",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/4"
+    },
+    {
+      "key": "sample:onward_05",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/5"
+    },
+    {
+      "key": "sample:onward_06",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/6"
+    },
+    {
+      "key": "sample:onward_07",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/7"
+    },
+    {
+      "key": "sample:onward_08",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/8"
+    },
+    {
+      "key": "sample:onward_09",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/9"
+    },
+    {
+      "key": "sample:onward_10",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/10"
+    },
+    {
+      "key": "sample:onward_11",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/11"
+    },
+    {
+      "key": "sample:onward_12",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/12"
+    },
+    {
+      "key": "sample:onward_13",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/13"
+    },
+    {
+      "key": "sample:onward_14",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/14"
+    },
+    {
+      "key": "sample:onward_15",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/15"
+    },
+    {
+      "key": "sample:onward_16",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/16"
+    },
+    {
+      "key": "sample:onward_17",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/17"
+    },
+    {
+      "key": "sample:onward_18",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/18"
+    },
+    {
+      "key": "sample:onward_19",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/19"
+    },
+    {
+      "key": "sample:onward_20",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/20"
+    },
+    {
+      "key": "sample:onward_21",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/21"
+    },
+    {
+      "key": "sample:onward_22",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/22"
+    },
+    {
+      "key": "sample:onward_23",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/23"
+    },
+    {
+      "key": "sample:onward_24",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/24"
+    },
+    {
+      "key": "sample:onward_25",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/25"
+    },
+    {
+      "key": "sample:onward_26",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/26"
+    },
+    {
+      "key": "sample:onward_27",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/27"
+    },
+    {
+      "key": "sample:onward_28",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/28"
+    },
+    {
+      "key": "sample:onward_29",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/29"
+    },
+    {
+      "key": "sample:onward_30",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/30"
+    },
+    {
+      "key": "sample:onward_31",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/31"
+    },
+    {
+      "key": "sample:onward_32",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/32"
+    },
+    {
+      "key": "sample:onward_33",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/33"
+    },
+    {
+      "key": "sample:onward_34",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/34"
+    },
+    {
+      "key": "sample:onward_35",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/35"
+    },
+    {
+      "key": "sample:onward_36",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/36"
+    },
+    {
+      "key": "sample:onward_37",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/37"
+    },
+    {
+      "key": "sample:onward_38",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/38"
+    },
+    {
+      "key": "sample:onward_39",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/39"
+    },
+    {
+      "key": "sample:onward_40",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/40"
+    },
+    {
+      "key": "sample:onward_41",
+      "file": "prior-journey.json",
+      "pointer": "/onward/selected_options/41"
+    }
+  ],
+  "places": {
+    "start": "place:street_next_galleria",
+    "pun": "place:pun1",
+    "mgb": "place:mgb1",
+    "terminal": "place:mgbs_arm_a",
+    "drop": "place:kempegowda_drop",
+    "origin": "place:kempegowda_bmtc",
+    "stop": "place:muneshwara_devasthana",
+    "gate": "place:christ_central_gate_1"
+  },
+  "day": "2026-12-16",
+  "dropDay": "2026-12-17",
+  "entry": 900,
+  "allowance": 900,
+  "walks": {
+    "start": 16.5,
+    "metro": 74,
+    "transfer": 489,
+    "end": 171.5
+  },
+  "metro": {
+    "identity": {
+      "kind": "incomplete",
+      "reference": "sample:metro_trip",
+      "absent": [
+        "operator",
+        "day",
+        "route",
+        "direction",
+        "stops",
+        "board",
+        "alight"
+      ]
+    },
+    "departure": "16:15:17",
+    "arrival": "16:29:12",
+    "fare": 4000
+  },
+  "intercity": {
+    "identity": {
+      "kind": "incomplete",
+      "reference": "sample:listing_8207",
+      "absent": [
+        "trip",
+        "direction",
+        "stops",
+        "board",
+        "alight"
+      ]
+    },
+    "departure": "17:30:00",
+    "listing": "102600",
+    "timetable": "103020",
+    "observedAt": {
+      "epochSeconds": 1797369122
+    },
+    "fare": 97000,
+    "displayedSeatsUnverified": 30
+  },
+  "onward": [
+    {
+      "alias": "sample:onward_00",
+      "day": "2026-12-17",
+      "departure": "04:45:00",
+      "arrival": "05:09:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_01",
+      "day": "2026-12-17",
+      "departure": "04:55:00",
+      "arrival": "05:19:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_02",
+      "day": "2026-12-17",
+      "departure": "05:00:00",
+      "arrival": "05:23:25",
+      "route": "356-M",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_03",
+      "day": "2026-12-17",
+      "departure": "05:05:00",
+      "arrival": "05:29:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_04",
+      "day": "2026-12-17",
+      "departure": "05:10:00",
+      "arrival": "05:34:09",
+      "route": "KBS-3C",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_05",
+      "day": "2026-12-17",
+      "departure": "05:15:00",
+      "arrival": "05:35:33",
+      "route": "347-C KBS-LMG-CKBR",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_06",
+      "day": "2026-12-17",
+      "departure": "05:20:00",
+      "arrival": "05:40:33",
+      "route": "352-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_07",
+      "day": "2026-12-17",
+      "departure": "05:25:00",
+      "arrival": "05:44:53",
+      "route": "346-C",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_08",
+      "day": "2026-12-17",
+      "departure": "05:30:00",
+      "arrival": "05:50:33",
+      "route": "346-M KBS-GLH",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_09",
+      "day": "2026-12-17",
+      "departure": "05:35:00",
+      "arrival": "05:54:53",
+      "route": "359-A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_10",
+      "day": "2026-12-17",
+      "departure": "05:40:00",
+      "arrival": "06:03:25",
+      "route": "356-M",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_11",
+      "day": "2026-12-17",
+      "departure": "05:45:00",
+      "arrival": "06:04:53",
+      "route": "343-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_12",
+      "day": "2026-12-17",
+      "departure": "05:50:00",
+      "arrival": "06:09:53",
+      "route": "352-A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_13",
+      "day": "2026-12-17",
+      "departure": "05:55:00",
+      "arrival": "06:15:33",
+      "route": "351-H KBS-SGA",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_14",
+      "day": "2026-12-17",
+      "departure": "06:00:00",
+      "arrival": "06:19:53",
+      "route": "351-J",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_15",
+      "day": "2026-12-17",
+      "departure": "06:05:00",
+      "arrival": "06:24:53",
+      "route": "343-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_16",
+      "day": "2026-12-17",
+      "departure": "06:10:00",
+      "arrival": "06:29:53",
+      "route": "KBS-3F",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_17",
+      "day": "2026-12-17",
+      "departure": "06:15:00",
+      "arrival": "06:35:33",
+      "route": "350-D KBS-SPN",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_18",
+      "day": "2026-12-17",
+      "departure": "06:20:00",
+      "arrival": "06:40:33",
+      "route": "352-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_19",
+      "day": "2026-12-17",
+      "departure": "06:25:00",
+      "arrival": "06:49:10",
+      "route": "342-F",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_20",
+      "day": "2026-12-17",
+      "departure": "06:30:00",
+      "arrival": "06:49:53",
+      "route": "343-L",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_21",
+      "day": "2026-12-17",
+      "departure": "06:35:00",
+      "arrival": "06:54:53",
+      "route": "348",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_22",
+      "day": "2026-12-17",
+      "departure": "06:40:00",
+      "arrival": "06:59:53",
+      "route": "168-E",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_23",
+      "day": "2026-12-17",
+      "departure": "06:45:00",
+      "arrival": "07:08:28",
+      "route": "360-K",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_24",
+      "day": "2026-12-17",
+      "departure": "06:50:00",
+      "arrival": "07:13:28",
+      "route": "360-K",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_25",
+      "day": "2026-12-17",
+      "departure": "06:55:00",
+      "arrival": "07:14:53",
+      "route": "351-A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_26",
+      "day": "2026-12-17",
+      "departure": "07:00:00",
+      "arrival": "07:19:53",
+      "route": "KBS-3F",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_27",
+      "day": "2026-12-17",
+      "departure": "07:05:00",
+      "arrival": "07:29:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_28",
+      "day": "2026-12-17",
+      "departure": "07:10:00",
+      "arrival": "07:29:53",
+      "route": "346-E KBS-MLS",
+      "fare": 3500,
+      "mask": "days:1111100"
+    },
+    {
+      "alias": "sample:onward_29",
+      "day": "2026-12-17",
+      "departure": "07:15:00",
+      "arrival": "07:34:53",
+      "route": "343-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_30",
+      "day": "2026-12-17",
+      "departure": "07:20:00",
+      "arrival": "07:39:53",
+      "route": "KBS-3F",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_31",
+      "day": "2026-12-17",
+      "departure": "07:25:00",
+      "arrival": "07:48:28",
+      "route": "360-K",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_32",
+      "day": "2026-12-17",
+      "departure": "07:30:00",
+      "arrival": "07:54:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_33",
+      "day": "2026-12-17",
+      "departure": "07:35:00",
+      "arrival": "07:54:53",
+      "route": "343-B",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_34",
+      "day": "2026-12-17",
+      "departure": "07:40:00",
+      "arrival": "07:59:53",
+      "route": "KBS-3F",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_35",
+      "day": "2026-12-17",
+      "departure": "07:45:00",
+      "arrival": "08:08:28",
+      "route": "360-K",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_36",
+      "day": "2026-12-17",
+      "departure": "07:50:00",
+      "arrival": "08:09:53",
+      "route": "KBS-3E FLY",
+      "fare": 3500,
+      "mask": "days:1111100"
+    },
+    {
+      "alias": "sample:onward_37",
+      "day": "2026-12-17",
+      "departure": "07:55:00",
+      "arrival": "08:18:28",
+      "route": "360-K",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_38",
+      "day": "2026-12-17",
+      "departure": "08:00:00",
+      "arrival": "08:19:53",
+      "route": "KBS-3E FLY",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_39",
+      "day": "2026-12-17",
+      "departure": "08:05:00",
+      "arrival": "08:24:53",
+      "route": "168-E",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_40",
+      "day": "2026-12-17",
+      "departure": "08:10:00",
+      "arrival": "08:34:08",
+      "route": "KBS-3A",
+      "fare": 3500,
+      "mask": "days:1111111"
+    },
+    {
+      "alias": "sample:onward_41",
+      "day": "2026-12-17",
+      "departure": "08:15:00",
+      "arrival": "08:34:53",
+      "route": "KBS-3E FLY",
+      "fare": 3500,
+      "mask": "days:1111100"
+    }
+  ]
+}
