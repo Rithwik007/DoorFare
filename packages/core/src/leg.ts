@@ -4,6 +4,8 @@ import { parseIdentity } from './identity.ts';
 import type { Identity, IdentityError } from './identity.ts';
 import { key, parseLegId, parsePlaceKey } from './keys.ts';
 import type { LegId, PlaceKey } from './keys.ts';
+import { capture, parseSnapshot } from './lock.ts';
+import type { Lock, LockError } from './lock.ts';
 import { parseComponent } from './money.ts';
 import type { Component, MoneyError } from './money.ts';
 import { fail, hasFields, ok } from './result.ts';
@@ -20,12 +22,12 @@ type Timing = Labelled<ServiceInstant> | null;
 export type Leg = Readonly<{
   id: LegId; mode: Mode; provider: string; seller?: string | null; from: PlaceKey; to: PlaceKey;
   departure: Timing; arrival: Timing; identity: Identity | null; cost: Component | null;
-  reservation: Reservation; progress: Progress; tracking: Tracking; lock: null;
+  reservation: Reservation; progress: Progress; tracking: Tracking; lock: Lock | null;
 }>;
 export type LegError = TimeError | EvidenceError | IdentityError | MoneyError | ReservationError
   | 'leg_shape' | 'mode' | 'progress_state' | 'tracking_state' | 'cost_required' | 'leg_order'
   | 'identity_required' | 'identity_forbidden' | 'identity_operator' | 'identity_day'
-  | 'identity_endpoints' | 'lock_required' | 'lock_shape';
+  | 'identity_endpoints' | LockError;
 
 function readIdentity(raw: unknown, transit: boolean): Result<Identity | null, LegError> {
   if (!transit) return raw === null ? ok(null) : fail('identity_forbidden');
@@ -78,12 +80,23 @@ export function parseLeg(input: unknown): Result<Leg, LegError> {
   if (!cost.ok) return cost;
   const reservation = parseReservation(input.reservation);
   if (!reservation.ok) return reservation;
-  if (input.lock !== null) return fail('lock_shape');
-  if (reservation.value.state === 'ticket_imported' || reservation.value.state === 'user_says_booked')
-    return fail('lock_required');
-  return ok(Object.freeze({
+  const fields = {
     id: id.value, mode, provider: provider.value, ...(hasSeller ? { seller: seller.value } : {}),
     from: from.value, to: to.value, departure: departure.value, arrival: arrival.value,
-    identity, cost: cost.value, reservation: reservation.value, progress, tracking, lock: null
-  }));
+    identity, cost: cost.value, reservation: reservation.value, progress, tracking
+  };
+  const lock = parseSnapshot(input.lock, fields);
+  return lock.ok ? ok(Object.freeze({ ...fields, lock: lock.value })) : lock;
+}
+
+// Internal action for an explicit lock command. Only the session can commit it.
+export function lockLeg(raw: unknown, request: unknown): Result<Leg, LegError> {
+  const leg = parseLeg(raw);
+  if (!leg.ok) return leg;
+  if (leg.value.lock) return fail('already_locked');
+  const reservation = parseReservation(request);
+  if (!reservation.ok) return reservation;
+  const changed = { ...leg.value, reservation: reservation.value };
+  const lock = capture(changed);
+  return lock.ok ? ok(Object.freeze({ ...changed, lock: lock.value })) : lock;
 }

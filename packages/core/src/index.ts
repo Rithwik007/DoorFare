@@ -32,3 +32,4 @@ export type { Leg, LegError, Mode } from './leg.ts';
 export { parseLeg } from './leg.ts';
 export type { Journey, JourneyError } from './journey.ts';
 export { parseJourney, journeyTotal } from './journey.ts';
+export type { Lock, LockError } from './lock.ts';
