@@ -33,3 +33,7 @@ export { parseLeg } from './leg.ts';
 export type { Journey, JourneyError } from './journey.ts';
 export { parseJourney, journeyTotal } from './journey.ts';
 export type { Lock, LockError } from './lock.ts';
+
+export type { CommandError } from './commands.ts';
+export type { Session, Response } from './session.ts';
+export { newSession, applyCommand, preview } from './session.ts';
