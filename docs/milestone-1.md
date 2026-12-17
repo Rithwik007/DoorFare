@@ -1,20 +1,29 @@
 # Milestone 1 · Change the arrival and explain the next bus offline
 
-**Target for the end of Stage 2.** These are future acceptance checks. Task 2 supplies the rules and tooling only. The replay and page do not exist yet. A passing scaffold test is insufficient.
+**Target for the end of Stage 2.** Check 1 is implemented. The [coverage audit](milestone-1-coverage.md) names the mandatory R16 and A05-core tests. Checks 2 and 3 await the disconnected page.
 
-A reviewer with Node 24, the project dependencies already installed and the Stage 2 deliverables on disk should be able to perform the three checks below in under five minutes. The Stage 2 delivery must include a ready-to-open, self-contained `demo/doorfare.html` and a root `replay` script. These are agreed future locations. No setup or build should be necessary during review.
+A reviewer with Node 24, the project dependencies already installed and the Stage 2 deliverables on disk should be able to perform the three checks below in under five minutes. The Stage 2 delivery must include a ready-to-open, self-contained `demo/doorfare.html` and a root `replay` script. The root replay script is available now. No setup or build should be necessary during review.
 
 Use [0001](decisions/0001-technology-stack.md) and [0002](decisions/0002-domain-rules.md) for the decisions. Reference the original [prior journey](../research/prior-journey.json) and [observed listing](../research/observed-8207.json) at `fd09208`. All dates are in Asia/Kolkata. Results apply only to the private, pinned sample.
 
 ## Check 1 · Replay the journey in PowerShell (about one minute)
 
-Disable Wi-Fi and disconnect any wired network. From the DoorFare folder run the future Stage 2 command below.
+Disable Wi-Fi and disconnect any wired network. From the DoorFare folder run the offline command below.
 
 ```powershell
 npm.cmd --offline run replay
 ```
 
-Require a successful exit and readable results. Compare the output with these expectations.
+Require a successful exit and readable results. The first line of the tool’s output reports the passing check count. The table shows the default first, then the operator-time scenario. Whole-minute readings omit :00 seconds. The table below retains second-level expectations. For another scenario append `-- --arrival 04:30:01`. To see the same data as JSON, run `npm.cmd --offline --silent run replay -- --json`.
+
+Excerpt from the default explanation
+
+```text
+The operator listing shows 04:30 at Kempegowda; the static timetable shows 04:37. They differ by 7 minutes, so planning uses the later time, 04:37.  [scheduled · operator listing, scheduled · static timetable · age unknown]
+Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest.  [scheduled · static timetable, estimated · transfer allowance, scheduled · onward timetable reference · age unknown]
+```
+
+Compare the output with these expectations.
 
 - One adult leaves the street by Next Galleria Mall, Punjagutta, by **16:00:00 on 16 December 2026**. Allow 17 seconds for the street walk and 15 minutes for entry, with no spare second. Metro 16:15:17 → 16:29:12, then a 74-second walk. The reporting cut-off is unknown.
 - Service 8207, MGBS 17:30 → Kempegowda BS next day. Show the dated operator schedule and static timetable separately. Do not claim booking, entitlement or live seats.

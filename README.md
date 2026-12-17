@@ -2,7 +2,21 @@
 
 A traveller should be able to choose a trip once, keep the parts they have committed to and change the rest as the journey unfolds.
 
-**Project stage** — Decision record and initial requirements, 16 December 2026. These documents describe a proposed service. Only the isolated browser experiment and its offline checks exist today.
+**Stage 2** · The core and offline replay implement [Milestone 1, Check 1](docs/milestone-1.md). The disconnected browser page is pending.
+
+## Run the replay
+
+From the repository root in PowerShell, use Node 24 with the project dependencies installed. Disconnect from the network and run any of these commands.
+
+```powershell
+npm.cmd --offline run replay
+npm.cmd --offline run replay -- --arrival 04:30:01
+npm.cmd --offline --silent run replay -- --arrival 04:30 --json
+```
+
+The default command prints the number of [required checks](docs/milestone-1-coverage.md) passed, compares two arrivals at Kempegowda, then explains the journey and ₹1,045 indicative fare. At 04:30 the 04:45 departure qualifies. One second later the next recommendation is 04:55. The edit changes only that calculation. Use HH:MM or HH:MM:SS on 17 December 2026. Use npm’s silent option for JSON without npm’s own banner.
+
+This private comparison covers one adult and 42 retained onward options. It cannot establish boarding rights, reporting or terminal cut-offs, step-free access, current seats, checkout price or actual arrival. It makes no live request and performs no transaction.
 
 ## Read in this order
 

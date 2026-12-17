@@ -72,3 +72,12 @@ Start with `newSession()`. `applyCommand(session,input)` returns a Result contai
 - `assembleSample(sample, journeyId, requestId)` recomputes the recorded default and submits seven legs through create in a fresh session. It returns the session, journey, recomputed total and ordered fare records with observations and ages, plus the scope label and gaps. A hypothetical selection cannot be submitted. Existing command validation errors propagate.
 
 **SampleError** includes `sample_shape sample_version sample_provenance sample_alias sample_places sample_day sample_walk sample_metro sample_intercity sample_observation sample_row sample_time sample_fare sample_identity`. Calculation failures include `invalid_sample invalid_arrival arrival_sources calendar_unverified invalid_path missed_feeder missed_intercity transfer_walk_exceeds_allowance no_recorded_path` and relevant time, money and command codes. A time after the last retained option is a valid comparison with no recommendation.
+
+## Shared replay explanations
+
+[Decision 0007](decisions/0007-replay-and-explanations.md) covers wording and command behaviour. Use these pure functions from both the replay and the future page.
+
+- `replayView(sample, edit = null)` returns a Result containing a frozen `ReplayView` or the planner’s error. Read the two structured rows, selected case, status, comparison, label, unknowns, journey lines, fare lines and indicative paise or null. The first row is the default. The second uses the listing time unless the caller supplies an edit.
+- `renderReplay(view)` renders the table and the selected journey with LF line endings. The command separately reports the required test count. The public JSON adds `checksPassed` to the same view.
+- `PlanResult` is the successful value of `plan`. `explainSources(result)`, `explainConnection(sample,result)`, `explainBackup(result)` and `comparePlans(base,next)` expose the sentences individually. Use the same sample for all inputs. A missing comparison or inapplicable backup gives null.
+- `durationText(seconds)` speaks whole minutes and seconds. `sourceName(key)` returns a human label or null. `fareEquation(total)` uses the Money display and subtotal rules. `arrivalError(code)` explains a rejected arrival edit. Keep the prior successful value when an edit fails.
