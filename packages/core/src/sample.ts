@@ -4,7 +4,7 @@ import { parsePaise } from './money.ts';
 import { fail, hasFields, ok } from './result.ts';
 import type { Result } from './result.ts';
 import { aliases, count, onwardDay, onwardKey, places, provenance, reference, serviceDay, validPlaces } from './sample-contract.ts';
-import { MAX_WALK_SECONDS, seconds } from './seconds.ts';
+import { formatElapsed, MAX_WALK_SECONDS, seconds } from './seconds.ts';
 import { compareInstants, parseEdit, parseObservation, parseService, renderObservation, renderService } from './time.ts';
 import { list, natural, record } from './wire.ts';
 
@@ -72,6 +72,9 @@ function intercityRecord(raw: unknown) {
     const reading = renderService(instant);
     if (!reading.ok || reading.value.day !== onwardDay) return fail('sample_day');
   }
+  // D07 permits only these two approved times, even if another value renders on the right day.
+  if (formatElapsed(listing.value.seconds) !== '28:30:00'
+    || formatElapsed(timetable.value.seconds) !== '28:37:00') return fail('sample_time');
   const fare = parsePaise(raw.fare);
   if (!fare.ok || fare.value !== 97000) return fail('sample_fare');
   if (!record(raw.observedAt)) return fail('sample_observation');
@@ -145,10 +148,13 @@ class Seal {
 }
 Object.freeze(Seal);
 type Data = Extract<ReturnType<typeof decode>,{ok:true}>['value'];
-export type Sample = Readonly<Seal & Data>;
+export type Sample = Seal & Readonly<Data>;
 export type Onward = Sample['onward'][number];
 export const isSample = Seal.valid;
 export function parseSample(input: unknown): Result<Sample,SampleError> {
   const data = decode(input);
-  return data.ok ? ok(Object.freeze(Object.assign(new Seal(authority),data.value))) : data;
+  if (!data.ok) return data;
+  const checked = Object.assign(new Seal(authority),data.value);
+  Object.freeze(checked);
+  return ok(checked);
 }

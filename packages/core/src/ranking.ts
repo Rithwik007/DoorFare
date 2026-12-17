@@ -50,6 +50,7 @@ function collapse(paths: Path[]) {
   for (const group of grouped.values()) {
     const first = group[0];
     if (!first) continue;
+    if (group.some(p => p.trip !== first.trip)) return null;
     const evidence = new Set(group.map(({alias,...data}) => JSON.stringify(data)));
     if (evidence.size > 1) conflicts.push(Object.freeze({
       kind:'conflicting_evidence' as const, aliases:Object.freeze(group.map(p => p.alias))
@@ -90,7 +91,9 @@ export function rankPaths(raw: unknown) {
     seen.add(path.alias);
   }
   paths.sort((a,b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
-  const {unique,conflicts} = collapse(paths);
+  const collapsed = collapse(paths);
+  if (!collapsed) return fail('invalid_path');
+  const {unique,conflicts} = collapsed;
   unique.sort((a,b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
   const earliest = unique.reduce<Path|null>((best,p) =>
     !best || compareInstants(p.departure,best.departure) < 0 ? p : best,null);
