@@ -48,3 +48,10 @@ export { checkCalendar } from './availability.ts';
 export type { Reading } from './readings.ts';
 export { firstMile } from './first-mile.ts';
 export { resolveArrival } from './arrival.ts';
+
+export { assessConnection } from './transfer.ts';
+export { rankPaths } from './ranking.ts';
+export { plan } from './planner.ts';
+export type { Candidate } from './planner.ts';
+export { assembleSample } from './assembly.ts';
+export type { Assessment } from './transfer.ts';
