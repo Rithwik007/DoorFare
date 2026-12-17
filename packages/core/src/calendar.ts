@@ -63,3 +63,13 @@ export function shiftDay(day: Day, delta: unknown): Result<Day, CalendarError> {
   return parseDay(String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0')
     + '-' + String(remaining + 1).padStart(2, '0'));
 }
+
+const weekdays = Object.freeze(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] as const);
+export type Weekday = typeof weekdays[number];
+
+export function weekday(day: unknown): Result<Weekday, CalendarError> {
+  const valid = parseDay(day);
+  if (!valid.ok) return valid;
+  const name = weekdays[ordinal(valid.value) % 7];
+  return name === undefined ? fail('invalid_day') : ok(name);
+}

@@ -40,3 +40,7 @@ export { newSession, applyCommand, preview } from './session.ts';
 
 export { parseSample } from './sample.ts';
 export type { Sample, SampleError, Onward } from './sample.ts';
+
+export { weekday } from './calendar.ts';
+export type { Weekday } from './calendar.ts';
+export { checkCalendar } from './availability.ts';
