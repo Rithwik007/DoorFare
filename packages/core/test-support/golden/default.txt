@@ -1,0 +1,34 @@
+Private schedule replay · boarding unverified
+Unknown — reporting cut-off, boarding rights, accessible path, seat availability, terminal cut-off.
+
+Kempegowda to Gate 1 · 17 Dec · local times
+Arrival | Ready | Earliest feasible departure | Recommended service | Estimated gate arrival | Backup departure
+04:37 | 04:52 | 04:55 | KBS-3A at 04:55 | 05:22 | 356-M at 05:00  [scheduled · static timetable, estimated · allowance and walk, scheduled · onward timetable · age unknown]
+04:30 | 04:45 | 04:45 | KBS-3A at 04:45 | 05:12 | KBS-3A at 04:55  [estimated · your what-if edit, estimated · allowance and walk, scheduled · onward timetable · age unknown]
+Compared with arriving at 04:37, arriving at 04:30 gets you to Gate 1 10 minutes earlier (05:12 instead of 05:22), because the 04:45 bus becomes catchable.  [scheduled · static and onward timetables, estimated · your what-if edit and final walk · age unknown]
+
+Default journey
+16 Dec 2026 · Hyderabad
+Leave from the street outside Next Galleria Mall, Punjagutta, by 16:00.  [estimated · metro connection calculation · age unknown]
+Walk 17 seconds to PUN1 and allow 15 minutes to enter the station.  [estimated · street walk estimate, estimated · metro timetable reference · age unknown]
+There are zero seconds to spare. Leaving one second later misses this metro.  [estimated · metro connection calculation · age unknown]
+Metro from PUN1 at 16:15:17 to MGB1 at 16:29:12.  [scheduled · metro timetable reference · age unknown]
+Walk 1 minute 14 seconds to MGBS Arm A. Reach the terminal at 16:30:26. Reporting cut-off unknown.  [estimated · terminal walk estimate · age unknown]
+Service 8207 leaves MGBS at 17:30.  [scheduled · operator listing · age unknown]
+
+17 Dec 2026 · Kempegowda, Bengaluru
+Arrival at Kempegowda at 04:30.  [scheduled · operator listing · age unknown]
+Arrival at Kempegowda at 04:37.  [scheduled · static timetable · age unknown]
+The operator listing shows 04:30 at Kempegowda; the static timetable shows 04:37. They differ by 7 minutes, so planning uses the later time, 04:37.  [scheduled · operator listing, scheduled · static timetable · age unknown]
+Allow 15 minutes in total, including 8 minutes 9 seconds to walk between stops.  [estimated · transfer allowance, estimated · transfer walk estimate · age unknown]
+Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest.  [scheduled · static timetable, estimated · transfer allowance, scheduled · onward timetable reference · age unknown]
+KBS-3A leaves Kempegowda at 04:55 and reaches Muneshwara Devasthana at 05:19:08.  [scheduled · onward timetable reference · age unknown]
+Walk 2 minutes 52 seconds to CHRIST Central Campus Gate 1. Estimated arrival 05:22.  [estimated · final walk estimate · age unknown]
+If you miss it: the next best is the 05:00 356-M, gate about 05:26:17  [scheduled · onward timetable reference, estimated · final walk estimate · age unknown]
+
+Indicative fares for one adult
+Metro — 4,000 paise (₹40)  [published · metro timetable reference · age unknown]
+Intercity — 97,000 paise (₹970)  [observed · operator listing · age unknown]
+Onward — 3,500 paise (₹35)  [published · onward timetable reference · age unknown]
+4,000 + 97,000 + 3,500 = 104,500 paise (₹1,045 indicative)  [published and observed · metro, operator listing and onward references · age unknown]
+No checkout total is known.

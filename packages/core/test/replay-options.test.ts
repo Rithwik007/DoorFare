@@ -41,3 +41,11 @@ test('REPLAY text and machine output use the same public projection and privacy 
   const invalid = outputFor(sample,15,{arrival:'24:00:00',json:false});
   assert.deepEqual(invalid,{success:false,text:'Use an hour from 00 to 23. The last valid result is kept.'});
 });
+
+test('REPLAY TAP zero-todo summary is distinct from a pending test directive', async () => {
+  const { checkCount } = await tool();
+  const body = 'ok 1 - R16 one\nok 2 - A05-core two\n';
+  const summary = '1..2\n# tests 2\n# suites 0\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n';
+  assert.equal(checkCount(0,body+summary),2);
+  assert.equal(checkCount(0,body+'ok 3 - R16 pending # TODO\n'),0);
+});

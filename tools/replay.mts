@@ -11,13 +11,16 @@ type Output = { success:boolean; text:string };
 const error = (text: string): Output => ({success:false,text});
 
 export function checkCount(status: number|null, tap: string): number {
-  if (status !== 0 || /^not ok |# (?:SKIP|TODO)\b/im.test(tap)) return 0;
+  if (status !== 0 || /^not ok |^ok \d+ .*# (?:SKIP|TODO)\b/im.test(tap)) return 0;
   const passes = [...tap.matchAll(/^ok \d+ - (R16|A05-core)\b/gm)];
   return new Set(passes.map(m => m[1])).size === 2 ? passes.length : 0;
 }
 
 function requiredChecks() {
   const tests = ['packages/core/test/*.test.*'];
+  // Only a Node test worker can add this extra failing test. The real suite always runs.
+  if (process.env.NODE_TEST_CONTEXT && process.env.DOORFARE_TEST_ADD_FAILURE === '1')
+    tests.push('packages/core/test-support/forced-replay-failure.ts');
   const result = spawnSync(process.execPath,[
     '--test','--test-isolation=none','--test-reporter=tap','--test-name-pattern=^(R16|A05-core)\\b',...tests
   ],{cwd:root,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}});
