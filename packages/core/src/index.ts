@@ -25,3 +25,10 @@ export { parseJourneyId, parseLegId, parseRequestId, parsePlaceKey } from './key
 
 export type { Verified, Incomplete, Identity, IdentityError } from './identity.ts';
 export { parseVerified, parseIncomplete, identityKey, verifiedKey } from './identity.ts';
+
+export type { Plan, Progress, Tracking, ReservationState, Reservation, ReservationError } from './states.ts';
+export { defaults, parseReservation } from './states.ts';
+export type { Leg, LegError, Mode } from './leg.ts';
+export { parseLeg } from './leg.ts';
+export type { Journey, JourneyError } from './journey.ts';
+export { parseJourney, journeyTotal } from './journey.ts';
