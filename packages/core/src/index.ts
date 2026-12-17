@@ -19,3 +19,6 @@ export { sumComponents, parseTotal, strictlyCheaper } from './totals.ts';
 
 export type { Evidence, EvidenceError, Labelled } from './evidence.ts';
 export { parseEvidence, describeBasis, ageAt, combineAges, parseLabelled, describeLabel } from './evidence.ts';
+
+export type { JourneyId, LegId, RequestId, PlaceKey, IdError } from './keys.ts';
+export { parseJourneyId, parseLegId, parseRequestId, parsePlaceKey } from './keys.ts';
