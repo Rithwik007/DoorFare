@@ -1,0 +1,386 @@
+{
+  "source": "5f5ae70",
+  "node": "24.16.0",
+  "dev": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  },
+  "prod": {},
+  "pass": 136,
+  "tests": {
+    "D06": 2,
+    "D07": 4,
+    "SAMPLE": 9,
+    "D10": 7,
+    "A05-core": 5,
+    "D05": 6,
+    "A01-core": 7,
+    "R17": 13,
+    "R09": 8,
+    "R07": 3,
+    "evidence": 6,
+    "EXPLAIN": 11,
+    "time": 15,
+    "R16": 12,
+    "REPLAY": 8,
+    "money": 9,
+    "core": 1,
+    "research": 10
+  },
+  "mandatory": 17,
+  "seeds": 500,
+  "modules": 31,
+  "lines": 2206,
+  "requirements": [
+    [
+      "R01",
+      "Resolve places, dates and passenger constraints before search.",
+      "Partial"
+    ],
+    [
+      "R02",
+      "Enumerate permitted stop pairs and feasible access and onward connections.",
+      "Partial"
+    ],
+    [
+      "R03",
+      "Exclude invalid journeys and explain up to three distinct choices.",
+      "Partial"
+    ],
+    [
+      "R04",
+      "Compute party costs and distinguish totals, estimates and subtotals.",
+      "Partial"
+    ],
+    [
+      "R05",
+      "Show the full option and preview the impact of an edit before saving.",
+      "Partial"
+    ],
+    [
+      "R06",
+      "Use local mode rules and distinguish unknown from a confirmed free lift.",
+      "Pending"
+    ],
+    [
+      "R07",
+      "Keep plan, booking, progress and tracking states independent.",
+      "Partial"
+    ],
+    [
+      "R08",
+      "Ask about external bookings and review optionally shared tickets locally.",
+      "Pending"
+    ],
+    [
+      "R09",
+      "Preserve each reservation and warn if no feeder reaches it in time.",
+      "Partial"
+    ],
+    [
+      "R10",
+      "Support permitted walk-ups and rider-confirmed changes of bus.",
+      "Pending"
+    ],
+    [
+      "R11",
+      "Hand off with consent and never submit sensitive information or transactions.",
+      "Pending"
+    ],
+    [
+      "R12",
+      "Show the next action and remaining stops even without a map.",
+      "Pending"
+    ],
+    [
+      "R13",
+      "Label trip-matched, inferred, rider-only and stale locations.",
+      "Pending"
+    ],
+    [
+      "R14",
+      "Reconcile reconnects, deduplicate alerts and support time reminders.",
+      "Pending"
+    ],
+    [
+      "R15",
+      "Retain route, backups and manual corrections through outages.",
+      "Pending"
+    ],
+    [
+      "R16",
+      "Preserve versioned leg identity and the original overnight service day.",
+      "Core only"
+    ],
+    [
+      "R17",
+      "Make repeated actions safe and reject stale changes without data loss.",
+      "Partial"
+    ],
+    [
+      "R18",
+      "Resolve source disagreements by purpose and explain the affected transfer.",
+      "Partial"
+    ],
+    [
+      "R19",
+      "Keep operator checks disabled without approval and stop safely on failure.",
+      "Pending"
+    ],
+    [
+      "R20",
+      "Expire listing and availability independently of historical references.",
+      "Pending"
+    ],
+    [
+      "R21",
+      "Report evidence and uncertainty with optional time and fare estimates.",
+      "Partial"
+    ],
+    [
+      "N01",
+      "Limit location to consented travel and remove session data safely.",
+      "Pending"
+    ],
+    [
+      "N02",
+      "Maintain access during outages and communicate state without relying on colour.",
+      "Pending"
+    ],
+    [
+      "N03",
+      "Verify schedule, optional lookup and offline-open performance budgets.",
+      "Pending"
+    ],
+    [
+      "A01",
+      "Demonstrate the adult journey, known fare components and booking distinctions.",
+      "Partial"
+    ],
+    [
+      "A02",
+      "Substitute a free feeder while respecting accessibility, reporting time and a locked ticket.",
+      "Pending"
+    ],
+    [
+      "A03",
+      "Exercise walk-up, unverified return and ticket mismatch without false confirmation.",
+      "Pending"
+    ],
+    [
+      "A04",
+      "Recover from location failures and show one trustworthy action.",
+      "Pending"
+    ],
+    [
+      "A05",
+      "Demonstrate overnight timing, the changed transfer and concurrent lock safety.",
+      "Core only"
+    ],
+    [
+      "A06",
+      "Handle sold-out, timeout, date, fare and stop errors without invented claims.",
+      "Pending"
+    ],
+    [
+      "A07",
+      "Check denial, revocation, deletion, offline use, accessibility and deadlines.",
+      "Pending"
+    ]
+  ],
+  "records": [
+    "0001-technology-stack.md",
+    "0002-domain-rules.md",
+    "0003-core-value-types.md",
+    "0004-test-typing.md",
+    "0005-journey-contracts.md",
+    "0006-first-journey-calculation.md",
+    "0007-replay-and-explanations.md"
+  ],
+  "rules": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15",
+    "D16",
+    "D17",
+    "D18",
+    "D19",
+    "D20",
+    "D21",
+    "D22",
+    "D23",
+    "D24",
+    "D25",
+    "D26",
+    "D27",
+    "D28",
+    "D29",
+    "D30",
+    "D31",
+    "D32",
+    "D33",
+    "D34",
+    "D35",
+    "D36",
+    "D37",
+    "D38",
+    "D39",
+    "D40",
+    "D41",
+    "D42",
+    "D43",
+    "D44",
+    "D45",
+    "D46",
+    "D47",
+    "D48",
+    "D49",
+    "D50",
+    "D51",
+    "D52"
+  ],
+  "day": "2026-12-16",
+  "next": "2026-12-17",
+  "label": "Private schedule replay · boarding unverified",
+  "onward": 42,
+  "allowance": 15,
+  "disagreement": 7,
+  "overnight": "28:37:00",
+  "legs": [
+    {
+      "mode": "walk",
+      "start": "16:00:00",
+      "end": "16:00:17",
+      "basis": "estimated",
+      "paise": null,
+      "priceBasis": null
+    },
+    {
+      "mode": "metro",
+      "start": "16:15:17",
+      "end": "16:29:12",
+      "basis": "scheduled",
+      "paise": 4000,
+      "priceBasis": "published"
+    },
+    {
+      "mode": "walk",
+      "start": "16:29:12",
+      "end": "16:30:26",
+      "basis": "estimated",
+      "paise": null,
+      "priceBasis": null
+    },
+    {
+      "mode": "intercity_bus",
+      "start": "17:30:00",
+      "end": "04:37:00",
+      "basis": "scheduled",
+      "paise": 97000,
+      "priceBasis": "observed"
+    },
+    {
+      "mode": "walk",
+      "start": "04:37:00",
+      "end": "04:45:09",
+      "basis": "estimated",
+      "paise": null,
+      "priceBasis": null
+    },
+    {
+      "mode": "local_bus",
+      "start": "04:55:00",
+      "end": "05:19:08",
+      "basis": "scheduled",
+      "paise": 3500,
+      "priceBasis": "published"
+    },
+    {
+      "mode": "walk",
+      "start": "05:19:08",
+      "end": "05:22:00",
+      "basis": "estimated",
+      "paise": null,
+      "priceBasis": null
+    }
+  ],
+  "total": 104500,
+  "default": {
+    "arrival": "04:37:00",
+    "ready": "04:52:00",
+    "bus": "KBS-3A",
+    "depart": "04:55",
+    "gate": "05:22:00",
+    "backup": "356-M",
+    "backupAt": "05:00",
+    "why": "Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest."
+  },
+  "cases": [
+    {
+      "arrival": "04:30:00",
+      "ready": "04:45:00",
+      "bus": "KBS-3A",
+      "depart": "04:45",
+      "gate": "05:12:00",
+      "backup": "KBS-3A",
+      "backupAt": "04:55",
+      "why": "Arriving at 04:30 leaves you ready at 04:45, so the 04:45 bus gets you to the gate soonest."
+    },
+    {
+      "arrival": "04:30:01",
+      "ready": "04:45:01",
+      "bus": "KBS-3A",
+      "depart": "04:55",
+      "gate": "05:22:00",
+      "backup": "356-M",
+      "backupAt": "05:00",
+      "why": "Arriving at 04:30:01 leaves you ready at 04:45:01, so the 04:45 bus is one second too early and the 04:55 bus gets you to the gate soonest."
+    },
+    {
+      "arrival": "04:37:00",
+      "ready": "04:52:00",
+      "bus": "KBS-3A",
+      "depart": "04:55",
+      "gate": "05:22:00",
+      "backup": "356-M",
+      "backupAt": "05:00",
+      "why": "Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest."
+    },
+    {
+      "arrival": "05:00:00",
+      "ready": "05:15:00",
+      "bus": "347-C KBS-LMG-CKBR",
+      "depart": "05:15",
+      "gate": "05:38:25",
+      "backup": "352-B",
+      "backupAt": "05:20",
+      "why": "Arriving at 05:00 leaves you ready at 05:15, so the 05:10 bus is too early and the 05:15 bus gets you to the gate soonest."
+    },
+    {
+      "arrival": "08:00:01",
+      "ready": "08:15:01",
+      "bus": null,
+      "depart": null,
+      "gate": null,
+      "backup": null,
+      "backupAt": null,
+      "why": "No feasible onward bus in this sample. You would be ready at 08:15:01. The latest retained departure is 08:15:00, 1 second too early. This does not mean services have ended."
+    }
+  ],
+  "pairs": 20,
+  "volunteers": "five",
+  "assumedWeeks": 14,
+  "reviewDate": "18 Dec 2026"
+}
