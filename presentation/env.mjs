@@ -1,0 +1,10 @@
+import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import {pathToFileURL} from 'node:url';
+process.chdir(import.meta.dirname);
+export const dep=process.env.DF_RUNTIME||'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1216-1161-0_26.1216.1161.0_x64__3k8sg7r9htsxt/dependencies';
+export const skill=process.env.DF_PRESENTATIONS||'PLACEHOLDER/.codex/plugins/cache/openai-primary-runtime/presentations/26.1216.11921/skills/presentations'.replace('PLACEHOLDER',process.env.USERPROFILE.replaceAll('\\','/'));
+export const req=createRequire(path.resolve(dep,'node/local.cjs'));
+export const local=p=>import(pathToFileURL(p).href);
+export const browser=()=>req('playwright').chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
+export const read=f=>fs.readFileSync(f,'utf8'),data=f=>JSON.parse(read(f)),save=(f,s)=>fs.writeFileSync(f,s);
+export const F=data('facts.json'), C=data('deck-config.json');
+fs.mkdirSync('build',{recursive:true});
