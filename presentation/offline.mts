@@ -16,14 +16,14 @@ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()
 await page.goto(pathToFileURL(file).href);
 assert.equal(await page.evaluate(()=>navigator.onLine),false);
 const txt=id=>page.locator('#'+id).textContent();
-if(!test)await page.locator('#goDemo').click();
+if(!test){await page.keyboard.press('ArrowRight');await page.locator('#goDemo').click()}
 for(const [i,values] of cases.entries()){
 await page.locator('#preset'+i).click();
 const actual=await Promise.all(['ready','bus','leave','gate'].map(txt));
 assert.deepEqual(actual,values.slice(1).map(v=>v??'—'));
 assert((await txt('why')).length>20);
 assert.equal(await txt('reserve'),F.cases[i].backup?F.cases[i].backup+'  '+F.cases[i].backupAt:'—');
-if(size===1920&&[0,1,2].includes(i))await page.locator('#capture').screenshot({path:'build/case'+i+'.png'});
+assert(await page.locator('#capture').evaluate(e=>e.scrollHeight<=e.clientHeight));if(size===1920&&[0,1,2].includes(i))await page.locator('#capture').screenshot({path:'build/case'+i+'.png'});
 if(size===1280)console.log([values[0],...actual,await txt('reserve')].join('  '));
 }
 const old=await txt('capture');
@@ -36,13 +36,13 @@ if(!test){
  for(let j=1;j<=n;j++){
  assert.equal(await page.locator('section:visible').getAttribute('id'),'s'+j);
  if(j===2){await page.click('#later');assert((await txt('hookgate')).includes(F.cases[1].gate));await page.click('#earlier');await page.evaluate(()=>document.activeElement.blur())}
- const overs=await page.evaluate(()=>[...document.querySelectorAll('section:not([hidden]) .block,section:not([hidden]) .cell,section:not([hidden]) #why')].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>[e.textContent.slice(0,35),e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]));
+ const overs=await page.evaluate(()=>[...document.querySelectorAll('section:not([hidden]) .block,section:not([hidden]) .cell,section:not([hidden]) #why,section:not([hidden]) #capture')].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>[e.textContent.slice(0,35),e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]));
  if(overs.length){console.log('fit',j,overs);errors.push('fit '+j)}
  await page.screenshot({path:'build/h'+size+'-'+j+'.png'});
  if(j!==n)await page.keyboard.press('ArrowRight');
  }
  console.log(size+' keyboard & renders:',n);
- await page.reload();await page.click('#goDemo');assert.equal(await txt('gate'),F.default.gate);
+ await page.reload();await page.keyboard.press('ArrowRight');await page.click('#goDemo');assert.equal(await txt('gate'),F.default.gate);
 }
 }finally{await b.close()}}
 console.log('Offline Chrome x2. External requests',requests.length,'errors',errors.length,'invalid, reset and arbitrary edit checked');assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
