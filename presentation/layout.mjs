@@ -45,7 +45,7 @@ export function layout(s,late=false,ppt=false){
  const fares=f.legs.filter(x=>x.paise).map(x=>'₹'+x.paise/100+' '+x.priceBasis);
  [0,1].forEach(j=>{
  const x=76+j*750;
- t(j?'Bengaluru, next morning':'Hyderabad, departure day',x,233,700,58,26,true,blue);
+ t(j?'Overnight and Bengaluru':'Hyderabad, departure day',x,233,700,58,26,true,blue);
  rows[j].forEach(([start,name,end,fare],i)=>{
  const y=320+i*82;
  t(start,x,y,166,58,24,true);
