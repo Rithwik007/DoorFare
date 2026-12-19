@@ -6,7 +6,7 @@ A one-second delay changes the onward bus in the replay. The next engineering qu
 
 ## Evidence by module
 
-Read the proposed decisions on [coordinates](../decisions/0009-coordinate-boundary.md), [model access](../decisions/0010-model-disclosure.md), [memory](../decisions/0011-experiential-memory.md), [the web client](../decisions/0012-web-framework.md) and [the database](../decisions/0013-hard-state-database.md) alongside this review.
+Read the accepted decisions on [coordinates](../decisions/0009-coordinate-boundary.md), [model access](../decisions/0010-model-disclosure.md), [memory](../decisions/0011-experiential-memory.md), [the web client](../decisions/0012-web-framework.md) and [the database](../decisions/0013-hard-state-database.md) alongside this review.
 
 The names and status follow [0008](../decisions/0008-neuro-symbolic-direction.md). “Covered” identifies a narrow working behaviour. Four modules have partial implementations, six have yet to start and none has full platform coverage. The [matrix](../traceability.md) remains unchanged. Targets below are proposals. All source paths are relative to [core/src](../../packages/core/src/index.ts) unless marked otherwise.
 

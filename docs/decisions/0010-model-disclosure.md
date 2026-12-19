@@ -1,15 +1,27 @@
-# 0010 · Model providers and disclosure
+# 0010 · Local development and configurable model providers
 
-**Status** — Proposed. Takes effect only after Rithwik approves.
+**Status** — Accepted by Rithwik on 20 December 2026, with the Task 8B amendment. This approves the design. Implementation and the manual trial belong to Task 16b.
 
-**Context.** D53 explanation facts contain private references. [R33](../01-Requirements.md) requires provider approval and permission for each request. The current output scanner cannot grant either.
+## Boundary
 
-**Options.** A cloud-only loop would make local privacy and availability harder to demonstrate. Binding to a single local runtime would couple tests to a model. Prefer a common adapter with a scripted fake, optional local development and one separately gated cloud adapter.
+Use our own small provider interface in the Node API. One non-streaming HTTP adapter maps approved action schemas, filtered context and a remaining budget to Chat Completions. It returns validated tool names, argument handles, a clarification or reply outline, or a typed failure. Allow one proposal at a time. Reject malformed arguments and unsupported capabilities. Only the host can run tools. R22–R24 grounding checks every reply, including local ones. Never call an endpoint from the browser, checker or core.
 
-**Recommendation.** Implement the [field policy](../blueprint/03-tools-and-orchestrator.md#grounding-and-disclosure) before any real adapter. Use only a fake in tests. For development propose Ollama **0.17.7** on loopback with pre-provisioned local weights, cloud features disabled, outbound access blocked and no automatic downloads or fallback. Verify the local configuration before sending data. The model weights, digest, licence and hardware fit are unverified and deferred. Never run this adapter in deterministic offline mode.
+Local development uses pre-provisioned Ollama on loopback with [cloud features disabled](https://docs.ollama.com/faq) (checked 2026-12-20) and outbound access restricted. A web deployment need not host a local inference process. Configure a hosted endpoint instead. No model SDK or Vercel AI SDK is approved. The required subset is small and our validation, consent, grounding and fallback rules must remain independent of any SDK.
 
-**Evidence checked 2026-12-19.** Ollama publishes the [runtime release](https://github.com/ollama/ollama/releases/tag/v0.17.7), [MIT licence](https://raw.githubusercontent.com/ollama/ollama/v0.17.7/LICENSE), [loopback default](https://raw.githubusercontent.com/ollama/ollama/v0.17.7/envconfig/config.go), [chat tool calls](https://docs.ollama.com/capabilities/tool-calling) and [local-only setting](https://docs.ollama.com/faq) `OLLAMA_NO_CLOUD=1`. These guides do not prove isolation on this machine. The pinned runtime and model combination remains untested.
+## Compatibility evidence
 
-**Cloud option, off by default.** A future adapter could translate approved actions to [OpenAI Responses function calls](https://developers.openai.com/api/docs/guides/function-calling) using the documented [gpt-4.1-mini-2025-04-14 snapshot](https://developers.openai.com/api/docs/models/gpt-4.1-mini) (both checked 2026-12-19). Recheck availability and terms before selection. Require a separate provider decision, explicit enablement and current traveller permission. Never forward raw conversation, tool output or private references.
+Provider documentation checked 2026-12-20. These are documented capabilities. No provider was contacted for inference. Model-specific support, argument shapes, multi-turn behaviour and the actual local installation remain unverified until a permitted trial.
 
-**Consequences and blockers.** Approving this contract allows the fake and projection work. It grants no installation or data transfer. Denial, revocation or filter failure must leave local planning available. Real traffic waits for reviewed provider, model, permitted fields and passing isolation checks.
+| Provider | Documented contract |
+|---|---|
+| [Ollama](https://docs.ollama.com/api/openai-compatibility) | OpenAI-compatible chat endpoint with tools and tool choice. Use a tool-capable local model. |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/openai#function-calling) | The OpenAI compatibility guide demonstrates function calling under the Gemini OpenAI base URL. |
+| [Groq compatibility](https://console.groq.com/docs/openai) and [local tool calling](https://console.groq.com/docs/tool-use/local-tool-calling) | Compatible chat API and application-executed tools on supported models. Test the selected model and avoid provider-specific tool options. |
+| [OpenAI](https://developers.openai.com/api/docs/guides/function-calling) | Native Chat Completions supports function tools and tool-call results on compatible models. Exclude Responses-only models from this adapter. |
+
+## Configuration and enforcement
+
+- The Node process reads `LLM_PROVIDER` and `LLM_API_KEY` only from its environment. An unset provider disables model calls. `ollama` selects local use. Only an explicit `gemini`, `groq` or `openai` selection with credentials enables a deployed cloud client. Reject unknown values and missing credentials. An optional `LLM_MODEL` and `LLM_BASE_URL` must match a reviewed model and destination. Pin the destination, require HTTPS outside loopback and refuse redirects. Never fall back to another provider.
+- Task 16b must keep `.env` ignored, track a placeholder-only `.env.example` and add a tracked-file secret scan that reports safe file and line references only. Fail the test entry gate on a cloud selector **before** forcing the scripted fake. Tests never construct a real provider or use the network. Demos use fakes. Any cloud trial is separate, manual and requires later explicit approval, configuration and traveller permission.
+- Apply the [R33 projection](../blueprint/03-tools-and-orchestrator.md#grounding-and-disclosure) on every dispatch. Require provider and field approval plus current permission. Construct only allowlisted categories, reason codes and temporary opaque slots. Strip coordinates, identities, private references and receipts locally. Block the whole call on filter failure, revocation or unknown fields. Never forward raw user text or explanation objects. Test captured outbound objects and zero sends on denial.
+- Apply the same controls to [memory processing](0011-experiential-memory.md), including internal calls and background jobs. A provider switch never grants consent. Log only fixed event codes, adapter category and success or failure. Disable request, header, body, prompt and exception-payload logging, including traces and retries. Do not log keys or traveller details.
