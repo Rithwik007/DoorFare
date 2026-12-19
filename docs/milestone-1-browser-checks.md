@@ -35,6 +35,16 @@
 2. Use Ctrl+O to open the same file and press Ctrl+Shift+R. Expect the default 04:37 → 04:55 → 05:22 on opening and again after reload. The prior edit is discarded.
 3. Submit **04:30:00** again. Expect the first row, its explanation and the 04:55 backup. Check for zero network requests including failed attempts and no location prompt.
 
+## Browser review on 20 December 2026
+
+Codex ran both checks at Rithwik’s request against the file from commit `c77021b` in Chrome 158.0.8127.108 on Windows. Both passed with Chrome DevTools set to **Offline**, **Keep log** and **Disable cache** enabled, the **All** filter selected and extensions disabled. The machine’s network adapters stayed connected. This run tested browser isolation only.
+
+- **Check 2 passed.** All five rows and explanations matched. The default showed both recorded times and the indicative total of 104,500 paise. The last scenario showed an unknown full fare and no backup. After 04:30, the invalid 24:00 edit kept the 04:45 bus and 05:12 gate estimate. Reset cleared the warning, restored 04:37 and preserved both source times. The log contained one local document read throughout.
+- **Check 3 passed.** With 04:30 selected, Codex closed the isolated Chrome instance and confirmed the process exited. A new Incognito instance with a fresh profile showed 04:37 → 04:55 → 05:22 on opening and again after Ctrl+Shift+R. Recalculating 04:30:00 restored the 04:45 bus, 05:12 gate estimate and 04:55 backup. Both log entries were reads of the same local HTML file.
+- **Both runs** showed zero external requests, zero failed or blocked requests and no location prompt. The evidence bundle contains twelve screenshots including the Network panel.
+
+The review records Codex’s observations. Rithwik’s acceptance boxes below remain open.
+
 ## Record the outcome
 
 - [ ] Rithwik confirms Check 2, including the unchanged result after invalid input and zero requests.
