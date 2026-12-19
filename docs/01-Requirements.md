@@ -1,6 +1,6 @@
 # DoorFare software requirements
 
-Initial specification v0.1, 16 December 2026. Proposed first release for Android travellers between Hyderabad and Bengaluru. All journey times below use India Standard Time.
+Initial specification v0.1, 16 December 2026. The original proposal covered Android travellers between Hyderabad and Bengaluru. The direction change below governs the current platform. All journey times below use India Standard Time.
 
 ## 1. What the passenger should be able to do
 
@@ -80,9 +80,9 @@ Start with a maintained set of intercity services, Hyderabad Metro, selected loc
 
 ## 5. System architecture and data ownership
 
-**Proposed stack.** Kotlin and Jetpack Compose for Android, Room for offline storage, Python with FastAPI for the service, PostgreSQL with PostGIS for transit data and [OpenTripPlanner](https://docs.opentripplanner.org/en/latest/) for local routing. Start with one backend and one routing engine. Isolate any permitted browser process from both.
+**Original stack proposal, superseded by decisions 0001 and 0008.** Kotlin and Jetpack Compose for Android, Room for offline storage, Python with FastAPI for the service, PostgreSQL with PostGIS for transit data and [OpenTripPlanner](https://docs.opentripplanner.org/en/latest/) for local routing. Start with one backend and one routing engine. Isolate any permitted browser process from both.
 
-| Component | Responsibility and boundary |
+| Original component | Proposed responsibility and boundary |
 |---|---|
 | Passenger app | Place selection, leg editor, consent, local progress, encrypted saved trip and device notifications. Sends coarse places or requested pins for routing. |
 | Planning service | Validates preferences, expands stop pairs, calls local routing, prices complete options and returns a versioned plan. No arbitrary browser URLs. |
@@ -107,6 +107,8 @@ Start with a maintained set of intercity services, Hyderabad Metro, selected loc
 
 **R20. Distinguish cost and availability.** Show “Listed at 02:42 IST” for a fresh observed price. Label an exact seat count with its observation time and suppress it when stale. Start with a 60-second freshness limit and expire the listing on date or service change. A quote does not hold a seat. Keep a dated reference price separate from the live offer. Return the operator link for current terms.
 
+> **Historical requirement.** Superseded by R28 (decision 0008) for arrival times. Superseded by R29 (decision 0008) for fares. The original text follows for reference.
+
 **R21. Make predictions optional.** Use a published schedule, then an observed delay or historical segment baseline where supported. Include origin, age and uncertainty. A position alone does not give a future arrival. A separate generic ride-fare model may produce a range if evidence supports it. Never infer inventory from a model.
 
 ## Release requirements
@@ -128,9 +130,50 @@ These are proposed release checks. The research folder contains separate checks 
 | A03, R07–R11 | A walk-up rider starts without an upload. A booked rider returns from a handoff without being marked booked. A ticket mismatch triggers review. |
 | A04, R12–R15 | Replay duplicate fixes, wrong direction, loss of service ID, airplane mode and reconnect. Show age and one next action. Never create an arrival from stale evidence. |
 | A05, R16–R18 | Interpret 28:37 as 04:37 next day. With a 15-minute transfer switch the 04:45 suggestion to 04:55. Concurrent edits preserve the booked leg. |
-| A06, R19–R21 | Test sold out, timeout, wrong date, multiple fares and a missing stop. No false availability, booking or model-generated price. |
+| A06, R19–R20, R28–R29 | Test sold out, timeout, wrong date, multiple fares and a missing stop. No false availability, booking or model-generated price. |
 | A07, N01–N03 | Deny location, revoke it mid-trip and stop tracking. Verify deletion, offline access, screen-reader navigation and deadline behaviour. |
 
 **N03. Proposed performance budget.** Measure 100 representative requests on documented hardware. Target p95 under three seconds for initial schedules independent of inventory. End optional lookup after 25 seconds. Offline saved trip should open within two seconds on the pilot phone. These are targets to measure.
 
 **Decisions before public release.** Confirm permissible data use, field-check terminal walking time and accessibility, test phone battery behaviour and validate notification thresholds. Ship schedule-only guidance for any unvalidated source. Never advertise universal coverage or guaranteed arrivals.
+
+---
+
+## Direction change, 19 December 2026
+
+[Decision 0008](decisions/0008-neuro-symbolic-direction.md) keeps the deterministic planner and adds a conversational layer to the delivery plan. R28 replaces the arrival part of R21. R29 replaces its fare part. The model may ask questions and explain verified choices. The traveller retains control of commitments.
+
+**R22. Keep calculations in code.** Use a foundation model for conversation and trade-offs. Deterministic tools alone calculate timestamps, midnight rollovers, transfer gaps and fares. The model may only repeat returned values. Withhold a proposed value if the tool supplies none or the model changes it. Train no custom models.
+
+**R23. Trace every displayed number.** For every number a traveller sees, identify the tool result, value and unit or identifier from which it was displayed. Check chat and itinerary together. Suppress any number that cannot be traced, including one supplied only by the traveller or a recalled preference.
+
+**R24. Explain only checked facts.** Give the explanation layer only validated facts and reason codes. Ignore a prior sentence if it conflicts with those facts. If a code or required fact is missing, withhold that explanation and indicate what is unknown.
+
+**R25. Test every transfer for delay.** At each transfer independently, delay the incoming arrival by one second, five minutes, fifteen minutes and thirty minutes from the same baseline. Report whether the connection holds, the first tested delay that breaks it, and the resulting alternative and destination time or their absence. Preserve the baseline.
+
+**R26. Check feasibility before display.** Return a reproducible feasibility score and name each violated constraint, affected leg and supporting fact. Identify missing evidence. A high score cannot admit a plan that violates a hard constraint or lacks evidence for a required check.
+
+**R27. Use supplied transfer conditions.** Adjust transfer time only for supplied luggage, late-night and weather conditions with supported adjustments. Show the original allowance and each change. Leave absent conditions unknown. Do not guess a penalty or count a walk twice.
+
+**R28. Resolve conflicting times conservatively.** Show comparable sources, their times, age, disagreement and effect on the connection. Use the later arrival or earlier departure when either limits the transfer. Label a single source. With no usable evidence, report unknown and withhold the connection. A position alone cannot establish arrival.
+
+**R29. Separate fare evidence.** Keep verified amounts, estimated ranges and unpriced legs distinct. Preserve the source, basis and age of each component. A dated reference or observed listing alone cannot verify checkout. Sum in integer paise, label partial sums as subtotals and keep all-missing totals unknown. Never infer availability from price.
+
+**R30. Recover around locked legs.** On a supplied delay or schedule conflict, identify missed connections and propose feasible changes to unlocked legs only. Preserve every locked leg exactly. If no recovery fits, identify the at-risk commitment and keep the existing plan.
+
+**R31. Require a human decision.** Show the affected leg or itinerary and its revision. Require explicit traveller confirmation before locking a leg or replacing an active itinerary. A suggestion, silence, refusal or stale confirmation must leave the plan and locks unchanged.
+
+**R32. Separate records from preferences.** Restore exact trip revisions, service times, paise amounts and locks from hard state. Experiential memory may tune preferences among feasible choices only. A recalled preference must never rewrite a record, override a lock or admit an infeasible journey.
+
+**R33. Limit provider disclosure.** Send nothing to a model provider until both the provider and permitted data have been approved. For each request, send only approved data within the traveller’s permission. On refusal, revocation or a field outside those limits, block disclosure and keep local calculation available.
+
+**R34. Keep the core offline.** With the network, model and storage unavailable, run the deterministic core on supplied inputs. Repeating the same inputs must give identical choices, amounts, facts and reason codes with zero network attempts. Confirm the same result after reopening the disconnected bundle.
+
+### Additional acceptance cases
+
+| Case | Demonstration required before release |
+|---|---|
+| A08, R22–R24 | Ask for a revised trip over two turns. Inject an unsupported departure and an altered fare. Confirm both are withheld and trace every number in the explanation and timeline to checked results. |
+| A09, R25–R27 | Run all four delays at every transfer, once with supplied conditions and once without. Verify the first failed connection, score and named conflicts. A hard failure must block the recommendation. |
+| A10, R28–R31 | Replay conflicting arrivals and a missing fare against a locked trip. Show the conservative choice and subtotal. Decline and then confirm a revised plan. Verify the lock survives and only the confirmed revision takes effect. |
+| A11, R32–R34 | Restore a trip with a conflicting preference. Deny provider access, then replay offline. Verify exact records, unchanged locks, identical feasible results and zero outbound requests. |

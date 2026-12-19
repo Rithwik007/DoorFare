@@ -1,26 +1,37 @@
 # DoorFare implementation plan
 
-Engineering sequence for the first corridor, 16 December 2026. Start with one reliable trip calculation and a small interface that a traveller can actually use. Add more coverage only after each component passes its checks.
+Revised 19 December 2026 under [decision 0008](decisions/0008-neuro-symbolic-direction.md). The four milestones below set the delivery order for the Hyderabad–Bengaluru corridor.
 
 ## 1. What to build first
 
-**Start with the data and the calculation.** Draw the result and active-trip screens on paper first to decide what users need. Then implement one end-to-end example, from a known request through the planner to a real Android screen. The remaining screens and the live provider checks can follow independently.
+| Milestone | Status | Deliverable and exit test |
+|---|---|---|
+| 1. Deterministic core, replay and offline browser bundle | In progress | Core calculation and replay are complete for the pinned sample. Finish the self-contained page and demonstrate the same edit and explanation after a disconnected cold start. [Checks 2 and 3](milestone-1.md) are pending. |
+| 2. Reality checker | Not started | Build the reality-checker package. Use the transfer-cliff simulator to test four delays at each transfer. Apply supplied friction adjustments and report a feasibility score with named conflicts. A hard failure blocks the option. |
+| 3. Orchestration and memory | Not started | Introduce tool contracts, a hard-state store, an orchestrator loop, disruption recovery and preference memory. Demonstrate recovery without changing a locked leg or acting without confirmation. |
+| 4. Split-screen web workspace | Not started | Place the chat copilot on the left and the journey timeline on the right. Show that both report the same checked numbers and that the traveller controls changes to the active trip. |
 
-| Stage | Deliverable and exit test |
+### Original stages and their current scope
+
+Stages 0–2 describe the work behind Milestone 1. The original Android-first sequence and the order of Stages 3–6 are superseded. The remaining phone, tracking, pilot and provider work has no assigned milestone. The later sections preserve those proposals for reference.
+
+| Original stage | Deliverable and exit test |
 |---|---|
 | 0. Evidence and scope | Keep only the sanitised observations and offline test cases. Run T01–T10. Mark the browser experiment as research. Validate data rights separately. |
 | 1. Journey contracts | Create plan, leg, price and evidence types. Document a versioned request and response. Verify overnight times, missing fares and duplicate edits in unit tests. |
 | 2. First working trip | Route Punjagutta to CHRIST using a pinned data sample. Return the stop pair, walking times, fare breakdown, leave time and one backup. Prove the 04:30 versus 04:37 change. |
-| 3. Passenger interface | Connect the result to search, save, ticket state, edit and offline view. Verify a friend’s lift, a walk-up rider and a locked ticket on a phone. |
-| 4. Network and tracking | Import supported services. Match live observations, degrade gracefully and reconcile after losing coverage. Replay the seven samples in the evidence file. |
-| 5. Field pilot | Run actual trips, compare predictions and measure decisions. Evaluate the optional operator adapter separately from the routing release. |
-| 6. Learning and expansion | Train only with usable observations. Add each new mode behind its own data checks. Keep the old baseline deployable. |
+| 3. Passenger interface · superseded by Milestone 4 for the workspace | Connect the result to search, save, ticket state, edit and offline view. Verify a friend’s lift, a walk-up rider and a locked ticket on a phone. |
+| 4. Network and tracking · timing superseded | Import supported services. Match live observations, degrade gracefully and reconcile after losing coverage. Replay the seven samples in the evidence file. |
+| 5. Field pilot · timing superseded | Run actual trips, compare predictions and measure decisions. Evaluate the optional operator adapter separately from the routing release. |
+| 6. Learning and expansion · superseded by decision 0008 | Train only with usable observations. Add each new mode behind its own data checks. Keep the old baseline deployable. |
 
-First milestone ends when someone can change their arrival time, see the next viable bus and understand the change with the network disabled. No model training is needed for this milestone.
+The first milestone remains model-free. The [packaging experiment](notes/browser-packaging.md) ran a small probe. The final browser bundle still needs its own offline checks.
 
 ---
 
 ## 2. Build the routing service
+
+The current core searches a pinned sample. The following network-wide routing proposal remains outside the four milestones. OpenTripPlanner has no approval for Milestone 1.
 
 **Data import.** Start with [Hyderabad Metro](https://hmrl.co.in/open-data/), [TGSRTC open data](https://tgsrtc.telangana.gov.in/open-data), the [community intercity supplement](https://github.com/reclaimchennai/tgsrtc) and the [BMTC dataset](https://github.com/Vonter/bmtc-gtfs). Record licence, attribution, source, hash and validity separately. Official open-data terms do not automatically cover booking results or community additions.
 
@@ -32,13 +43,13 @@ First milestone ends when someone can change their arrival time, see the next vi
 
 **Assumptions.** One adult. Leave the mall around 16:00. Metro departure 16:15, MGBS 16:29. The 17:30 intercity bus arrives next morning. The mapped walk inside the Bengaluru transfer area was about 612 metres. Allow 15 minutes in total, including walking. Field-check actual bays.
 
-**Expected output.** At 04:30, the earliest eligible departure in the tested subset is 04:45. At 04:37, it becomes 04:55 and reaches the stop at 05:19. Allow about three more minutes to Gate 1. At 05:00, the same filters select 347-C at 05:15. Label every result scheduled. A gate arrival does not establish that the campus is open.
+**Expected output.** At 04:30, the earliest eligible departure in the tested subset is 04:45. At 04:37, it becomes 04:55 and reaches the stop at 05:19. Allow about three more minutes to Gate 1. At 05:00, the same filters select 347-C at 05:15. Label timetable departures scheduled and gate arrivals estimated. A gate arrival does not establish that the campus is open.
 
 ---
 
 ## 3. Define interfaces and the passenger experience
 
-Build the following interfaces as proposed internal contracts. A journey ID must belong to the requesting device or account. The phone can keep a local itinerary without creating an account.
+The original interface proposals below are historical. The new tool contracts remain undecided. A journey ID must belong to the requesting device or account. The phone can keep a local itinerary without creating an account.
 
 | Interface | Input, response and check |
 |---|---|
@@ -60,7 +71,7 @@ Build the following interfaces as proposed internal contracts. A journey ID must
 
 ## 4. Implement location and recovery
 
-**Phone first during travel.** Start optional navigation from a visible screen. Follow [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions) and current foreground service rules. Explain why a location is needed, handle approximate access and test screen lock, loss of signal and battery saver. No permission means the stop list and manual progress still work.
+**Deferred phone guidance.** Start optional navigation from a visible screen. Follow [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions) and current foreground service rules. Explain why a location is needed, handle approximate access and test screen lock, loss of signal and battery saver. No permission means the stop list and manual progress still work.
 
 **Keep a small route on the device.** Save the dated route shape, ordered stop IDs, cumulative distance, scheduled offsets, planned exit and the nearest backup service. Keep the last reliable point and time, recent movement, last confirmed stop and next candidate. Persist the journey state across restart. Remove location observations at trip end. Avoid downloading public map tiles for offline storage without [permitted tile access](https://operations.osmfoundation.org/policies/tiles/).
 
@@ -78,7 +89,7 @@ Build the following interfaces as proposed internal contracts. A journey ID must
 
 ## 5. Keep price checks independent
 
-**Begin with the operator.** Reproduce the public query in research/check-8207.cjs only when appropriate. [Playwright locators](https://playwright.dev/docs/locators) use the visible browser controls. A fixed sequence can check a fare without paying for an AI call on every search. For a new provider, inspect its own access terms before attempting any integration.
+**Research only.** Keep live lookup disabled. The original proposal below is conditional on permission and a separate integration decision. [Playwright locators](https://playwright.dev/docs/locators) use the visible browser controls. A fixed sequence can check a fare without paying for an AI call on every search. For a new provider, inspect its own access terms before attempting any integration.
 
 | Failure | Product response |
 |---|---|
@@ -94,19 +105,21 @@ Build the following interfaces as proposed internal contracts. A journey ID must
 
 ---
 
-## 6. Measure before training
+## 6. Intelligence layer
 
-**Arrival time model.** Begin with scheduled arrival and a second baseline that carries the last observed delay forward. With sufficient past runs, calculate median remaining time by segment and departure window. Train a candidate such as CatBoost to predict remaining seconds from progress, time of day, recent speed, previous delay, stop dwell and data age. Exclude any measurements made after prediction time.
+**Interpret the request.** A foundation-model orchestrator asks about ambiguous goals and recalls permitted preferences across turns. It calls deterministic tools to search schedules, compare costs and check the effects of a delay. It can weigh trade-offs among valid options. DoorFare trains no custom models.
 
-**Labels and tests.** Use validated stop arrivals. Retain source and uncertainty. Mark missing outcomes as unlabelled. Split whole journeys by date and evaluate new service days separately. Report median and 90th-percentile absolute errors, prediction interval coverage and missed connections at 15, 30 and 60 minutes ahead. Reject a model that improves average error while making critical transfers worse. Roll back to the better baseline when coverage drops.
+**Check before display.** The reality checker evaluates each proposed itinerary against the supplied evidence, transfer allowances, service days and locked commitments. It returns the feasibility score and names the conflicts. Withhold an option when a hard rule fails or a required fact is missing. The explanation layer receives only validated facts and reason codes. Check each displayed number against a tool result and suppress unsupported values. The model can repeat returned times, fares and gaps but cannot calculate or invent them.
 
-**Fare model.** Defer training. Collect voluntary, de-identified examples with city, mode, route distance, duration, time band and party size. Separate quotes from final paid fares. Compare a city tariff or median baseline with a quantile model. Return a range only for supported cases. Use held-out dates to check interval coverage and error. Never predict live seats, private discounts or a named provider’s current price.
+**Recover with permission.** When a delay breaks a connection, evaluate alternatives around every lock and present the effect on the trip. Ask the traveller to confirm before locking a leg or replacing an active itinerary. If no choice works, keep the plan and explain the risk.
+
+**Bound memory and disclosure.** Hard state preserves exact revisions, amounts, times and commitments. Experiential memory can change preference order only among feasible plans. If a provider or data transfer lacks approval or consent, keep the request local. The deterministic core must work without a model, network or database.
 
 ## Validate before expanding
 
 | Test group | Proposed decision rule |
 |---|---|
-| Data and routing | Reject impossible stop order, wrong service day and unverified pickup. Every case in A01–A07 must pass. |
+| Data and routing | Reject impossible stop order, wrong service day and unverified pickup. Every case in A01–A11 must pass. |
 | Passenger pilot | Collect 20 paired journey plans and at least five accompanied or volunteered journeys with consent. Measure planning time, wrong stops, actual walks, missed connections and confidence in the next action. |
 | Release | Block release on a changed ticket, false booking confirmation, leaked location, silent stale inventory or inaccessible emergency controls. Disable any unreliable integration independently. |
 | Expansion | Test another service and neighborhood before a new corridor. Add rail only with a timetable, stop model, entitlement rules and an independently evaluated live source. |

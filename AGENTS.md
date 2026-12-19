@@ -6,6 +6,14 @@ DoorFare helps people plan door-to-door journeys between Hyderabad and Bengaluru
 
 Stages 0 to 2: a person can change their arrival time, see the next viable bus and understand the change with the network disabled. No machine learning, no GPS, no live provider calls.
 
+## Golden rule for the neuro-symbolic platform
+
+[Decision 0008](docs/decisions/0008-neuro-symbolic-direction.md) governs future milestones. A language model may interpret requests, recall preferences and explain checked choices. It may only repeat tool values and must never be the source of a timestamp, fare or transfer gap. Trace every traveller-facing number to a tool result. Deterministic code owns arithmetic, constraints, locks and simulations. Train no custom models.
+
+Apps depend on the orchestrator. The orchestrator depends on the reality checker and core. The reality checker depends on core. Core depends on nothing and remains pure, offline and deterministic. The offline replay uses core directly. The pending Milestone 1 bundle must do the same.
+
+Decision 0008 takes precedence over the original delivery order below. The full workspace moves to Milestone 4. The web framework and the timing of native Android remain open.
+
 ## Accepted scope
 
 - Follow [decision 0001](docs/decisions/0001-technology-stack.md), [domain rules 0002](docs/decisions/0002-domain-rules.md) and [Milestone 1](docs/milestone-1.md). They resolve the open questions in the Stage 0 review and matrix for this milestone.

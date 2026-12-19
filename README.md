@@ -1,8 +1,15 @@
 # DoorFare
 
-A traveller should be able to choose a trip once, keep the parts they have committed to and change the rest as the journey unfolds.
+DoorFare plans door-to-door journeys between Hyderabad and Bengaluru. Its deterministic TypeScript core checks which connections fit, protects booked legs and explains changes to time and cost. The [new direction](docs/decisions/0008-neuro-symbolic-direction.md) adds a conversational orchestrator that will ask about preferences and explain verified alternatives. Every time, fare and transfer gap must come from deterministic tools.
 
-**Stage 2** · The core and offline replay implement [Milestone 1, Check 1](docs/milestone-1.md). The disconnected browser page is pending.
+## Status
+
+- **Milestone 1 · In progress.** The core, structured explanations and [offline replay](docs/milestone-1.md) are complete for the pinned sample. The self-contained browser page and cold restart checks are pending.
+- **Milestone 2 · Not started.** Simulate delays at each transfer, account for supplied conditions and check feasibility.
+- **Milestone 3 · Not started.** Add tool contracts, persistent trip records, the orchestrator, disruption recovery and preference memory.
+- **Milestone 4 · Not started.** Put the chat copilot beside the journey timeline in a web workspace.
+
+The `.md` files are the source of truth. The older `.docx` copies are stale.
 
 ## Run the replay
 
@@ -21,12 +28,12 @@ This private comparison covers one adult and 42 retained onward options. It cann
 ## Read in this order
 
 1. [Browser experiment and evidence](research/README.md) covers exactly what worked without credentials or screenshots and where it can fail.
-2. [Software requirements](docs/01-Requirements.md) specifies the passenger experience, system architecture, data contracts, failure handling and release tests. An [editable Word edition](docs/01-Requirements.docx) is included.
-3. [Build and verification plan](docs/02-Implementation.md) sets out what to build first, how to test each component, and when to introduce GPS and machine learning. An [editable Word edition](docs/02-Implementation.docx) is included.
-
-The Markdown files are the version-controlled source candidates. The Word editions reflect this review. Refresh both together when requirements change.
+2. [Software requirements](docs/01-Requirements.md) define passenger outcomes, evidence limits and release checks.
+3. [Build and verification plan](docs/02-Implementation.md) describes the four milestones and their checks.
 
 ## Decisions from the notebook
+
+These answers describe intended behaviour and research limits. The status list above identifies what runs today.
 
 ### Can a browser agent do what a person did on TGSRTC?
 
@@ -68,6 +75,6 @@ Yes, with optional on-device location during an active journey. Show current leg
 
 A fresh public record explicitly linked to the right service date and trip confirms the feed association. This says nothing about the ticket. Inferred tracking is a temporary estimate after that link breaks. Keep a small ordered route with the last good fix, recent movement, next stop, timestamps and source. A fresh observation for the same vehicle can support an inference only if direction, plausible movement and route shape agree. If only the timetable remains, display it as scheduled. When data returns, reconcile with fresh trip evidence before restoring the live label.
 
-### Why two machine learning models?
+### What can the copilot tell me about a delay?
 
-An ETA model estimates when a vehicle reaches a stop. A fare model estimates a generic ride cost. Their labels, risks and tests differ. Build deterministic transfers and schedule-based fallback first, evaluate ETA prediction second, and defer fare learning until enough suitable quotes or receipts exist. Neither model can reveal an available seat. The planner decides what the passenger can catch from the times and constraints.
+If the two schedules disagree, DoorFare shows both and plans from the later arrival. The copilot will explain the resulting change using only the tool’s facts and reason codes. If only some fares are known, the traveller sees a subtotal. If all fares are missing, the total stays unknown. DoorFare uses deterministic calculations for arrivals and fares.

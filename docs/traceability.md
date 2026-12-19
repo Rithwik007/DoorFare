@@ -1,8 +1,8 @@
-# DoorFare traceability · Stage 2 calculation
+# DoorFare traceability · 19 December 2026
 
-[Requirements](01-Requirements.md) define 21 functional requirements, 3 non-functional requirements and 7 acceptance cases. **31 distinct IDs, 31 rows, 2 complete for Milestone 1 core and replay only, 11 in progress, 18 not started, 0 release complete.** The [core and pinned calculation](core-api.md) have offline unit and integration checks. The [replay audit](milestone-1-coverage.md) covers Check 1. Browser checks are pending. The last column records planned milestone coverage, independent of current status. No requirement is satisfied merely because an evidence check passes.
+[Requirements](01-Requirements.md) define **48 distinct IDs in 48 rows**. The table retains 34 functional IDs, 3 non-functional IDs and 11 acceptance cases. Of 47 active items, 2 are complete for Milestone 1 core and replay only, 10 are in progress and 35 are not started. R21 is superseded. No item is release complete.
 
-Stages follow the [implementation plan, §1](02-Implementation.md). Stage 1 defines contracts, 2 delivers the first working trip, 3 connects the passenger interface, 4 adds network and tracking, 5 is the field pilot and 6 covers learning and expansion. Assignments below are the earliest relevant work and later proof points inferred from those deliverables. The plan does not explicitly assign each ID. A listed stage does not authorise work. Tests using remote sources must replay local inputs offline. Field work is a separate, consented observation activity.
+The [delivery plan](02-Implementation.md) uses M1–M4 for the current milestones. Bare stage numbers preserve the original assignments for reference. They do not schedule deferred features. The last column preserves the [original Milestone 1 checks](milestone-1.md), including R21’s historical scope. The 17 new items add no exit criteria to that baseline. Existing tests can cover part of a new requirement while its platform work remains **Not started**. Tests use local inputs only.
 
 | ID | One-line summary | Implementation stage | Test type | Data needed | Status | Open questions | Milestone 1 |
 |---|---|---|---|---|---|---|---|
@@ -26,7 +26,20 @@ Stages follow the [implementation plan, §1](02-Implementation.md). Stage 1 defi
 | R18 | Resolve source disagreements by purpose and explain the affected transfer. | 2, 4 | unit, replay | Two dated arrival sources, transfer allowance, matched fixes and manual corrections | in progress — schedule disagreement and gate difference explained in replay, no movement evidence | What makes an arrival credible or a connection fragile? | partial |
 | R19 | Keep operator checks disabled without approval and stop safely on failure. | 5, conditional | integration, replay | Permission record, local failure examples, operator identity, deadline and action count | not started | Who approves usage and what counts as a second attempt? | no |
 | R20 | Expire listing and availability independently of historical references. | 5, conditional | unit, replay | Observation times, clock, price basis, count, date changes and official link | not started | Is the exact 60-second boundary stale? How long may a reference fare remain? | no |
-| R21 | Report evidence and uncertainty with optional time and fare estimates. | 2, 4, 6 | unit, replay, field | Schedule, delays, validated arrivals and separately authorised fare samples | in progress — schedule baseline, estimated walks, source ages unknown, no live predictions | What minimum support permits estimates and what does A06 prohibit? | partial |
+| R21 | Report evidence and uncertainty with optional time and fare estimates. | 2, 4, 6 | unit, replay, field | Schedule, delays, validated arrivals and separately authorised fare samples | Superseded by R28 (decision 0008) for arrivals. Superseded by R29 (decision 0008) for fares. | See R28 and R29. | partial |
+| R22 | Keep all trip arithmetic in deterministic tools. | M3 | unit, integration | Tool results and altered times, gaps and fares | Not started | How should the traveller see a rejected value? | no |
+| R23 | Trace every displayed number to a checked result. | M3, M4 | integration, manual | Tool evidence, formatted numbers and identifiers in chat and timeline | Not started | Which display formats must be checked? | no |
+| R24 | Explain from facts and reason codes alone. | M3 | unit, replay | Checked facts, codes and conflicting prior text | Not started | How should an unknown reason appear? | no |
+| R25 | Simulate four independent delays at every transfer. | M2 | unit, replay | Baseline, transfers, delays of 1 second and 5, 15 and 30 minutes | Not started | How should an unverified transfer be reported? | no |
+| R26 | Score feasibility and name blocking constraints. | M2 | unit, replay | Journey constraints, failing legs and missing evidence | Not started | How is the score calibrated? | no |
+| R27 | Apply only supported, supplied transfer adjustments. | M2 | unit, replay | Luggage, late-night and weather inputs, walk and allowance | Not started | Which adjustments have support and how do they combine? | no |
+| R28 | Surface source conflicts and use the conservative time bound. | M2, M3 | unit, replay | Comparable dated arrivals and departures, ages and gaps | Not started | Which sources are comparable beyond this sample? | no |
+| R29 | Separate verified fares, estimates and unpriced legs. | M2, M3 | unit, integration | Fare evidence, ranges, missing components and paise sums | Not started | What evidence verifies an amount for a specific journey? | no |
+| R30 | Recover from disruption while preserving every locked leg. | M3 | integration, replay | Locked trip, late arrival, alternatives and failure case | Not started | Which disruption sources may trigger a proposal? | no |
+| R31 | Require confirmation for a lock or active itinerary replacement. | M3, M4 | integration, manual | Revision, preview, acceptance, refusal and stale consent | Not started | How is confirmation presented across turns? | no |
+| R32 | Keep exact trip state separate from recalled preferences. | M3 | integration, replay | Restored state, receipts, preferences and conflicting locks | Not started | How will records be restored and preference history retained? | no |
+| R33 | Block unapproved disclosure to model providers. | M3 | integration | Provider permissions, consent changes and captured local test requests | Not started | Which providers and data may be used? | no |
+| R34 | Preserve identical deterministic results while disconnected. | M3 | unit, replay, manual | Fixed inputs, disabled services and a cold restart | Not started | Which environments must reproduce the result? | no |
 | N01 | Limit location to consented travel and remove session data safely. | 1, 2, 3, 4, 5 | integration, manual | Permission transitions, storage, session end, restart and redacted logs | not started | What is the deletion deadline across crashes, backups and caches? | partial |
 | N02 | Maintain access during outages and communicate state without relying on colour. | 2, 3, 4 | integration, manual | Saved trip, outage replay, age labels, accessibility tree and supported readers | not started | Which screen readers, languages and handset configurations must pass? | partial |
 | N03 | Verify schedule, optional lookup and offline-open performance budgets. | 3, 5 | integration, manual | Workload of 100 requests, reference hardware, timing samples, local timeout simulation | not started | Which percentile convention, cold states and timing boundaries apply? | no |
@@ -37,10 +50,21 @@ Stages follow the [implementation plan, §1](02-Implementation.md). Stage 1 defi
 | A05 | Demonstrate overnight timing, the changed transfer and concurrent lock safety. | 1, 2 | unit, integration, replay | Original day, 28:37, 15-minute rule, retained departures and concurrent edits | complete for Milestone 1 core and replay, page pending — rollover, transfer switch and competing edits | Does eligibility include equality to the second? What response does the losing edit get? | full |
 | A06 | Handle sold-out, timeout, date, fare and stop errors without invented claims. | 5, conditional | replay, integration | Approved offline examples distinguishing explicit zero, missing seats, ranges and failures | not started | Can an independent estimate coexist with unavailable operator pricing? | no |
 | A07 | Check denial, revocation, deletion, offline use, accessibility and deadlines. | 2, 3, 4, 5 | integration, manual, field | Phone, screen reader, saved plan, permission changes, timing and deletion evidence | not started | Which deadlines apply and how are all N03 budgets demonstrated? | partial |
+| A08 | Reject unsupported values and check chat against the timeline. | M3, M4 | integration, manual | Two turns, altered values and tool results | Not started | Which passenger-facing views require comparison? | no |
+| A09 | Check sensitivity, adjustments and hard failures together. | M2 | replay | Transfer cases with and without supplied conditions | Not started | Which labelled cases establish the expected score? | no |
+| A10 | Recover from conflicting evidence with a lock and an unpriced leg. | M3, M4 | integration, replay | Conflicting times, incomplete fare, refusal and confirmation | Not started | Which alternatives should the review include? | no |
+| A11 | Restore exact state and replay with provider access denied. | M3, M4 | integration, replay, manual | Stored trip, conflicting preference and outbound request count | Not started | Which restart environments need testing? | no |
+
+## Evidence and remaining work
+
+- R04 and R29 share [amount and subtotal tests](../packages/core/test/money.test.mjs) and [missing versus free rides](../packages/core/test/journey.test.ts). The replay has no verified checkout price.
+- R09, R30 and R31 share [lock checks](../packages/core/test/locks.test.ts) and [competing command tests](../packages/core/test/commands.test.ts). Automatic recovery and the traveller confirmation flow remain untested.
+- R24 and R28 reuse [structured explanations](../packages/core/test/structured-explanations.test.ts) and [arrival comparisons](../packages/core/test/arrival.test.ts). The model boundary and wider source coverage remain pending.
+- R34 builds on [host independence](../packages/core/test/host.test.mjs) and the [offline command](../packages/core/test/replay-integration.test.ts). The final browser page and restart remain pending.
 
 ## Reference audit
 
-The requirements table at lines 126–132 cites inclusive ranges. Expanding them and the implementation plan’s A01–A07 range yields no undefined ID. N01 and N02 precede the acceptance table. N03 is defined at line 134 immediately afterwards. A02 and A05 depend on R09 outside their cited ranges. A06 also touches R07 and R08. The tests for A07 need additional workload and privacy evidence. See the [critical review](review/00-document-review.md).
+The acceptance cases refer to defined IDs. A06 now cites R28 and R29 alongside R19 and R20. A02 and A05 also depend on R09. The [original review](review/00-document-review.md) describes the earlier specification. The [replay audit](milestone-1-coverage.md) covers only the core and Check 1.
 
 ## Existing research only
 
