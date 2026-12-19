@@ -8,8 +8,9 @@
     "packages/core"
   ],
   "scripts": {
+    "build:demo": "tsc --project tools/demo/tsconfig.json && node tools/demo/build.mts",
     "replay": "node tools/replay.mts",
-    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/core/tsconfig.test.json && node --test --test-reporter=./tools/private-reporter.mjs"
+    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/core/tsconfig.test.json && tsc --project tools/demo/tsconfig.json && node --test --test-reporter=./tools/private-reporter.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

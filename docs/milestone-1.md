@@ -1,6 +1,6 @@
 # Milestone 1 · Change the arrival and explain the next bus offline
 
-**Target for the end of Stage 2.** Check 1 is implemented. The [coverage audit](milestone-1-coverage.md) names the mandatory R16 and A05-core tests. Checks 2 and 3 await the disconnected page.
+**Target for the end of Stage 2.** Check 1 is implemented. The [coverage audit](milestone-1-coverage.md) names the mandatory R16 and A05-core tests. The [disconnected page](../demo/doorfare.html) is ready for [Rithwik’s manual checks 2 and 3](milestone-1-browser-checks.md).
 
 A reviewer with Node 24, the project dependencies already installed and the Stage 2 deliverables on disk should be able to perform the three checks below in under five minutes. The Stage 2 delivery must include a ready-to-open, self-contained `demo/doorfare.html` and a root `replay` script. The root replay script is available now. No setup or build should be necessary during review.
 
@@ -40,7 +40,7 @@ The selected bus and first qualifying departure coincide in these two examples. 
 ## Check 2 · Change the terminal arrival on the page (about two minutes)
 
 1. Open a blank browser tab. Press F12, open **Network**, enable **Preserve log** and **Disable cache**, select **Offline** and clear the log. Open the local file with Ctrl+O. Do not start a web server.
-2. Confirm that both times appear and the default uses 04:37. Set **Kempegowda arrival** to 04:30:00. Check that the first row above appears. Change it to 04:37:00. Check the second row and one plain sentence explaining the change. For example, “Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest.”
+2. Confirm that both times appear and the default uses 04:37. Set **Arrival at Kempegowda** to 04:30:00 and press Enter. Check that the first row above appears. Change it to 04:37:00. Check the second row and one plain sentence explaining the change. For example, “Arriving at 04:37 leaves you ready at 04:52, so the 04:45 bus is too early and the 04:55 bus gets you to the gate soonest.”
 3. Try 04:30:01. The 04:45 bus must already be infeasible. Reset to the source comparison. The recorded times must still be intact.
 4. Require **zero network requests**, including failed attempts, background analytics, remote fonts and location calls. The local file itself is a disk read. A blocked HTTP request is a failure. No location permission prompt is allowed. The page uses the same core as Check 1. Full search, booking states, saved journeys and the passenger editor stay in Stage 3.
 

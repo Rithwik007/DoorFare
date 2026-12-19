@@ -1,0 +1,2671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyderabad to Bengaluru · DoorFare</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f5f8f8;--paper:white;--ink:#11272e;--sub:#486067;--rule:#d7e3e3;
+  --accent:#006e63;--action:#006e63;--soft:#e7f6f2;--muted:#eef3f3;--warn:#9e3420;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0c171a;--paper:#132327;--ink:#eff9f7;--sub:#aec4c6;--rule:#34494e;
+    --accent:#72e3d2;--action:#007268;--soft:#173732;--muted:#213438;--warn:#ffb7a8;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--paper);border-bottom:1px solid var(--rule)}
+.wrap{width:min(1080px,92%);margin:auto}
+nav,.brand,.actions,.title,.why,.state{display:flex;align-items:center;gap:10px}
+nav{min-height:70px;justify-content:space-between}
+.brand{font-size:1.34rem;letter-spacing:-.045em;font-weight:760}
+.logo{background:var(--action);border-radius:10px;padding:6px;color:white}
+.state{color:var(--sub);font-size:.87rem;font-weight:550;gap:7px}
+svg{flex:none}
+main{padding:32px 0 64px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(1.5rem,4vw,2.35rem);letter-spacing:-.045em;line-height:1.2}
+.title{flex-wrap:wrap;gap:.34em}
+.title svg,.state svg,.why svg{color:var(--accent)}
+#section-title{font-size:1rem;color:var(--sub);margin:6px 0 22px}
+.card{border:1px solid var(--rule);background:var(--paper);border-radius:18px;box-shadow:0 3px 9px #17343b05}
+.top{display:grid;grid-template-columns:31% 1fr;padding:26px 28px;gap:32px;align-items:center}
+form{padding-right:26px;border-right:1px solid var(--rule)}
+label{display:block;font-weight:660;margin-bottom:8px}
+.field{display:flex;align-items:center;gap:10px}
+input,button{color:inherit;font:inherit;min-height:44px;border-radius:9px}
+input{width:7.1em;font-size:1.27rem;letter-spacing:.025em;background:var(--bg);border:1px solid var(--sub);font-weight:600;padding:7px 12px}
+#format{font-size:.79rem;color:var(--sub)}
+.actions{margin-top:14px}
+button{border:1px solid var(--rule);background:var(--paper);cursor:pointer;padding:9px 16px;font-weight:650;font-size:.92rem}
+button:hover{background:var(--muted)}
+button[type=submit]{color:white;background:var(--action);border-color:var(--action)}
+button[type=submit]:hover{background:#00564f}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+[aria-invalid=true]{border-color:var(--warn)}
+#error:not(:empty){display:block;margin-top:12px;color:var(--warn);font-weight:600}
+.major,.more{display:grid;gap:12px}
+.major{grid-template-columns:1.5fr 1fr;align-items:start}
+.more{grid-template-columns:.7fr .72fr 1.42fr 1.15fr;border-top:1px solid var(--rule);margin:14px 0 9px;padding-top:12px}
+dt{font-size:.83rem;color:var(--sub);font-weight:510}
+dd{font-weight:640}
+.major dd{font-size:clamp(1.3rem,2.3vw,1.8rem);letter-spacing:-.035em;line-height:1.24;margin-top:4px}
+#service{color:var(--accent)}
+.why{padding:18px 28px;gap:14px;align-items:start;border-radius:0 0 17px 17px;background:var(--soft)}
+.why svg{margin-top:2px}
+.why .sentence{font-size:1.05rem;font-weight:600}
+#unknown{font-size:.87rem;margin:12px 2px 26px;color:var(--sub)}
+.lower{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;align-items:start}
+.lower .card{padding:22px 26px}
+aside{display:grid;gap:18px}
+h2{font-size:1.16rem;letter-spacing:-.02em;margin-bottom:14px}
+.day{padding-left:22px;position:relative}
+.day::before{content:"";position:absolute;left:5px;top:14px;bottom:-30px;width:2px;background:var(--rule)}
+.day:last-child::before{bottom:10px}
+.day-label{position:relative;color:var(--accent);font-size:1rem;letter-spacing:-.01em}
+.day-label::before,.day .detail::before{content:"";position:absolute;top:.48em;left:-22px;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.day .detail{position:relative;margin-top:14px}
+.day .detail::before{width:8px;height:8px;left:-20px;top:.56em;background:var(--paper);box-shadow:0 0 0 2px var(--rule)}
+.day+.day{margin-top:24px}
+.detail{overflow-wrap:anywhere}
+.evidence{display:block;color:var(--sub);font-size:.78rem;margin-top:4px;line-height:1.42}
+.reason:not(:empty){display:inline-block;font: .76rem/1.4 ui-monospace,Consolas,monospace;background:var(--muted);color:var(--sub);margin-top:6px;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+.why .reason{background:var(--paper)}
+#fares .detail+.detail{padding-top:12px;margin-top:12px;border-top:1px solid var(--rule)}
+#fares .detail:nth-last-child(2) .sentence{font-weight:670}
+#fares .detail:last-child{font-size:.88rem;color:var(--sub)}
+@media(max-width:960px){
+  .top{gap:20px;padding:22px;grid-template-columns:270px 1fr}
+  .more{grid-template-columns:1fr 1fr}
+  .lower{grid-template-columns:1.4fr 1fr;gap:16px}
+  .lower .card{padding:20px}
+}
+@media(max-width:760px){
+  nav{flex-wrap:wrap;gap:7px;padding:14px 0}
+  .state{font-size:.8rem}
+  .top,.lower{grid-template-columns:100%}
+  .top{gap:16px;padding:18px}
+  form{border-right:0;border-bottom:1px solid var(--rule);padding:0 0 16px}
+  main{padding:22px 0 40px}
+  #section-title{font-size:.89rem;margin-bottom:16px}
+  .why{padding:16px 18px;gap:9px}
+  .why .sentence{font-size:.96rem}
+  .major{grid-template-columns:1.24fr 1fr}
+  .major dd{font-size:1.22rem}
+  .title svg{width:1em}
+  #unknown{margin-bottom:18px}
+  .field,.actions{flex-wrap:wrap}
+}
+@media(max-width:360px){.title{font-size:1.28rem}.major,.more{grid-template-columns:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none;transition:none;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Replay status">
+    <div class="brand"><svg aria-hidden="true" class="logo" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2.5"/><path d="M7.5 18H17a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9.5"/><circle cx="19" cy="6" r="2.5"/></svg>DoorFare</div>
+    <div class="state"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span id="status"></span></div>
+  </nav>
+</header>
+<main class="wrap">
+  <h1 class="title">Hyderabad <svg role="img" aria-label="to" width="34" height="28" viewBox="0 0 34 28" stroke="currentColor" stroke-width="3" fill="none"><path d="M2 14H30M20 4l10 10-10 10"/></svg> Bengaluru</h1>
+  <p id="section-title"></p>
+  <section class="card" aria-label="Arrival what-if">
+    <div class="top">
+      <form id="editor" autocomplete="off">
+        <label for="arrival">Arrival at Kempegowda</label>
+        <div class="field">
+          <input id="arrival" type="text" spellcheck="false" aria-describedby="format error">
+          <span id="format">HH:MM or<br>HH:MM:SS</span>
+        </div>
+        <div class="actions">
+          <button type="submit">Recalculate</button>
+          <button type="button" id="reset">Reset</button>
+        </div>
+        <div role="alert"><span id="error"></span> <code class="reason" id="error-code"></code></div>
+      </form>
+      <div id="summary" aria-live="polite" aria-atomic="true">
+        <dl class="major">
+          <div><dt>Recommended service</dt><dd id="service"></dd></div>
+          <div><dt>Estimated gate arrival</dt><dd id="gate"></dd></div>
+        </dl>
+        <dl class="more">
+          <div><dt>Arrival</dt><dd id="selected-arrival"></dd></div>
+          <div><dt>Ready</dt><dd id="ready"></dd></div>
+          <div><dt>Earliest feasible departure</dt><dd id="earliest"></dd></div>
+          <div><dt>Backup departure</dt><dd id="alternative"></dd></div>
+        </dl>
+        <span class="evidence" id="row-evidence"></span>
+      </div>
+    </div>
+    <div class="why">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v2"/></svg>
+      <div id="connection" aria-live="polite"></div>
+    </div>
+  </section>
+  <p id="unknown"></p>
+  <div class="lower">
+    <section class="card"><h2 id="journey-title"></h2><div id="journey"></div></section>
+    <aside>
+      <section class="card" id="comparison-card"><h2 id="compare-title"></h2><div id="comparison"></div></section>
+      <section class="card" id="backup-card"><h2>Backup service</h2><div id="backup"></div></section>
+      <section class="card"><h2 id="fare-title"></h2><div id="fares"></div></section>
+    </aside>
+  </div>
+</main>
+<script type="application/json" id="sample">{"schemaVersion":1,"provenance":{"commit":"fd09208","priorSha256":"165aa816e605f165f78ad55444f026467c6343b949f64ca020a6910ff23f2b3d","observedSha256":"f915c7d3ef6f7b7a09c66a0174a0505c51b2490e3264efadf76080d82d3afc6a"},"aliases":[{"key":"sample:metro_trip","file":"prior-journey.json","pointer":"/first_leg"},{"key":"sample:listing_8207","file":"observed-8207.json","pointer":""},{"key":"sample:static_8207","file":"prior-journey.json","pointer":"/intercity_static"},{"key":"sample:transfer","file":"prior-journey.json","pointer":"/onward/minimum_transfer_min"},{"key":"sample:walk_start","file":"prior-journey.json","pointer":"/walking/walkstart"},{"key":"sample:walk_metro","file":"prior-journey.json","pointer":"/walking/walkmet"},{"key":"sample:walk_transfer","file":"prior-journey.json","pointer":"/walking/walkkbs"},{"key":"sample:walk_end","file":"prior-journey.json","pointer":"/walking/walkend"},{"key":"sample:onward_00","file":"prior-journey.json","pointer":"/onward/selected_options/0"},{"key":"sample:onward_01","file":"prior-journey.json","pointer":"/onward/selected_options/1"},{"key":"sample:onward_02","file":"prior-journey.json","pointer":"/onward/selected_options/2"},{"key":"sample:onward_03","file":"prior-journey.json","pointer":"/onward/selected_options/3"},{"key":"sample:onward_04","file":"prior-journey.json","pointer":"/onward/selected_options/4"},{"key":"sample:onward_05","file":"prior-journey.json","pointer":"/onward/selected_options/5"},{"key":"sample:onward_06","file":"prior-journey.json","pointer":"/onward/selected_options/6"},{"key":"sample:onward_07","file":"prior-journey.json","pointer":"/onward/selected_options/7"},{"key":"sample:onward_08","file":"prior-journey.json","pointer":"/onward/selected_options/8"},{"key":"sample:onward_09","file":"prior-journey.json","pointer":"/onward/selected_options/9"},{"key":"sample:onward_10","file":"prior-journey.json","pointer":"/onward/selected_options/10"},{"key":"sample:onward_11","file":"prior-journey.json","pointer":"/onward/selected_options/11"},{"key":"sample:onward_12","file":"prior-journey.json","pointer":"/onward/selected_options/12"},{"key":"sample:onward_13","file":"prior-journey.json","pointer":"/onward/selected_options/13"},{"key":"sample:onward_14","file":"prior-journey.json","pointer":"/onward/selected_options/14"},{"key":"sample:onward_15","file":"prior-journey.json","pointer":"/onward/selected_options/15"},{"key":"sample:onward_16","file":"prior-journey.json","pointer":"/onward/selected_options/16"},{"key":"sample:onward_17","file":"prior-journey.json","pointer":"/onward/selected_options/17"},{"key":"sample:onward_18","file":"prior-journey.json","pointer":"/onward/selected_options/18"},{"key":"sample:onward_19","file":"prior-journey.json","pointer":"/onward/selected_options/19"},{"key":"sample:onward_20","file":"prior-journey.json","pointer":"/onward/selected_options/20"},{"key":"sample:onward_21","file":"prior-journey.json","pointer":"/onward/selected_options/21"},{"key":"sample:onward_22","file":"prior-journey.json","pointer":"/onward/selected_options/22"},{"key":"sample:onward_23","file":"prior-journey.json","pointer":"/onward/selected_options/23"},{"key":"sample:onward_24","file":"prior-journey.json","pointer":"/onward/selected_options/24"},{"key":"sample:onward_25","file":"prior-journey.json","pointer":"/onward/selected_options/25"},{"key":"sample:onward_26","file":"prior-journey.json","pointer":"/onward/selected_options/26"},{"key":"sample:onward_27","file":"prior-journey.json","pointer":"/onward/selected_options/27"},{"key":"sample:onward_28","file":"prior-journey.json","pointer":"/onward/selected_options/28"},{"key":"sample:onward_29","file":"prior-journey.json","pointer":"/onward/selected_options/29"},{"key":"sample:onward_30","file":"prior-journey.json","pointer":"/onward/selected_options/30"},{"key":"sample:onward_31","file":"prior-journey.json","pointer":"/onward/selected_options/31"},{"key":"sample:onward_32","file":"prior-journey.json","pointer":"/onward/selected_options/32"},{"key":"sample:onward_33","file":"prior-journey.json","pointer":"/onward/selected_options/33"},{"key":"sample:onward_34","file":"prior-journey.json","pointer":"/onward/selected_options/34"},{"key":"sample:onward_35","file":"prior-journey.json","pointer":"/onward/selected_options/35"},{"key":"sample:onward_36","file":"prior-journey.json","pointer":"/onward/selected_options/36"},{"key":"sample:onward_37","file":"prior-journey.json","pointer":"/onward/selected_options/37"},{"key":"sample:onward_38","file":"prior-journey.json","pointer":"/onward/selected_options/38"},{"key":"sample:onward_39","file":"prior-journey.json","pointer":"/onward/selected_options/39"},{"key":"sample:onward_40","file":"prior-journey.json","pointer":"/onward/selected_options/40"},{"key":"sample:onward_41","file":"prior-journey.json","pointer":"/onward/selected_options/41"}],"places":{"start":"place:street_next_galleria","pun":"place:pun1","mgb":"place:mgb1","terminal":"place:mgbs_arm_a","drop":"place:kempegowda_drop","origin":"place:kempegowda_bmtc","stop":"place:muneshwara_devasthana","gate":"place:christ_central_gate_1"},"day":"2026-12-16","dropDay":"2026-12-17","entry":900,"allowance":900,"walks":{"start":16.5,"metro":74,"transfer":489,"end":171.5},"metro":{"identity":{"kind":"incomplete","reference":"sample:metro_trip","absent":["operator","day","route","direction","stops","board","alight"]},"departure":"16:15:17","arrival":"16:29:12","fare":4000},"intercity":{"identity":{"kind":"incomplete","reference":"sample:listing_8207","absent":["trip","direction","stops","board","alight"]},"departure":"17:30:00","listing":"102600","timetable":"103020","observedAt":{"epochSeconds":1797369122},"fare":97000,"displayedSeatsUnverified":30},"onward":[{"alias":"sample:onward_00","day":"2026-12-17","departure":"04:45:00","arrival":"05:09:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_01","day":"2026-12-17","departure":"04:55:00","arrival":"05:19:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_02","day":"2026-12-17","departure":"05:00:00","arrival":"05:23:25","route":"356-M","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_03","day":"2026-12-17","departure":"05:05:00","arrival":"05:29:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_04","day":"2026-12-17","departure":"05:10:00","arrival":"05:34:09","route":"KBS-3C","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_05","day":"2026-12-17","departure":"05:15:00","arrival":"05:35:33","route":"347-C KBS-LMG-CKBR","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_06","day":"2026-12-17","departure":"05:20:00","arrival":"05:40:33","route":"352-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_07","day":"2026-12-17","departure":"05:25:00","arrival":"05:44:53","route":"346-C","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_08","day":"2026-12-17","departure":"05:30:00","arrival":"05:50:33","route":"346-M KBS-GLH","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_09","day":"2026-12-17","departure":"05:35:00","arrival":"05:54:53","route":"359-A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_10","day":"2026-12-17","departure":"05:40:00","arrival":"06:03:25","route":"356-M","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_11","day":"2026-12-17","departure":"05:45:00","arrival":"06:04:53","route":"343-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_12","day":"2026-12-17","departure":"05:50:00","arrival":"06:09:53","route":"352-A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_13","day":"2026-12-17","departure":"05:55:00","arrival":"06:15:33","route":"351-H KBS-SGA","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_14","day":"2026-12-17","departure":"06:00:00","arrival":"06:19:53","route":"351-J","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_15","day":"2026-12-17","departure":"06:05:00","arrival":"06:24:53","route":"343-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_16","day":"2026-12-17","departure":"06:10:00","arrival":"06:29:53","route":"KBS-3F","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_17","day":"2026-12-17","departure":"06:15:00","arrival":"06:35:33","route":"350-D KBS-SPN","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_18","day":"2026-12-17","departure":"06:20:00","arrival":"06:40:33","route":"352-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_19","day":"2026-12-17","departure":"06:25:00","arrival":"06:49:10","route":"342-F","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_20","day":"2026-12-17","departure":"06:30:00","arrival":"06:49:53","route":"343-L","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_21","day":"2026-12-17","departure":"06:35:00","arrival":"06:54:53","route":"348","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_22","day":"2026-12-17","departure":"06:40:00","arrival":"06:59:53","route":"168-E","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_23","day":"2026-12-17","departure":"06:45:00","arrival":"07:08:28","route":"360-K","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_24","day":"2026-12-17","departure":"06:50:00","arrival":"07:13:28","route":"360-K","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_25","day":"2026-12-17","departure":"06:55:00","arrival":"07:14:53","route":"351-A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_26","day":"2026-12-17","departure":"07:00:00","arrival":"07:19:53","route":"KBS-3F","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_27","day":"2026-12-17","departure":"07:05:00","arrival":"07:29:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_28","day":"2026-12-17","departure":"07:10:00","arrival":"07:29:53","route":"346-E KBS-MLS","fare":3500,"mask":"days:1111100"},{"alias":"sample:onward_29","day":"2026-12-17","departure":"07:15:00","arrival":"07:34:53","route":"343-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_30","day":"2026-12-17","departure":"07:20:00","arrival":"07:39:53","route":"KBS-3F","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_31","day":"2026-12-17","departure":"07:25:00","arrival":"07:48:28","route":"360-K","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_32","day":"2026-12-17","departure":"07:30:00","arrival":"07:54:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_33","day":"2026-12-17","departure":"07:35:00","arrival":"07:54:53","route":"343-B","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_34","day":"2026-12-17","departure":"07:40:00","arrival":"07:59:53","route":"KBS-3F","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_35","day":"2026-12-17","departure":"07:45:00","arrival":"08:08:28","route":"360-K","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_36","day":"2026-12-17","departure":"07:50:00","arrival":"08:09:53","route":"KBS-3E FLY","fare":3500,"mask":"days:1111100"},{"alias":"sample:onward_37","day":"2026-12-17","departure":"07:55:00","arrival":"08:18:28","route":"360-K","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_38","day":"2026-12-17","departure":"08:00:00","arrival":"08:19:53","route":"KBS-3E FLY","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_39","day":"2026-12-17","departure":"08:05:00","arrival":"08:24:53","route":"168-E","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_40","day":"2026-12-17","departure":"08:10:00","arrival":"08:34:08","route":"KBS-3A","fare":3500,"mask":"days:1111111"},{"alias":"sample:onward_41","day":"2026-12-17","departure":"08:15:00","arrival":"08:34:53","route":"KBS-3E FLY","fare":3500,"mask":"days:1111100"}]}</script>
+<script>(() => {
+"use strict";
+const modules = {
+"./actions.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.replace = replace;
+exports.execute = execute;
+const journey_ts_1 = require("./journey.ts");
+const leg_ts_1 = require("./leg.ts");
+const result_ts_1 = require("./result.ts");
+const states_ts_1 = require("./states.ts");
+function fresh(leg) {
+    return leg.lock === null && leg.reservation.state === 'unknown'
+        && leg.progress === states_ts_1.defaults.progress && leg.tracking === states_ts_1.defaults.tracking;
+}
+function checked(result) {
+    if (!result.ok)
+        return result;
+    const total = (0, journey_ts_1.journeyTotal)(result.value);
+    return total.ok ? result : total;
+}
+function substitute(current, old, next, revision) {
+    const legs = current.legs.map(item => item === old ? next : item);
+    return checked((0, journey_ts_1.assemble)(current.id, revision, current.plan, legs));
+}
+function replace(current, change, revision) {
+    const old = current.legs.find(item => item.id === change.legId);
+    if (!old)
+        return (0, result_ts_1.fail)('leg_not_found');
+    if (old.lock !== null)
+        return (0, result_ts_1.fail)('locked_leg');
+    const next = change.replacement;
+    if (next.id !== old.id)
+        return (0, result_ts_1.fail)('replacement_id');
+    if (!fresh(next) || JSON.stringify(next.reservation) !== JSON.stringify(old.reservation))
+        return (0, result_ts_1.fail)('fresh_leg_required');
+    const proposed = substitute(current, old, next, revision);
+    return proposed.ok ? (0, result_ts_1.ok)(Object.freeze({ old, proposed: proposed.value })) : proposed;
+}
+function execute(id, current, payload) {
+    if (payload.expectedRevision !== (current?.revision ?? 0))
+        return (0, result_ts_1.fail)('revision_conflict');
+    if (payload.op === 'create') {
+        if (current)
+            return (0, result_ts_1.fail)('revision_conflict');
+        if (!payload.legs.every(fresh))
+            return (0, result_ts_1.fail)('fresh_leg_required');
+        return checked((0, journey_ts_1.assemble)(id, 1, states_ts_1.defaults.plan, payload.legs));
+    }
+    if (!current)
+        return (0, result_ts_1.fail)('revision_conflict');
+    const nextRevision = current.revision + 1;
+    if (payload.op === 'replaceLeg') {
+        const changed = replace(current, payload, nextRevision);
+        return changed.ok ? (0, result_ts_1.ok)(changed.value.proposed) : changed;
+    }
+    const old = current.legs.find(item => item.id === payload.legId);
+    if (!old)
+        return (0, result_ts_1.fail)('leg_not_found');
+    const locked = (0, leg_ts_1.lockLeg)(JSON.parse(JSON.stringify(old)), payload.reservation);
+    return locked.ok ? substitute(current, old, locked.value, nextRevision) : locked;
+}
+},
+"./arrival.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.resolveArrival = resolveArrival;
+const readings_ts_1 = require("./readings.ts");
+const result_ts_1 = require("./result.ts");
+const sample_ts_1 = require("./sample.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+const wire_ts_1 = require("./wire.ts");
+function resolveArrival(sample, scenario = null, sources = 'both') {
+    if (!(0, sample_ts_1.isSample)(sample))
+        return (0, result_ts_1.fail)('invalid_sample');
+    if (!(0, wire_ts_1.member)(['both', 'listing', 'timetable', 'none'], sources))
+        return (0, result_ts_1.fail)('arrival_sources');
+    const bus = sample.intercity;
+    const listing = sources === 'listing' || sources === 'both'
+        ? (0, readings_ts_1.reading)(bus.listing, 'sample:listing_8207', 'scheduled', bus.observedAt) : null;
+    const timetable = sources === 'timetable' || sources === 'both'
+        ? (0, readings_ts_1.reading)(bus.timetable, 'sample:static_8207', 'scheduled') : null;
+    let planning = listing ?? timetable;
+    let mode = planning ? 'single_source' : 'unresolved';
+    let disagreement = null;
+    if (listing && timetable) {
+        const [earlier, later] = (0, time_ts_1.compareInstants)(listing.value, timetable.value) <= 0
+            ? [listing, timetable] : [timetable, listing];
+        const axis = (0, time_ts_1.align)(earlier.value, later.value);
+        const delta = (0, seconds_ts_1.minus)(axis.right, axis.left);
+        if (!delta.ok)
+            return delta;
+        disagreement = Object.freeze({ earlier, later, difference: (0, readings_ts_1.reading)(delta.value, 'policy:comparison') });
+        planning = later;
+        mode = 'comparison';
+    }
+    if (scenario !== null) {
+        const edit = (0, time_ts_1.parseEdit)(sample.dropDay, scenario);
+        if (!edit.ok)
+            return edit;
+        planning = (0, readings_ts_1.reading)(edit.value, 'scenario:edit');
+        mode = 'scenario';
+    }
+    return (0, result_ts_1.ok)(Object.freeze({ mode, listing, timetable, disagreement, planning }));
+}
+},
+"./assembly.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.assembleSample = assembleSample;
+const journey_ts_1 = require("./journey.ts");
+const planner_ts_1 = require("./planner.ts");
+const readings_ts_1 = require("./readings.ts");
+const result_ts_1 = require("./result.ts");
+const session_ts_1 = require("./session.ts");
+const states_ts_1 = require("./states.ts");
+const time_ts_1 = require("./time.ts");
+const transfer_ts_1 = require("./transfer.ts");
+function stamp(time) {
+    return { value: (0, transfer_ts_1.wireTime)(time.value), evidence: time.evidence };
+}
+function leg(id, from, to, start, end, mode = 'walk', provider = 'label:walk', identity = null, cost = null) {
+    return { id, from, to, departure: stamp(start), arrival: stamp(end), mode, provider, identity, cost,
+        progress: states_ts_1.defaults.progress, tracking: states_ts_1.defaults.tracking, reservation: states_ts_1.defaults.reservation, lock: null };
+}
+function assembleSample(sample, journeyId, requestId) {
+    const calculated = (0, planner_ts_1.plan)(sample);
+    if (!calculated.ok)
+        return calculated;
+    const view = calculated.value;
+    const { first, primary, arrival, metroFare, intercityFare } = view;
+    if (!primary || !arrival.planning || arrival.mode !== 'comparison')
+        return (0, result_ts_1.fail)('no_recorded_path');
+    const p = sample.places;
+    const entrance = (0, readings_ts_1.reading)((0, time_ts_1.addSeconds)(first.leaveBy.value, first.streetWalk.value), 'sample:walk_start');
+    const origin = (0, readings_ts_1.reading)((0, time_ts_1.addSeconds)(arrival.planning.value, view.transferWalk.value), 'sample:walk_transfer');
+    const legs = [
+        leg('leg:walk_start', p.start, p.pun, first.leaveBy, entrance),
+        leg('leg:metro', p.pun, p.mgb, first.metroDeparture, first.metroArrival, 'metro', 'operator:sample_metro', sample.metro.identity, metroFare.component),
+        leg('leg:walk_metro', p.mgb, p.terminal, first.metroArrival, first.terminal),
+        leg('leg:intercity', p.terminal, p.drop, view.intercityDeparture, arrival.planning, 'intercity_bus', 'operator:sample_listing', sample.intercity.identity, intercityFare.component),
+        leg('leg:walk_transfer', p.drop, p.origin, arrival.planning, origin),
+        leg('leg:onward', p.origin, p.stop, primary.departure, primary.stop, 'local_bus', 'operator:sample_onward', primary.identity, primary.fare.component),
+        leg('leg:walk_end', p.stop, p.gate, primary.stop, primary.gate)
+    ];
+    const created = (0, session_ts_1.applyCommand)((0, session_ts_1.newSession)(), { op: 'create', journeyId, requestId, expectedRevision: 0, legs });
+    if (!created.ok)
+        return created;
+    const { session, response } = created.value;
+    if (response.outcome === 'rejected')
+        return (0, result_ts_1.fail)(response.reason);
+    const journey = response.currentJourney;
+    if (!journey)
+        return (0, result_ts_1.fail)('no_recorded_path');
+    const total = (0, journey_ts_1.journeyTotal)(journey);
+    if (!total.ok)
+        return total;
+    return (0, result_ts_1.ok)(Object.freeze({ session, journey, total: total.value, fares: Object.freeze([metroFare, intercityFare, primary.fare]),
+        label: view.label, unverified: view.unverified }));
+}
+},
+"./availability.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.checkCalendar = checkCalendar;
+const calendar_ts_1 = require("./calendar.ts");
+const result_ts_1 = require("./result.ts");
+const sample_contract_ts_1 = require("./sample-contract.ts");
+function checkCalendar(day, mask) {
+    const name = (0, calendar_ts_1.weekday)(day);
+    if (day !== sample_contract_ts_1.onwardDay || !name.ok || name.value !== 'Thursday'
+        || typeof mask !== 'string' || !/^days:[01]{3}11[01]{2}$/.test(mask))
+        return (0, result_ts_1.fail)('calendar_unverified');
+    return (0, result_ts_1.ok)(true);
+}
+},
+"./basis.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseSource = parseSource;
+exports.amountKind = amountKind;
+const result_ts_1 = require("./result.ts");
+function parseSource(basis, source) {
+    if (basis !== 'scheduled' && basis !== 'published' && basis !== 'observed'
+        && basis !== 'estimated' && basis !== 'missing')
+        return (0, result_ts_1.fail)('basis');
+    if (typeof source !== 'string' || (source !== 'scenario:edit'
+        && !/^(sample|policy):[a-z][a-z0-9_-]{0,63}$/.test(source)))
+        return (0, result_ts_1.fail)('source_ref');
+    if (source === 'scenario:edit' && basis !== 'estimated')
+        return (0, result_ts_1.fail)('scenario_basis');
+    return (0, result_ts_1.ok)(Object.freeze({ basis, source }));
+}
+function amountKind(basis) {
+    return basis === 'estimated' || basis === 'missing' ? basis : 'exact';
+}
+},
+"./calendar.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseDay = parseDay;
+exports.daysBetween = daysBetween;
+exports.shiftDay = shiftDay;
+exports.weekday = weekday;
+const result_ts_1 = require("./result.ts");
+function monthLength(year, month) {
+    if (month === 2) {
+        const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+        return leap ? 29 : 28;
+    }
+    return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
+}
+function validParts(text) {
+    const year = Number(text.slice(0, 4));
+    const month = Number(text.slice(5, 7));
+    const day = Number(text.slice(8));
+    return month >= 1 && month <= 12 && day >= 1 && day <= monthLength(year, month);
+}
+function parseDay(input) {
+    if (typeof input !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input))
+        return (0, result_ts_1.fail)('day_format');
+    if (input.startsWith('0000'))
+        return (0, result_ts_1.fail)('day_range');
+    return validParts(input) ? (0, result_ts_1.ok)(input) : (0, result_ts_1.fail)('invalid_day');
+}
+function yearStart(year) {
+    const y = year - 1;
+    return 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400);
+}
+function ordinal(day) {
+    const year = Number(day.slice(0, 4));
+    const month = Number(day.slice(5, 7));
+    let result = yearStart(year) + Number(day.slice(8)) - 1;
+    for (let m = 1; m < month; ++m)
+        result += monthLength(year, m);
+    return result;
+}
+function daysBetween(from, to) {
+    return ordinal(to) - ordinal(from);
+}
+function shiftDay(day, delta) {
+    if (typeof delta !== 'number' || !Number.isSafeInteger(delta))
+        return (0, result_ts_1.fail)('day_shift');
+    const index = ordinal(day) + delta;
+    if (index < 0 || index >= yearStart(10000))
+        return (0, result_ts_1.fail)('day_range');
+    let year = 1, end = 10000;
+    while (end - year > 1) {
+        const mid = Math.floor((year + end) / 2);
+        if (yearStart(mid) <= index)
+            year = mid;
+        else
+            end = mid;
+    }
+    let remaining = index - yearStart(year), month = 1;
+    while (remaining >= monthLength(year, month)) {
+        remaining -= monthLength(year, month);
+        month++;
+    }
+    return parseDay(String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0')
+        + '-' + String(remaining + 1).padStart(2, '0'));
+}
+const weekdays = Object.freeze(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+function weekday(day) {
+    const valid = parseDay(day);
+    if (!valid.ok)
+        return valid;
+    const name = weekdays[ordinal(valid.value) % 7];
+    return name === undefined ? (0, result_ts_1.fail)('invalid_day') : (0, result_ts_1.ok)(name);
+}
+},
+"./commands.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.replacementOf = replacementOf;
+exports.readCommand = readCommand;
+const leg_ts_1 = require("./leg.ts");
+const keys_ts_1 = require("./keys.ts");
+const result_ts_1 = require("./result.ts");
+const states_ts_1 = require("./states.ts");
+const wire_ts_1 = require("./wire.ts");
+function replacementOf(input) {
+    const id = (0, keys_ts_1.parseLegId)(input.legId);
+    if (!id.ok)
+        return id;
+    const next = (0, leg_ts_1.parseLeg)(input.replacement);
+    if (!next.ok)
+        return next;
+    return (0, result_ts_1.ok)(Object.freeze({ legId: id.value, replacement: next.value }));
+}
+function readCommand(input) {
+    if (!(0, wire_ts_1.record)(input))
+        return (0, result_ts_1.fail)('command_shape');
+    const id = (0, keys_ts_1.parseRequestId)(input.requestId);
+    if (!id.ok)
+        return id;
+    const { op, expectedRevision } = input;
+    if (!(0, wire_ts_1.natural)(expectedRevision))
+        return (0, result_ts_1.fail)('expected_revision');
+    const fields = ['journeyId', 'requestId', 'expectedRevision', 'op'];
+    const request = id.value;
+    function command(payload) {
+        return (0, result_ts_1.ok)(Object.freeze({ requestId: request, payload: Object.freeze(payload) }));
+    }
+    switch (op) {
+        case 'create': {
+            if (!(0, result_ts_1.hasFields)(input, ...fields, 'legs'))
+                return (0, result_ts_1.fail)('command_shape');
+            if (!(0, wire_ts_1.list)(input.legs))
+                return (0, result_ts_1.fail)('journey_legs');
+            const legs = [];
+            for (const raw of input.legs) {
+                const leg = (0, leg_ts_1.parseLeg)(raw);
+                if (!leg.ok)
+                    return leg;
+                legs.push(leg.value);
+            }
+            return command({ op, expectedRevision, legs: Object.freeze(legs) });
+        }
+        case 'replaceLeg': {
+            if (!(0, result_ts_1.hasFields)(input, ...fields, 'legId', 'replacement'))
+                return (0, result_ts_1.fail)('command_shape');
+            const change = replacementOf(input);
+            return change.ok ? command({ op, expectedRevision, ...change.value }) : change;
+        }
+        case 'lockLeg': {
+            if (!(0, result_ts_1.hasFields)(input, ...fields, 'legId', 'reservation'))
+                return (0, result_ts_1.fail)('command_shape');
+            const leg = (0, keys_ts_1.parseLegId)(input.legId);
+            if (!leg.ok)
+                return leg;
+            const reservation = (0, states_ts_1.readReservation)(input.reservation);
+            if (!reservation.ok)
+                return reservation;
+            return command({ op, expectedRevision, legId: leg.value, reservation: reservation.value });
+        }
+        default: return (0, result_ts_1.fail)('operation');
+    }
+}
+},
+"./evidence.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.describeBasis = describeBasis;
+exports.parseEvidence = parseEvidence;
+exports.ageAt = ageAt;
+exports.combineAges = combineAges;
+exports.parseLabelled = parseLabelled;
+exports.describeLabel = describeLabel;
+const basis_ts_1 = require("./basis.ts");
+const result_ts_1 = require("./result.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+const descriptions = Object.freeze({
+    scheduled: 'Time from a timetable.',
+    published: 'Amount from a published fare reference.',
+    observed: 'Recorded at the source, with no guarantee it is still current.',
+    estimated: 'Calculated estimate or what-if assumption.',
+    missing: 'No value is available from the source.'
+});
+function describeBasis(basis) {
+    return descriptions[basis];
+}
+function parseEvidence(input) {
+    if (!(0, result_ts_1.hasFields)(input, 'basis', 'source', 'observedAt'))
+        return (0, result_ts_1.fail)('evidence_shape');
+    const ref = (0, basis_ts_1.parseSource)(input.basis, input.source);
+    if (!ref.ok)
+        return ref;
+    if (input.observedAt === null)
+        return (0, result_ts_1.ok)(Object.freeze({ ...ref.value, observedAt: null }));
+    if (ref.value.source === 'scenario:edit')
+        return (0, result_ts_1.fail)('scenario_time');
+    const moment = (0, time_ts_1.parseObservation)(input.observedAt);
+    return moment.ok ? (0, result_ts_1.ok)(Object.freeze({ ...ref.value, observedAt: moment.value })) : moment;
+}
+function ageAt(record, evaluation) {
+    if (record.observedAt === null || evaluation === null)
+        return null;
+    return (0, seconds_ts_1.elapsedBetween)(record.observedAt.epochSeconds, evaluation.epochSeconds);
+}
+function combineAges(records, evaluation) {
+    const sources = [];
+    let oldest = null;
+    let complete = true;
+    for (const record of records) {
+        const age = ageAt(record, evaluation);
+        sources.push(Object.freeze({ source: record.source, age }));
+        if (age === null)
+            complete = false;
+        else if (oldest === null || (0, seconds_ts_1.compareSeconds)(age, oldest) > 0)
+            oldest = age;
+    }
+    return Object.freeze({ sources: Object.freeze(sources), oldest: complete ? oldest : null });
+}
+function parseLabelled(input, decode) {
+    if (!(0, result_ts_1.hasFields)(input, 'value', 'evidence'))
+        return (0, result_ts_1.fail)('label_shape');
+    const evidence = parseEvidence(input.evidence);
+    if (!evidence.ok)
+        return evidence;
+    const parsed = decode(input.value);
+    if (!parsed.ok)
+        return parsed;
+    const basis = evidence.value.basis;
+    const value = parsed.value;
+    if ('kind' in value ? value.kind !== (0, basis_ts_1.amountKind)(basis) : basis === 'missing')
+        return (0, result_ts_1.fail)('label_basis');
+    return (0, result_ts_1.ok)(Object.freeze({ value, evidence: evidence.value }));
+}
+function describeLabel(labelled, evaluation) {
+    const { evidence } = labelled;
+    const { basis, source } = evidence;
+    return Object.freeze({ basis, source, age: ageAt(evidence, evaluation), description: describeBasis(basis) });
+}
+},
+"./explain.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sourceName = sourceName;
+exports.clockText = clockText;
+exports.explainArrivalError = explainArrivalError;
+exports.explainPlan = explainPlan;
+exports.renderExplanation = renderExplanation;
+exports.explainSources = explainSources;
+exports.explainConnection = explainConnection;
+exports.comparePlans = comparePlans;
+exports.explainBackup = explainBackup;
+exports.fareEquation = fareEquation;
+exports.arrivalError = arrivalError;
+exports.fareLine = fareLine;
+const money_ts_1 = require("./money.ts");
+const readings_ts_1 = require("./readings.ts");
+const sample_contract_ts_1 = require("./sample-contract.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+const sources = Object.freeze({
+    'sample:metro_trip': 'metro timetable reference',
+    'sample:listing_8207': 'operator listing',
+    'sample:static_8207': 'static timetable',
+    'sample:transfer': 'transfer allowance',
+    'sample:walk_start': 'street walk estimate',
+    'sample:walk_metro': 'terminal walk estimate',
+    'sample:walk_transfer': 'transfer walk estimate',
+    'sample:walk_end': 'final walk estimate',
+    'policy:comparison': 'schedule comparison',
+    'policy:feeder': 'metro connection calculation',
+    'policy:transfer_margin': 'transfer calculation',
+    'scenario:edit': 'your what-if edit'
+});
+function sourceName(key) {
+    if (/^sample:onward_[0-9]{2}$/.test(key))
+        return 'onward timetable reference';
+    return Object.hasOwn(sources, key) ? sources[key] ?? null : null;
+}
+function clockText(t, day = sample_contract_ts_1.onwardDay, full = false) {
+    const local = (0, time_ts_1.renderService)(t);
+    if (!local.ok)
+        return 'unknown';
+    const { hour, minute, second } = local.value;
+    const parts = full || second ? [hour, minute, second] : [hour, minute];
+    const clock = parts.map(n => String(n).padStart(2, '0')).join(':');
+    return local.value.day === day ? clock : clock + ' next day';
+}
+function trip(option) {
+    const { alias: tripRef, route, departure, gate } = option;
+    return Object.freeze({ tripRef, route, departure, gate });
+}
+function lastMiss(sample, view) {
+    const missed = view.rejections.flatMap(r => {
+        if (r.reason !== 'too_early')
+            return [];
+        const row = sample.onward.find(o => o.identity.reference === r.alias);
+        return row ? [Object.freeze({
+                tripRef: r.alias, departure: (0, readings_ts_1.reading)(row.departure, r.alias, 'scheduled'), shortBy: r.shortBy
+            })] : [];
+    });
+    return missed.sort((a, b) => (0, time_ts_1.compareInstants)(b.departure.value, a.departure.value))[0] ?? null;
+}
+function connectionFacts(sample, view) {
+    const { arrival, ready, allowance, primary, earliest } = view;
+    return Object.freeze({
+        arrival: arrival.planning, ready, allowance, missed: lastMiss(sample, view),
+        primary: primary && ready ? Object.freeze({
+            ...trip(primary), slack: (0, time_ts_1.elapsedSeconds)(ready.value, primary.departure.value)
+        }) : null,
+        earliest: earliest && trip(earliest)
+    });
+}
+function comparisonFacts(base, next) {
+    const before = base.arrival.planning, after = next.arrival.planning;
+    if (!before || !after || !base.primary || !next.primary)
+        return null;
+    const from = trip(base.primary), to = trip(next.primary);
+    const earlier = (0, time_ts_1.compareInstants)(to.gate.value, from.gate.value) < 0;
+    const [first, last] = earlier ? [to, from] : [from, to];
+    const difference = (0, time_ts_1.elapsedSeconds)(first.gate.value, last.gate.value);
+    if (!difference)
+        return null;
+    const missed = (earlier ? base : next).rejections.some(r => r.alias === first.tripRef && r.reason === 'too_early');
+    return Object.freeze({ before, after, from, to, difference, earlier, missed });
+}
+function sentence(input) {
+    return Object.freeze({ ...input, text: renderExplanation(input) });
+}
+function sourcesFor({ arrival: facts }) {
+    const code = facts.mode === 'scenario' ? 'scenario_arrival'
+        : facts.mode === 'comparison' ? 'source_disagreement_later_wins'
+            : facts.mode === 'single_source' ? 'single_source' : 'arrival_unavailable';
+    return sentence({ code, facts });
+}
+function connectionFor(sample, view) {
+    const facts = connectionFacts(sample, view);
+    const code = !facts.ready ? 'connection_unknown'
+        : !facts.primary ? 'no_feasible_option'
+            : facts.earliest && facts.earliest.tripRef !== facts.primary.tripRef ? 'later_departure_chosen'
+                : facts.missed ? 'bus_too_early' : 'earliest_feasible_chosen';
+    return sentence({ code, facts });
+}
+function backupFor(view) {
+    if (view.backup)
+        return sentence({ code: 'backup_available', facts: Object.freeze({ backup: trip(view.backup) }) });
+    return view.primary ? sentence({ code: 'no_backup', facts: Object.freeze({ backup: null }) }) : null;
+}
+function comparisonFor(base, next) {
+    const facts = comparisonFacts(base, next);
+    return facts && sentence({ code: 'gate_comparison', facts });
+}
+function fareFor({ kind, components, amount, basis }) {
+    return sentence({ code: 'fare_summary', facts: Object.freeze({ kind, components, amount, basis }) });
+}
+function explainArrivalError(error) {
+    return sentence({ code: 'invalid_arrival', facts: Object.freeze({ error }) });
+}
+function explainPlan(sample, view, baseline) {
+    return Object.freeze({
+        sources: sourcesFor(view), connection: connectionFor(sample, view), backup: backupFor(view),
+        comparison: baseline ? comparisonFor(baseline, view) : null,
+        fare: view.primary && fareFor(view.primary.total)
+    });
+}
+function sourceText(facts) {
+    const { planning, listing, timetable, mode, disagreement } = facts;
+    const edit = mode === 'scenario' && planning ? 'You entered ' + clockText(planning.value) + ' as your arrival. ' : '';
+    if (!listing && !timetable)
+        return edit + 'No approved arrival time is available at Kempegowda.';
+    if (listing && timetable && disagreement) {
+        const a = clockText(listing.value), b = clockText(timetable.value);
+        if (edit)
+            return edit + 'The recorded times (' + a + ' listing, ' + b + ' timetable) are unchanged.';
+        return 'The operator listing shows ' + a + ' at Kempegowda; the static timetable shows ' + b
+            + '. They differ by ' + (0, seconds_ts_1.durationText)(disagreement.difference.value) + ', so planning uses the later time, '
+            + clockText(disagreement.later.value) + '.';
+    }
+    const only = listing ?? timetable;
+    if (!only)
+        return edit;
+    const source = sourceName(only.evidence.source);
+    return edit + 'Only the ' + source + ' is available. ' + (edit ? 'Its recorded time remains ' : 'Planning uses ')
+        + clockText(only.value) + '.';
+}
+function connectionText({ arrival, ready, primary, earliest, missed }) {
+    if (!arrival || !ready)
+        return 'Without an arrival time, the onward connection is unknown.';
+    const when = clockText(ready.value);
+    const short = missed?.shortBy.value;
+    if (!primary) {
+        const cause = missed && short
+            ? 'You would be ready at ' + when + '; the latest retained departure is ' + clockText(missed.departure.value, sample_contract_ts_1.onwardDay, true)
+                + ', ' + (short.toJSON() === '1' ? '1 second' : (0, seconds_ts_1.durationText)(short)) + ' too early.'
+            : 'The calendar is unverified for this connection.';
+        return 'No feasible onward bus in this sample. ' + cause + ' This does not mean services have ended.';
+    }
+    const gap = short && Number(short.toJSON()) <= 60 ? (0, seconds_ts_1.durationText)(short) + ' ' : '';
+    const why = missed ? 'the ' + clockText(missed.departure.value) + ' bus is ' + gap + 'too early and ' : '';
+    const main = 'Arriving at ' + clockText(arrival.value) + ' leaves you ready at ' + when + ', so '
+        + why + 'the ' + clockText(primary.departure.value) + ' bus gets you to the gate soonest.';
+    if (!earliest || earliest.tripRef === primary.tripRef)
+        return main;
+    const first = ' The ' + clockText(earliest.departure.value) + ' bus leaves first';
+    if ((0, time_ts_1.compareInstants)(earliest.gate.value, primary.gate.value) === 0)
+        return main + first + ' and reaches the gate at the same time.';
+    return main + first + ' but reaches the gate at ' + clockText(earliest.gate.value)
+        + ' instead of ' + clockText(primary.gate.value) + '.';
+}
+function comparisonText({ before, after, from, to, difference, earlier, missed }) {
+    if (difference.toJSON() === '0')
+        return 'Both arrivals lead to the same estimated Gate 1 time of ' + clockText(to.gate.value) + '.';
+    const bus = earlier ? to : from;
+    const reason = missed ? ', because the ' + clockText(bus.departure.value) + ' bus '
+        + (earlier ? 'becomes catchable' : 'is now too early') : '';
+    return 'Compared with arriving at ' + clockText(before.value) + ', arriving at ' + clockText(after.value)
+        + ' gets you to Gate 1 ' + (0, seconds_ts_1.durationText)(difference) + (earlier ? ' earlier' : ' later')
+        + ' (' + clockText(to.gate.value) + ' instead of ' + clockText(from.gate.value) + ')' + reason + '.';
+}
+function renderExplanation(input) {
+    switch (input.code) {
+        case 'source_disagreement_later_wins':
+        case 'scenario_arrival':
+        case 'arrival_unavailable':
+        case 'single_source': return sourceText(input.facts);
+        case 'connection_unknown':
+        case 'no_feasible_option':
+        case 'bus_too_early':
+        case 'earliest_feasible_chosen':
+        case 'later_departure_chosen': return connectionText(input.facts);
+        case 'gate_comparison': return comparisonText(input.facts);
+        case 'backup_available': {
+            const b = input.facts.backup;
+            return 'If you miss it: the next best is the ' + clockText(b.departure.value) + ' ' + b.route
+                + ', gate about ' + clockText(b.gate.value);
+        }
+        case 'no_backup': return 'No backup in this sample';
+        case 'fare_summary': return fareText(input.facts);
+        case 'invalid_arrival': return errorText(input.facts.error);
+    }
+}
+function explainSources(view) { return sourcesFor(view).text; }
+function explainConnection(sample, view) { return connectionFor(sample, view).text; }
+function comparePlans(base, next) { return comparisonFor(base, next)?.text ?? null; }
+function explainBackup(view) { return backupFor(view)?.text ?? null; }
+function fareEquation(total) { return fareFor(total).text; }
+function arrivalError(code) { return explainArrivalError(code).text; }
+function group(digits) {
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function paise(amount) {
+    if (amount.kind === 'missing')
+        return 'unknown';
+    if (amount.kind === 'estimated')
+        return group(String(amount.low)) + '–' + group(String(amount.high));
+    return group(String(amount.paise));
+}
+function rupees(amount) {
+    return (0, money_ts_1.formatAmount)(amount).replace(/\d+/g, group);
+}
+function fareLine(amount) {
+    return amount.kind === 'missing' ? 'unknown' : paise(amount) + ' paise (' + rupees(amount) + ')';
+}
+function fareText(total) {
+    if (total.kind === 'missing')
+        return 'Fare unknown. No subtotal is available.';
+    return total.components.map(c => paise(c.amount)).join(' + ') + ' = '
+        + (total.kind === 'subtotal' ? 'subtotal ' : '') + paise(total.amount) + ' paise (' + rupees(total.amount) + ' indicative)';
+}
+function errorText(code) {
+    const message = code === 'hour_range' ? 'Use an hour from 00 to 23.'
+        : code === 'minute_range' ? 'Use minutes from 00 to 59.'
+            : code === 'second_range' ? 'Use seconds from 00 to 59.'
+                : 'Enter an arrival as HH:MM or HH:MM:SS.';
+    return message + ' The last valid result is kept.';
+}
+},
+"./first-mile.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.firstMile = firstMile;
+const readings_ts_1 = require("./readings.ts");
+const result_ts_1 = require("./result.ts");
+const sample_ts_1 = require("./sample.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+function firstMile(sample, start = '16:00:00') {
+    if (!(0, sample_ts_1.isSample)(sample))
+        return (0, result_ts_1.fail)('invalid_sample');
+    const { metro, walks, entry } = sample;
+    const attempt = (0, time_ts_1.parseEdit)(sample.day, start);
+    if (!attempt.ok)
+        return attempt;
+    const street = (0, seconds_ts_1.roundWalk)(walks.start), post = (0, seconds_ts_1.roundWalk)(walks.metro);
+    if (!street.ok || !post.ok)
+        return (0, result_ts_1.fail)('sample_walk');
+    const latest = (0, time_ts_1.subtractSeconds)(metro.departure, (0, seconds_ts_1.plus)(street.value, entry));
+    if (!latest.ok)
+        return latest;
+    const delta = (0, seconds_ts_1.minus)(latest.value.seconds, attempt.value.seconds);
+    const source = metro.identity.reference;
+    return (0, result_ts_1.ok)(Object.freeze({
+        leaveBy: (0, readings_ts_1.reading)(latest.value, 'policy:feeder'), streetWalk: (0, readings_ts_1.reading)(street.value, 'sample:walk_start'),
+        entry: (0, readings_ts_1.reading)(entry, source), metroDeparture: (0, readings_ts_1.reading)(metro.departure, source, 'scheduled'),
+        metroArrival: (0, readings_ts_1.reading)(metro.arrival, source, 'scheduled'), postWalk: (0, readings_ts_1.reading)(post.value, 'sample:walk_metro'),
+        terminal: (0, readings_ts_1.reading)((0, time_ts_1.addSeconds)(metro.arrival, post.value), 'sample:walk_metro'),
+        slack: delta.ok ? (0, readings_ts_1.reading)(delta.value, 'policy:feeder') : null,
+        zeroSlack: (0, seconds_ts_1.compareSeconds)(latest.value.seconds, attempt.value.seconds) === 0,
+        missedFeeder: !delta.ok, reportingCutoff: 'unknown'
+    }));
+}
+},
+"./identity.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseVerified = parseVerified;
+exports.parseIncomplete = parseIncomplete;
+exports.parseIdentity = parseIdentity;
+exports.verifiedKey = verifiedKey;
+exports.identityKey = identityKey;
+const calendar_ts_1 = require("./calendar.ts");
+const keys_ts_1 = require("./keys.ts");
+const result_ts_1 = require("./result.ts");
+const wire_ts_1 = require("./wire.ts");
+const fields = Object.freeze(['operator', 'day', 'route', 'direction', 'trip', 'stops', 'board', 'alight']);
+function parseVerified(raw) {
+    if (!(0, wire_ts_1.record)(raw))
+        return (0, result_ts_1.fail)('verified_shape');
+    if (raw.kind === 'incomplete')
+        return (0, result_ts_1.fail)('incomplete_identity');
+    if (raw.kind !== 'verified')
+        return (0, result_ts_1.fail)('verified_shape');
+    for (const field of fields) {
+        if (!Object.hasOwn(raw, field))
+            return (0, result_ts_1.fail)(`missing_${field}`);
+    }
+    if (!(0, result_ts_1.hasFields)(raw, 'kind', ...fields))
+        return (0, result_ts_1.fail)('verified_shape');
+    const operator = (0, keys_ts_1.key)(raw.operator, 'operator');
+    if (!operator.ok)
+        return operator;
+    const day = (0, calendar_ts_1.parseDay)(raw.day);
+    if (!day.ok)
+        return day;
+    const route = (0, keys_ts_1.key)(raw.route, 'route');
+    if (!route.ok)
+        return route;
+    const direction = (0, keys_ts_1.key)(raw.direction, 'direction');
+    if (!direction.ok)
+        return direction;
+    const trip = (0, keys_ts_1.key)(raw.trip, 'trip');
+    if (!trip.ok)
+        return trip;
+    if (!(0, wire_ts_1.list)(raw.stops) || raw.stops.length < 2)
+        return (0, result_ts_1.fail)('stop_sequence');
+    const stops = [];
+    for (const input of raw.stops) {
+        const stop = (0, keys_ts_1.parsePlaceKey)(input);
+        if (!stop.ok)
+            return stop;
+        stops.push(stop.value);
+    }
+    const { board, alight } = raw;
+    if (!(0, wire_ts_1.natural)(board) || board >= stops.length)
+        return (0, result_ts_1.fail)('board_position');
+    if (!(0, wire_ts_1.natural)(alight) || alight >= stops.length)
+        return (0, result_ts_1.fail)('alight_position');
+    if (board >= alight)
+        return (0, result_ts_1.fail)('stop_order');
+    return (0, result_ts_1.ok)(Object.freeze({
+        kind: 'verified', operator: operator.value, day: day.value, route: route.value,
+        direction: direction.value, trip: trip.value, stops: Object.freeze(stops), board, alight
+    }));
+}
+function parseIncomplete(raw) {
+    if (!(0, wire_ts_1.record)(raw) || !(0, result_ts_1.hasFields)(raw, 'kind', 'reference', 'absent') || raw.kind !== 'incomplete')
+        return (0, result_ts_1.fail)('incomplete_shape');
+    const ref = (0, keys_ts_1.key)(raw.reference, 'sample');
+    if (!ref.ok)
+        return ref;
+    if (!(0, wire_ts_1.list)(raw.absent) || raw.absent.length === 0)
+        return (0, result_ts_1.fail)('absent_fields');
+    const absent = [];
+    for (const field of raw.absent) {
+        if (!(0, wire_ts_1.member)(fields, field) || absent.includes(field))
+            return (0, result_ts_1.fail)('absent_fields');
+        absent.push(field);
+    }
+    return (0, result_ts_1.ok)(Object.freeze({ kind: 'incomplete', reference: ref.value, absent: Object.freeze(absent) }));
+}
+function parseIdentity(input) {
+    return (0, wire_ts_1.record)(input) && input.kind === 'incomplete' ? parseIncomplete(input) : parseVerified(input);
+}
+function verifiedKey(input) {
+    const parsed = parseVerified(input);
+    return parsed.ok ? (0, result_ts_1.ok)(JSON.stringify(parsed.value)) : parsed;
+}
+function identityKey(input) {
+    const parsed = parseIdentity(input);
+    return parsed.ok ? (0, result_ts_1.ok)(JSON.stringify(parsed.value)) : parsed;
+}
+},
+"./index.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.preview = exports.applyCommand = exports.newSession = exports.journeyTotal = exports.parseJourney = exports.parseLeg = exports.parseReservation = exports.defaults = exports.verifiedKey = exports.identityKey = exports.parseIncomplete = exports.parseVerified = exports.parsePlaceKey = exports.parseRequestId = exports.parseLegId = exports.parseJourneyId = exports.describeLabel = exports.parseLabelled = exports.combineAges = exports.ageAt = exports.describeBasis = exports.parseEvidence = exports.strictlyCheaper = exports.parseTotal = exports.sumComponents = exports.formatAmount = exports.parseComponent = exports.parseAmount = exports.addPaise = exports.parsePaise = exports.renderObservation = exports.parseObservation = exports.renderService = exports.canTransfer = exports.subtractSeconds = exports.addSeconds = exports.compareInstants = exports.align = exports.parseEdit = exports.parseService = exports.MAX_WALK_SECONDS = exports.roundWalk = exports.formatElapsed = exports.parseElapsed = exports.parseSeconds = exports.seconds = exports.daysBetween = exports.shiftDay = exports.parseDay = exports.toolingReady = void 0;
+exports.renderReplay = exports.replayView = exports.renderExplanation = exports.explainArrivalError = exports.explainPlan = exports.arrivalError = exports.fareEquation = exports.comparePlans = exports.explainBackup = exports.explainConnection = exports.explainSources = exports.sourceName = exports.durationText = exports.assembleSample = exports.plan = exports.rankPaths = exports.assessConnection = exports.resolveArrival = exports.firstMile = exports.checkCalendar = exports.weekday = exports.parseSample = void 0;
+exports.toolingReady = true;
+var calendar_ts_1 = require("./calendar.ts");
+Object.defineProperty(exports, "parseDay", { enumerable: true, get: function () { return calendar_ts_1.parseDay; } });
+Object.defineProperty(exports, "shiftDay", { enumerable: true, get: function () { return calendar_ts_1.shiftDay; } });
+Object.defineProperty(exports, "daysBetween", { enumerable: true, get: function () { return calendar_ts_1.daysBetween; } });
+var seconds_ts_1 = require("./seconds.ts");
+Object.defineProperty(exports, "seconds", { enumerable: true, get: function () { return seconds_ts_1.seconds; } });
+Object.defineProperty(exports, "parseSeconds", { enumerable: true, get: function () { return seconds_ts_1.parseSeconds; } });
+Object.defineProperty(exports, "parseElapsed", { enumerable: true, get: function () { return seconds_ts_1.parseElapsed; } });
+Object.defineProperty(exports, "formatElapsed", { enumerable: true, get: function () { return seconds_ts_1.formatElapsed; } });
+Object.defineProperty(exports, "roundWalk", { enumerable: true, get: function () { return seconds_ts_1.roundWalk; } });
+Object.defineProperty(exports, "MAX_WALK_SECONDS", { enumerable: true, get: function () { return seconds_ts_1.MAX_WALK_SECONDS; } });
+var time_ts_1 = require("./time.ts");
+Object.defineProperty(exports, "parseService", { enumerable: true, get: function () { return time_ts_1.parseService; } });
+Object.defineProperty(exports, "parseEdit", { enumerable: true, get: function () { return time_ts_1.parseEdit; } });
+Object.defineProperty(exports, "align", { enumerable: true, get: function () { return time_ts_1.align; } });
+Object.defineProperty(exports, "compareInstants", { enumerable: true, get: function () { return time_ts_1.compareInstants; } });
+Object.defineProperty(exports, "addSeconds", { enumerable: true, get: function () { return time_ts_1.addSeconds; } });
+Object.defineProperty(exports, "subtractSeconds", { enumerable: true, get: function () { return time_ts_1.subtractSeconds; } });
+Object.defineProperty(exports, "canTransfer", { enumerable: true, get: function () { return time_ts_1.canTransfer; } });
+Object.defineProperty(exports, "renderService", { enumerable: true, get: function () { return time_ts_1.renderService; } });
+Object.defineProperty(exports, "parseObservation", { enumerable: true, get: function () { return time_ts_1.parseObservation; } });
+Object.defineProperty(exports, "renderObservation", { enumerable: true, get: function () { return time_ts_1.renderObservation; } });
+var money_ts_1 = require("./money.ts");
+Object.defineProperty(exports, "parsePaise", { enumerable: true, get: function () { return money_ts_1.parsePaise; } });
+Object.defineProperty(exports, "addPaise", { enumerable: true, get: function () { return money_ts_1.addPaise; } });
+Object.defineProperty(exports, "parseAmount", { enumerable: true, get: function () { return money_ts_1.parseAmount; } });
+Object.defineProperty(exports, "parseComponent", { enumerable: true, get: function () { return money_ts_1.parseComponent; } });
+Object.defineProperty(exports, "formatAmount", { enumerable: true, get: function () { return money_ts_1.formatAmount; } });
+var totals_ts_1 = require("./totals.ts");
+Object.defineProperty(exports, "sumComponents", { enumerable: true, get: function () { return totals_ts_1.sumComponents; } });
+Object.defineProperty(exports, "parseTotal", { enumerable: true, get: function () { return totals_ts_1.parseTotal; } });
+Object.defineProperty(exports, "strictlyCheaper", { enumerable: true, get: function () { return totals_ts_1.strictlyCheaper; } });
+var evidence_ts_1 = require("./evidence.ts");
+Object.defineProperty(exports, "parseEvidence", { enumerable: true, get: function () { return evidence_ts_1.parseEvidence; } });
+Object.defineProperty(exports, "describeBasis", { enumerable: true, get: function () { return evidence_ts_1.describeBasis; } });
+Object.defineProperty(exports, "ageAt", { enumerable: true, get: function () { return evidence_ts_1.ageAt; } });
+Object.defineProperty(exports, "combineAges", { enumerable: true, get: function () { return evidence_ts_1.combineAges; } });
+Object.defineProperty(exports, "parseLabelled", { enumerable: true, get: function () { return evidence_ts_1.parseLabelled; } });
+Object.defineProperty(exports, "describeLabel", { enumerable: true, get: function () { return evidence_ts_1.describeLabel; } });
+var keys_ts_1 = require("./keys.ts");
+Object.defineProperty(exports, "parseJourneyId", { enumerable: true, get: function () { return keys_ts_1.parseJourneyId; } });
+Object.defineProperty(exports, "parseLegId", { enumerable: true, get: function () { return keys_ts_1.parseLegId; } });
+Object.defineProperty(exports, "parseRequestId", { enumerable: true, get: function () { return keys_ts_1.parseRequestId; } });
+Object.defineProperty(exports, "parsePlaceKey", { enumerable: true, get: function () { return keys_ts_1.parsePlaceKey; } });
+var identity_ts_1 = require("./identity.ts");
+Object.defineProperty(exports, "parseVerified", { enumerable: true, get: function () { return identity_ts_1.parseVerified; } });
+Object.defineProperty(exports, "parseIncomplete", { enumerable: true, get: function () { return identity_ts_1.parseIncomplete; } });
+Object.defineProperty(exports, "identityKey", { enumerable: true, get: function () { return identity_ts_1.identityKey; } });
+Object.defineProperty(exports, "verifiedKey", { enumerable: true, get: function () { return identity_ts_1.verifiedKey; } });
+var states_ts_1 = require("./states.ts");
+Object.defineProperty(exports, "defaults", { enumerable: true, get: function () { return states_ts_1.defaults; } });
+Object.defineProperty(exports, "parseReservation", { enumerable: true, get: function () { return states_ts_1.parseReservation; } });
+var leg_ts_1 = require("./leg.ts");
+Object.defineProperty(exports, "parseLeg", { enumerable: true, get: function () { return leg_ts_1.parseLeg; } });
+var journey_ts_1 = require("./journey.ts");
+Object.defineProperty(exports, "parseJourney", { enumerable: true, get: function () { return journey_ts_1.parseJourney; } });
+Object.defineProperty(exports, "journeyTotal", { enumerable: true, get: function () { return journey_ts_1.journeyTotal; } });
+var session_ts_1 = require("./session.ts");
+Object.defineProperty(exports, "newSession", { enumerable: true, get: function () { return session_ts_1.newSession; } });
+Object.defineProperty(exports, "applyCommand", { enumerable: true, get: function () { return session_ts_1.applyCommand; } });
+Object.defineProperty(exports, "preview", { enumerable: true, get: function () { return session_ts_1.preview; } });
+var sample_ts_1 = require("./sample.ts");
+Object.defineProperty(exports, "parseSample", { enumerable: true, get: function () { return sample_ts_1.parseSample; } });
+var calendar_ts_2 = require("./calendar.ts");
+Object.defineProperty(exports, "weekday", { enumerable: true, get: function () { return calendar_ts_2.weekday; } });
+var availability_ts_1 = require("./availability.ts");
+Object.defineProperty(exports, "checkCalendar", { enumerable: true, get: function () { return availability_ts_1.checkCalendar; } });
+var first_mile_ts_1 = require("./first-mile.ts");
+Object.defineProperty(exports, "firstMile", { enumerable: true, get: function () { return first_mile_ts_1.firstMile; } });
+var arrival_ts_1 = require("./arrival.ts");
+Object.defineProperty(exports, "resolveArrival", { enumerable: true, get: function () { return arrival_ts_1.resolveArrival; } });
+var transfer_ts_1 = require("./transfer.ts");
+Object.defineProperty(exports, "assessConnection", { enumerable: true, get: function () { return transfer_ts_1.assessConnection; } });
+var ranking_ts_1 = require("./ranking.ts");
+Object.defineProperty(exports, "rankPaths", { enumerable: true, get: function () { return ranking_ts_1.rankPaths; } });
+var planner_ts_1 = require("./planner.ts");
+Object.defineProperty(exports, "plan", { enumerable: true, get: function () { return planner_ts_1.plan; } });
+var assembly_ts_1 = require("./assembly.ts");
+Object.defineProperty(exports, "assembleSample", { enumerable: true, get: function () { return assembly_ts_1.assembleSample; } });
+var seconds_ts_2 = require("./seconds.ts");
+Object.defineProperty(exports, "durationText", { enumerable: true, get: function () { return seconds_ts_2.durationText; } });
+var explain_ts_1 = require("./explain.ts");
+Object.defineProperty(exports, "sourceName", { enumerable: true, get: function () { return explain_ts_1.sourceName; } });
+Object.defineProperty(exports, "explainSources", { enumerable: true, get: function () { return explain_ts_1.explainSources; } });
+Object.defineProperty(exports, "explainConnection", { enumerable: true, get: function () { return explain_ts_1.explainConnection; } });
+Object.defineProperty(exports, "explainBackup", { enumerable: true, get: function () { return explain_ts_1.explainBackup; } });
+Object.defineProperty(exports, "comparePlans", { enumerable: true, get: function () { return explain_ts_1.comparePlans; } });
+Object.defineProperty(exports, "fareEquation", { enumerable: true, get: function () { return explain_ts_1.fareEquation; } });
+Object.defineProperty(exports, "arrivalError", { enumerable: true, get: function () { return explain_ts_1.arrivalError; } });
+var explain_ts_2 = require("./explain.ts");
+Object.defineProperty(exports, "explainPlan", { enumerable: true, get: function () { return explain_ts_2.explainPlan; } });
+Object.defineProperty(exports, "explainArrivalError", { enumerable: true, get: function () { return explain_ts_2.explainArrivalError; } });
+Object.defineProperty(exports, "renderExplanation", { enumerable: true, get: function () { return explain_ts_2.renderExplanation; } });
+var replay_view_ts_1 = require("./replay-view.ts");
+Object.defineProperty(exports, "replayView", { enumerable: true, get: function () { return replay_view_ts_1.replayView; } });
+Object.defineProperty(exports, "renderReplay", { enumerable: true, get: function () { return replay_view_ts_1.renderReplay; } });
+},
+"./journey.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.assemble = assemble;
+exports.parseJourney = parseJourney;
+exports.journeyTotal = journeyTotal;
+const keys_ts_1 = require("./keys.ts");
+const leg_ts_1 = require("./leg.ts");
+const result_ts_1 = require("./result.ts");
+const states_ts_1 = require("./states.ts");
+const time_ts_1 = require("./time.ts");
+const totals_ts_1 = require("./totals.ts");
+const wire_ts_1 = require("./wire.ts");
+const authority = Symbol();
+class CheckedJourney {
+    #checked;
+    id;
+    revision;
+    plan;
+    legs;
+    constructor(token, id, revision, plan, legs) {
+        this.#checked = token === authority;
+        this.id = id;
+        this.revision = revision;
+        this.plan = plan;
+        this.legs = Object.freeze([...legs]);
+        Object.freeze(this);
+    }
+    static valid(x) {
+        return typeof x === 'object' && x !== null && #checked in x && x.#checked;
+    }
+}
+Object.freeze(CheckedJourney);
+function assemble(id, revision, plan, legs) {
+    if (!(0, wire_ts_1.natural)(revision) || revision === 0)
+        return (0, result_ts_1.fail)('journey_revision');
+    if (!legs.length)
+        return (0, result_ts_1.fail)('journey_legs');
+    const ids = new Set();
+    let previous;
+    for (const leg of legs) {
+        if (ids.has(leg.id))
+            return (0, result_ts_1.fail)('duplicate_leg');
+        ids.add(leg.id);
+        if (previous && previous.to !== leg.from)
+            return (0, result_ts_1.fail)('disconnected');
+        if (previous?.arrival && leg.departure && (0, time_ts_1.compareInstants)(previous.arrival.value, leg.departure.value) > 0)
+            return (0, result_ts_1.fail)('journey_order');
+        previous = leg;
+    }
+    return (0, result_ts_1.ok)(new CheckedJourney(authority, id, revision, plan, legs));
+}
+function parseJourney(input) {
+    if (!(0, wire_ts_1.record)(input) || !(0, result_ts_1.hasFields)(input, 'id', 'revision', 'plan', 'legs'))
+        return (0, result_ts_1.fail)('journey_shape');
+    const id = (0, keys_ts_1.parseJourneyId)(input.id);
+    if (!id.ok)
+        return id;
+    if (!(0, wire_ts_1.natural)(input.revision) || !input.revision)
+        return (0, result_ts_1.fail)('journey_revision');
+    if (!(0, wire_ts_1.member)(states_ts_1.plans, input.plan))
+        return (0, result_ts_1.fail)('plan_state');
+    if (!(0, wire_ts_1.list)(input.legs))
+        return (0, result_ts_1.fail)('journey_legs');
+    const legs = [];
+    for (const raw of input.legs) {
+        const leg = (0, leg_ts_1.parseLeg)(raw);
+        if (!leg.ok)
+            return leg;
+        legs.push(leg.value);
+    }
+    return assemble(id.value, input.revision, input.plan, legs);
+}
+function journeyTotal(journey) {
+    if (!CheckedJourney.valid(journey))
+        return (0, result_ts_1.fail)('journey_shape');
+    return (0, totals_ts_1.sumComponents)(journey.legs.flatMap(leg => leg.cost === null ? [] : [leg.cost]));
+}
+},
+"./keys.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parsePlaceKey = exports.parseRequestId = exports.parseLegId = exports.parseJourneyId = void 0;
+exports.key = key;
+const result_ts_1 = require("./result.ts");
+function matches(value, spaces) {
+    return spaces.some(space => value.startsWith(space + ':')) && /^[a-z][a-z0-9_-]{0,63}$/.test(value.slice(value.indexOf(':') + 1));
+}
+function key(input, ...spaces) {
+    if (typeof input !== 'string')
+        return (0, result_ts_1.fail)('id_type');
+    if (!input)
+        return (0, result_ts_1.fail)('id_empty');
+    if (!spaces.some(space => input.startsWith(space + ':')))
+        return (0, result_ts_1.fail)('id_namespace');
+    const length = input.length - input.indexOf(':') - 1;
+    if (!length)
+        return (0, result_ts_1.fail)('id_empty');
+    if (length > 64)
+        return (0, result_ts_1.fail)('id_length');
+    return matches(input, spaces) ? (0, result_ts_1.ok)(input) : (0, result_ts_1.fail)('id_characters');
+}
+const parseJourneyId = (x) => key(x, 'journey');
+exports.parseJourneyId = parseJourneyId;
+const parseLegId = (x) => key(x, 'leg');
+exports.parseLegId = parseLegId;
+const parseRequestId = (x) => key(x, 'request');
+exports.parseRequestId = parseRequestId;
+const parsePlaceKey = (x) => key(x, 'place', 'sample');
+exports.parsePlaceKey = parsePlaceKey;
+},
+"./leg.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseLeg = parseLeg;
+exports.lockLeg = lockLeg;
+const evidence_ts_1 = require("./evidence.ts");
+const identity_ts_1 = require("./identity.ts");
+const keys_ts_1 = require("./keys.ts");
+const lock_ts_1 = require("./lock.ts");
+const money_ts_1 = require("./money.ts");
+const result_ts_1 = require("./result.ts");
+const states_ts_1 = require("./states.ts");
+const time_ts_1 = require("./time.ts");
+const wire_ts_1 = require("./wire.ts");
+const modes = Object.freeze(['walk', 'metro', 'local_bus', 'intercity_bus', 'personal_lift']);
+function readIdentity(raw, transit) {
+    if (!transit)
+        return raw === null ? (0, result_ts_1.ok)(null) : (0, result_ts_1.fail)('identity_forbidden');
+    return raw === null ? (0, result_ts_1.fail)('identity_required') : (0, identity_ts_1.parseIdentity)(raw);
+}
+function readTime(raw) {
+    return raw === null ? (0, result_ts_1.ok)(null) : (0, evidence_ts_1.parseLabelled)(raw, time_ts_1.parseService);
+}
+function parseLeg(input) {
+    if (!(0, wire_ts_1.record)(input))
+        return (0, result_ts_1.fail)('leg_shape');
+    const hasSeller = Object.hasOwn(input, 'seller');
+    if (!Object.hasOwn(input, 'cost') && input.mode !== 'walk' && (0, wire_ts_1.member)(modes, input.mode))
+        return (0, result_ts_1.fail)('cost_required');
+    if (!(0, result_ts_1.hasFields)(input, 'id', 'mode', 'provider', 'from', 'to', 'departure', 'arrival', 'identity', 'cost', 'lock', 'reservation', 'progress', 'tracking', ...hasSeller ? ['seller'] : []))
+        return (0, result_ts_1.fail)('leg_shape');
+    const { mode, progress, tracking } = input;
+    if (!(0, wire_ts_1.member)(modes, mode))
+        return (0, result_ts_1.fail)('mode');
+    if (!(0, wire_ts_1.member)(states_ts_1.progressStates, progress))
+        return (0, result_ts_1.fail)('progress_state');
+    if (!(0, wire_ts_1.member)(states_ts_1.trackingStates, tracking))
+        return (0, result_ts_1.fail)('tracking_state');
+    const id = (0, keys_ts_1.parseLegId)(input.id);
+    if (!id.ok)
+        return id;
+    const from = (0, keys_ts_1.parsePlaceKey)(input.from);
+    if (!from.ok)
+        return from;
+    const to = (0, keys_ts_1.parsePlaceKey)(input.to);
+    if (!to.ok)
+        return to;
+    const transit = mode !== 'walk' && mode !== 'personal_lift';
+    const provider = (0, keys_ts_1.key)(input.provider, transit ? 'operator' : 'label');
+    if (!provider.ok)
+        return provider;
+    const seller = !hasSeller || input.seller === null ? (0, result_ts_1.ok)(null) : (0, keys_ts_1.key)(input.seller, 'seller');
+    if (!seller.ok)
+        return seller;
+    const service = readIdentity(input.identity, transit);
+    if (!service.ok)
+        return service;
+    const identity = service.value;
+    const departure = readTime(input.departure);
+    if (!departure.ok)
+        return departure;
+    const arrival = readTime(input.arrival);
+    if (!arrival.ok)
+        return arrival;
+    if (departure.value?.evidence.source === 'scenario:edit' || arrival.value?.evidence.source === 'scenario:edit')
+        return (0, result_ts_1.fail)('scenario_time_forbidden');
+    const start = departure.value?.value, end = arrival.value?.value;
+    if (identity?.kind === 'verified') {
+        if (identity.operator !== provider.value)
+            return (0, result_ts_1.fail)('identity_operator');
+        if (identity.stops[identity.board] !== from.value || identity.stops[identity.alight] !== to.value)
+            return (0, result_ts_1.fail)('identity_endpoints');
+        if ((start && start.day !== identity.day) || (end && end.day !== identity.day))
+            return (0, result_ts_1.fail)('identity_day');
+    }
+    if (start && end && (0, time_ts_1.compareInstants)(start, end) > 0)
+        return (0, result_ts_1.fail)('leg_order');
+    if (input.cost === null && mode !== 'walk')
+        return (0, result_ts_1.fail)('cost_required');
+    const cost = input.cost === null ? (0, result_ts_1.ok)(null) : (0, money_ts_1.parseComponent)(input.cost);
+    if (!cost.ok)
+        return cost;
+    if (cost.value?.source === 'scenario:edit')
+        return (0, result_ts_1.fail)('scenario_cost_forbidden');
+    const reservation = (0, states_ts_1.parseReservation)(input.reservation);
+    if (!reservation.ok)
+        return reservation;
+    const fields = {
+        id: id.value, mode, provider: provider.value, ...(hasSeller ? { seller: seller.value } : {}),
+        from: from.value, to: to.value, departure: departure.value, arrival: arrival.value,
+        identity, cost: cost.value, reservation: reservation.value, progress, tracking
+    };
+    const lock = (0, lock_ts_1.parseSnapshot)(input.lock, fields);
+    return lock.ok ? (0, result_ts_1.ok)(Object.freeze({ ...fields, lock: lock.value })) : lock;
+}
+function lockLeg(raw, request) {
+    const leg = parseLeg(raw);
+    if (!leg.ok)
+        return leg;
+    if (leg.value.lock)
+        return (0, result_ts_1.fail)('already_locked');
+    const reservation = (0, states_ts_1.parseReservation)(request);
+    if (!reservation.ok)
+        return reservation;
+    const changed = { ...leg.value, reservation: reservation.value };
+    const lock = (0, lock_ts_1.capture)(changed);
+    return lock.ok ? (0, result_ts_1.ok)(Object.freeze({ ...changed, lock: lock.value })) : lock;
+}
+},
+"./lock.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.capture = capture;
+exports.parseSnapshot = parseSnapshot;
+const identity_ts_1 = require("./identity.ts");
+const result_ts_1 = require("./result.ts");
+const time_ts_1 = require("./time.ts");
+const wire_ts_1 = require("./wire.ts");
+function booked(leg) {
+    const { state } = leg.reservation;
+    return state === 'user_says_booked' || state === 'ticket_imported';
+}
+function capture(leg) {
+    if (!booked(leg))
+        return (0, result_ts_1.fail)('lock_state');
+    if (leg.reservation.source === 'policy:unspecified')
+        return (0, result_ts_1.fail)('lock_source');
+    if (!leg.identity)
+        return (0, result_ts_1.fail)('lock_transit');
+    if (!leg.departure)
+        return (0, result_ts_1.fail)('lock_departure');
+    return (0, result_ts_1.ok)(Object.freeze({
+        identity: leg.identity.kind === 'verified' ? leg.identity : leg.identity.reference,
+        departure: leg.departure.value, provider: leg.provider, from: leg.from, to: leg.to
+    }));
+}
+function parseSnapshot(raw, leg) {
+    if (raw === null)
+        return booked(leg) ? (0, result_ts_1.fail)('lock_required') : (0, result_ts_1.ok)(null);
+    if (!(0, wire_ts_1.record)(raw) || !(0, result_ts_1.hasFields)(raw, 'identity', 'departure', 'provider', 'from', 'to'))
+        return (0, result_ts_1.fail)('lock_shape');
+    const expected = capture(leg);
+    if (!expected.ok)
+        return expected;
+    const lock = expected.value;
+    const departure = (0, time_ts_1.parseService)(raw.departure);
+    if (!departure.ok)
+        return departure;
+    if (raw.from !== lock.from || raw.to !== lock.to || raw.provider !== lock.provider ||
+        departure.value.day !== lock.departure.day ||
+        departure.value.seconds.toJSON() !== lock.departure.seconds.toJSON())
+        return (0, result_ts_1.fail)('lock_mismatch');
+    if (typeof lock.identity === 'string') {
+        if (raw.identity !== lock.identity)
+            return (0, result_ts_1.fail)('lock_mismatch');
+    }
+    else {
+        const service = (0, identity_ts_1.parseVerified)(raw.identity);
+        if (!service.ok)
+            return service;
+        if (JSON.stringify(service.value) !== JSON.stringify(lock.identity))
+            return (0, result_ts_1.fail)('lock_mismatch');
+    }
+    return expected;
+}
+},
+"./money.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parsePaise = parsePaise;
+exports.addPaise = addPaise;
+exports.parseAmount = parseAmount;
+exports.parseComponent = parseComponent;
+exports.formatAmount = formatAmount;
+const basis_ts_1 = require("./basis.ts");
+const result_ts_1 = require("./result.ts");
+function safePaise(n) {
+    return Number.isSafeInteger(n) && n >= 0 && !Object.is(n, -0);
+}
+function parsePaise(n) {
+    if (typeof n !== 'number')
+        return (0, result_ts_1.fail)('paise_type');
+    if (!Number.isFinite(n))
+        return (0, result_ts_1.fail)('paise_finite');
+    if (n < 0 || Object.is(n, -0))
+        return (0, result_ts_1.fail)('paise_negative');
+    if (!Number.isInteger(n))
+        return (0, result_ts_1.fail)('paise_fraction');
+    return safePaise(n) ? (0, result_ts_1.ok)(n) : (0, result_ts_1.fail)('paise_unsafe');
+}
+function addPaise(left, right) {
+    const a = parsePaise(left);
+    if (!a.ok)
+        return a;
+    const b = parsePaise(right);
+    if (!b.ok)
+        return b;
+    if (a.value > Number.MAX_SAFE_INTEGER - b.value)
+        return (0, result_ts_1.fail)('paise_overflow');
+    return parsePaise(a.value + b.value);
+}
+function parseAmount(input) {
+    if (!input || typeof input !== 'object' || !Object.hasOwn(input, 'kind'))
+        return (0, result_ts_1.fail)('amount_shape');
+    const kind = Object.getOwnPropertyDescriptor(input, 'kind')?.value;
+    switch (kind) {
+        case 'missing':
+            if (!(0, result_ts_1.hasFields)(input, 'kind'))
+                return (0, result_ts_1.fail)('amount_shape');
+            return (0, result_ts_1.ok)(Object.freeze({ kind }));
+        case 'exact': {
+            if (!(0, result_ts_1.hasFields)(input, 'kind', 'paise'))
+                return (0, result_ts_1.fail)('amount_shape');
+            const n = parsePaise(input.paise);
+            return n.ok ? (0, result_ts_1.ok)(Object.freeze({ kind, paise: n.value })) : n;
+        }
+        case 'estimated': {
+            if (!(0, result_ts_1.hasFields)(input, 'kind', 'low', 'high'))
+                return (0, result_ts_1.fail)('amount_shape');
+            const low = parsePaise(input.low);
+            if (!low.ok)
+                return low;
+            const high = parsePaise(input.high);
+            if (!high.ok)
+                return high;
+            if (low.value > high.value)
+                return (0, result_ts_1.fail)('inverted_range');
+            return (0, result_ts_1.ok)(Object.freeze({ kind, low: low.value, high: high.value }));
+        }
+        default: return (0, result_ts_1.fail)('amount_kind');
+    }
+}
+function parseComponent(input) {
+    if (!(0, result_ts_1.hasFields)(input, 'name', 'basis', 'source', 'amount'))
+        return (0, result_ts_1.fail)('component_shape');
+    const name = input.name;
+    if (typeof name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9 _-]{0,47}$/.test(name)
+        || name.endsWith(' '))
+        return (0, result_ts_1.fail)('component_name');
+    const ref = (0, basis_ts_1.parseSource)(input.basis, input.source);
+    if (!ref.ok)
+        return ref;
+    const amount = parseAmount(input.amount);
+    if (!amount.ok)
+        return amount;
+    if (amount.value.kind !== (0, basis_ts_1.amountKind)(ref.value.basis))
+        return (0, result_ts_1.fail)('amount_basis');
+    return (0, result_ts_1.ok)(Object.freeze({ name, ...ref.value, amount: amount.value }));
+}
+function rupees(n) {
+    const digits = String(n).padStart(3, '0');
+    const tail = digits.slice(-2);
+    return '₹' + digits.slice(0, -2) + (tail === '00' ? '' : '.' + tail);
+}
+function formatAmount(amount) {
+    switch (amount.kind) {
+        case 'missing': return 'Unknown';
+        case 'exact': return rupees(amount.paise);
+        case 'estimated': return rupees(amount.low) + '–' + rupees(amount.high);
+    }
+}
+},
+"./planner.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.plan = plan;
+const arrival_ts_1 = require("./arrival.ts");
+const first_mile_ts_1 = require("./first-mile.ts");
+const ranking_ts_1 = require("./ranking.ts");
+const readings_ts_1 = require("./readings.ts");
+const result_ts_1 = require("./result.ts");
+const sample_ts_1 = require("./sample.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+const totals_ts_1 = require("./totals.ts");
+const transfer_ts_1 = require("./transfer.ts");
+const label = 'Private schedule replay · boarding unverified';
+const unverified = Object.freeze(['reporting_cutoff', 'boarding_rights', 'accessible_path', 'seat_availability', 'terminal_cutoff']);
+function fare(name, source, paise, observedAt = null) {
+    const component = Object.freeze({ name, source, basis: observedAt ? 'observed' : 'published',
+        amount: Object.freeze({ kind: 'exact', paise }) });
+    return Object.freeze({ component, observedAt, age: null });
+}
+function complete(row, leaveBy, finalWalk, metro, bus) {
+    const alias = row.identity.reference;
+    const onward = fare('Onward', alias, row.fare);
+    const total = (0, totals_ts_1.sumComponents)([metro.component, bus.component, onward.component]);
+    if (!total.ok)
+        return total;
+    return (0, result_ts_1.ok)(Object.freeze({
+        alias, identity: row.identity, route: row.route, changes: 1, leaveBy,
+        departure: (0, readings_ts_1.reading)(row.departure, alias, 'scheduled'), stop: (0, readings_ts_1.reading)(row.arrival, alias, 'scheduled'),
+        gate: (0, readings_ts_1.reading)((0, time_ts_1.addSeconds)(row.arrival, finalWalk), 'sample:walk_end'), fare: onward, total: total.value
+    }));
+}
+function projection(sample, option) {
+    const { day, dropDay, places: p } = sample;
+    return {
+        alias: option.alias, changes: option.changes, leaveBy: (0, transfer_ts_1.wireTime)(option.leaveBy.value),
+        departure: (0, transfer_ts_1.wireTime)(option.departure.value), gate: (0, transfer_ts_1.wireTime)(option.gate.value),
+        components: option.total.components, tripIndex: 5,
+        legs: [
+            { reference: 'sample:walk_start', day, from: p.start, to: p.pun },
+            { reference: sample.metro.identity.reference, day, from: p.pun, to: p.mgb },
+            { reference: 'sample:walk_metro', day, from: p.mgb, to: p.terminal },
+            { reference: sample.intercity.identity.reference, day, from: p.terminal, to: p.drop },
+            { reference: 'sample:walk_transfer', day: dropDay, from: p.drop, to: p.origin },
+            { reference: option.alias, day: dropDay, from: p.origin, to: p.stop },
+            { reference: 'sample:walk_end', day: dropDay, from: p.stop, to: p.gate }
+        ]
+    };
+}
+function plan(sample, scenario = null, sources = 'both') {
+    if (!(0, sample_ts_1.isSample)(sample))
+        return (0, result_ts_1.fail)('invalid_sample');
+    const feeder = (0, first_mile_ts_1.firstMile)(sample);
+    if (!feeder.ok)
+        return feeder;
+    if (feeder.value.missedFeeder)
+        return (0, result_ts_1.fail)('missed_feeder');
+    const resolved = (0, arrival_ts_1.resolveArrival)(sample, scenario, sources);
+    if (!resolved.ok)
+        return resolved;
+    const arrival = resolved.value, input = arrival.planning;
+    const transfer = (0, seconds_ts_1.roundWalk)(sample.walks.transfer), final = (0, seconds_ts_1.roundWalk)(sample.walks.end);
+    if (!transfer.ok || !final.ok)
+        return (0, result_ts_1.fail)('sample_walk');
+    if ((0, seconds_ts_1.compareSeconds)(transfer.value, sample.allowance) > 0)
+        return (0, result_ts_1.fail)('transfer_walk_exceeds_allowance');
+    const bus = sample.intercity;
+    const intercityDeparture = (0, readings_ts_1.reading)(bus.departure, bus.identity.reference, 'scheduled', bus.observedAt);
+    if ((0, time_ts_1.compareInstants)(feeder.value.terminal.value, bus.departure) > 0)
+        return (0, result_ts_1.fail)('missed_intercity');
+    const metroFare = fare('Metro', sample.metro.identity.reference, sample.metro.fare);
+    const intercityFare = fare('Intercity', bus.identity.reference, bus.fare, bus.observedAt);
+    const ready = input ? (0, readings_ts_1.reading)((0, time_ts_1.addSeconds)(input.value, sample.allowance), 'sample:transfer') : null;
+    const options = [], rejections = [];
+    let latest = null;
+    if (input) {
+        for (const row of sample.onward) {
+            const checked = (0, transfer_ts_1.assessConnection)(sample, (0, transfer_ts_1.wireTime)(input.value), row.mask, (0, transfer_ts_1.wireTime)(row.departure), (0, transfer_ts_1.wireTime)(row.arrival));
+            if (!checked.ok)
+                return checked;
+            const check = checked.value, alias = row.identity.reference;
+            if (check.reason !== 'eligible') {
+                rejections.push(Object.freeze({ alias, ...check }));
+                if (check.reason === 'too_early' && (!latest || (0, time_ts_1.compareInstants)(row.departure, latest.value) > 0))
+                    latest = (0, readings_ts_1.reading)(row.departure, alias, 'scheduled');
+                continue;
+            }
+            const option = complete(row, feeder.value.leaveBy, final.value, metroFare, intercityFare);
+            if (!option.ok)
+                return option;
+            options.push(option.value);
+        }
+    }
+    rejections.sort((a, b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
+    const ranked = (0, ranking_ts_1.rankPaths)(options.map(o => projection(sample, o)));
+    if (!ranked.ok)
+        return ranked;
+    const ranking = ranked.value;
+    const get = (alias) => options.find(o => o.alias === alias) ?? null;
+    const primary = get(ranking.primary), backup = get(ranking.backup);
+    const status = !input ? 'unresolved_arrival' : primary ? 'recommended' : 'no_feasible';
+    const blocking = status === 'no_feasible' && ready ? Object.freeze({
+        reason: latest ? 'ready_after_latest' : 'calendar_unverified', ready, latest
+    }) : null;
+    return (0, result_ts_1.ok)(Object.freeze({
+        status, label, unverified, first: feeder.value, arrival, intercityDeparture, metroFare, intercityFare, ready,
+        allowance: (0, readings_ts_1.reading)(sample.allowance, 'sample:transfer'), transferWalk: (0, readings_ts_1.reading)(transfer.value, 'sample:walk_transfer'),
+        finalWalk: (0, readings_ts_1.reading)(final.value, 'sample:walk_end'), earliest: get(ranking.earliest), primary, backup, ranking,
+        outcome: status === 'no_feasible' ? 'No feasible onward bus in this sample' : null,
+        backupOutcome: primary && !backup ? 'No backup in this sample' : null,
+        blocking, rejections: Object.freeze(rejections)
+    }));
+}
+},
+"./ranking.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.rankPaths = rankPaths;
+const calendar_ts_1 = require("./calendar.ts");
+const keys_ts_1 = require("./keys.ts");
+const result_ts_1 = require("./result.ts");
+const time_ts_1 = require("./time.ts");
+const totals_ts_1 = require("./totals.ts");
+const wire_ts_1 = require("./wire.ts");
+function parsePath(raw) {
+    if (!(0, wire_ts_1.record)(raw) || !(0, result_ts_1.hasFields)(raw, 'alias', 'legs', 'tripIndex', 'changes', 'departure', 'gate', 'leaveBy', 'components')
+        || !(0, wire_ts_1.list)(raw.legs) || !(0, wire_ts_1.natural)(raw.tripIndex) || !(0, wire_ts_1.natural)(raw.changes)
+        || !(0, wire_ts_1.list)(raw.components) || !raw.components.every(wire_ts_1.record))
+        return null;
+    const alias = (0, keys_ts_1.key)(raw.alias, 'sample');
+    const departure = (0, time_ts_1.parseService)(raw.departure);
+    const gate = raw.gate === null ? (0, result_ts_1.ok)(null) : (0, time_ts_1.parseService)(raw.gate);
+    const leave = raw.leaveBy === null ? (0, result_ts_1.ok)(null) : (0, time_ts_1.parseService)(raw.leaveBy);
+    const total = (0, totals_ts_1.sumComponents)(raw.components);
+    if (!alias.ok || !departure.ok || !gate.ok || !leave.ok || !total.ok
+        || (gate.value && (0, time_ts_1.compareInstants)(gate.value, departure.value) < 0)
+        || (leave.value && (0, time_ts_1.compareInstants)(leave.value, departure.value) > 0))
+        return null;
+    const legs = [];
+    let previous;
+    for (const leg of raw.legs) {
+        if (!(0, wire_ts_1.record)(leg) || !(0, result_ts_1.hasFields)(leg, 'reference', 'day', 'from', 'to'))
+            return null;
+        const ref = (0, keys_ts_1.key)(leg.reference, 'sample'), day = (0, calendar_ts_1.parseDay)(leg.day);
+        const from = (0, keys_ts_1.parsePlaceKey)(leg.from), to = (0, keys_ts_1.parsePlaceKey)(leg.to);
+        if (!ref.ok || !day.ok || !from.ok || !to.ok || (previous && previous !== from.value))
+            return null;
+        legs.push({ reference: ref.value, day: day.value, from: from.value, to: to.value });
+        previous = to.value;
+    }
+    const trip = legs[raw.tripIndex];
+    if (!trip || trip.day !== departure.value.day)
+        return null;
+    return { alias: alias.value, path: JSON.stringify(legs), trip: JSON.stringify([trip.day, trip.reference]),
+        departure: departure.value, gate: gate.value, leave: leave.value, changes: raw.changes, total: total.value };
+}
+const timed = (p) => p.gate !== null;
+function collapse(paths) {
+    const grouped = new Map();
+    for (const row of paths) {
+        const group = grouped.get(row.path);
+        if (group)
+            group.push(row);
+        else
+            grouped.set(row.path, [row]);
+    }
+    const conflicts = [];
+    const unique = [];
+    for (const group of grouped.values()) {
+        const first = group[0];
+        if (!first)
+            continue;
+        if (group.some(p => p.trip !== first.trip))
+            return null;
+        const evidence = new Set(group.map(({ alias, ...data }) => JSON.stringify(data)));
+        if (evidence.size > 1)
+            conflicts.push(Object.freeze({
+                kind: 'conflicting_evidence', aliases: Object.freeze(group.map(p => p.alias))
+            }));
+        unique.push(group.reduce((a, b) => b.gate && (!a.gate || (0, time_ts_1.compareInstants)(b.gate, a.gate) > 0) ? b : a));
+    }
+    return { unique, conflicts: Object.freeze(conflicts) };
+}
+function choose(paths) {
+    const known = paths.filter(timed);
+    const first = known[0];
+    if (!first)
+        return [];
+    const soonest = known.reduce((a, b) => (0, time_ts_1.compareInstants)(a.gate, b.gate) <= 0 ? a : b);
+    const atGate = known.filter(p => (0, time_ts_1.compareInstants)(p.gate, soonest.gate) === 0);
+    const changes = atGate.reduce((n, p) => Math.min(n, p.changes), soonest.changes);
+    const tied = atGate.filter(p => p.changes === changes);
+    const survivors = tied.filter(p => !tied.some(other => {
+        const cheaper = (0, totals_ts_1.strictlyCheaper)(other.total, p.total);
+        return cheaper.ok && cheaper.value;
+    }));
+    if (survivors.some(p => !p.leave))
+        return survivors;
+    return survivors.filter(p => !survivors.some(other => other.leave && p.leave && (0, time_ts_1.compareInstants)(other.leave, p.leave) > 0));
+}
+function rankPaths(raw) {
+    if (!(0, wire_ts_1.list)(raw))
+        return (0, result_ts_1.fail)('invalid_path');
+    const paths = [];
+    const seen = new Set();
+    for (const item of raw) {
+        const path = parsePath(item);
+        if (!path || seen.has(path.alias))
+            return (0, result_ts_1.fail)('invalid_path');
+        paths.push(path);
+        seen.add(path.alias);
+    }
+    paths.sort((a, b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
+    const collapsed = collapse(paths);
+    if (!collapsed)
+        return (0, result_ts_1.fail)('invalid_path');
+    const { unique, conflicts } = collapsed;
+    unique.sort((a, b) => a.alias < b.alias ? -1 : a.alias > b.alias ? 1 : 0);
+    const earliest = unique.reduce((best, p) => !best || (0, time_ts_1.compareInstants)(p.departure, best.departure) < 0 ? p : best, null);
+    const winners = choose(unique), primary = winners[0];
+    const backups = primary ? choose(unique.filter(p => p.trip !== primary.trip)) : [];
+    return (0, result_ts_1.ok)(Object.freeze({
+        earliest: earliest?.alias ?? null, primary: primary?.alias ?? null, backup: backups[0]?.alias ?? null,
+        substantiveTie: winners.length > 1, ties: Object.freeze(winners.map(p => p.alias)),
+        backupTie: backups.length > 1, backupTies: Object.freeze(backups.map(p => p.alias)), conflicts
+    }));
+}
+},
+"./readings.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.reading = reading;
+function reading(value, source, basis = 'estimated', observedAt = null) {
+    const evidence = Object.freeze({ basis, source, observedAt });
+    return Object.freeze({ value, evidence, age: null });
+}
+},
+"./replay-view.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.replayView = replayView;
+exports.renderReplay = renderReplay;
+const explain_ts_1 = require("./explain.ts");
+const planner_ts_1 = require("./planner.ts");
+const result_ts_1 = require("./result.ts");
+const seconds_ts_1 = require("./seconds.ts");
+function tag(item) {
+    return item.basis + ' · ' + ((0, explain_ts_1.sourceName)(item.source) ?? 'unknown source');
+}
+function note(text, ...labels) {
+    return text + '  [' + [...new Set(labels)].join(', ') + ' · age unknown]';
+}
+function row(view) {
+    const { arrival, ready, earliest, primary, backup } = view;
+    const time = (t) => t ? (0, explain_ts_1.clockText)(t.value) : null;
+    return Object.freeze({
+        arrival: time(arrival.planning), ready: time(ready), earliestDeparture: time(earliest?.departure),
+        recommendedService: primary?.route ?? null, departure: time(primary?.departure),
+        estimatedGateArrival: time(primary?.gate), backupService: backup?.route ?? null, backupDeparture: time(backup?.departure),
+        arrivalBasis: arrival.planning?.evidence.basis ?? 'missing',
+        arrivalSource: arrival.planning ? (0, explain_ts_1.sourceName)(arrival.planning.evidence.source) : null
+    });
+}
+function journey(sample, view) {
+    const { first, intercityDeparture, arrival, primary, transferWalk, allowance, finalWalk } = view;
+    const day = (d) => d.slice(-2) + ' Dec ' + d.slice(0, 4);
+    const start = (t) => (0, explain_ts_1.clockText)(t, sample.day);
+    const walk = (s) => (0, seconds_ts_1.durationText)(s.value);
+    const onward = 'scheduled · onward timetable reference';
+    const terminal = 'Kempegowda';
+    const lines = [
+        day(sample.day) + ' · Hyderabad',
+        note('Leave from the street outside Next Galleria Mall, Punjagutta, by ' + start(first.leaveBy.value) + '.', tag(first.leaveBy.evidence)),
+        note('Walk ' + walk(first.streetWalk) + ' to PUN1 and allow ' + walk(first.entry) + ' to enter the station.', tag(first.streetWalk.evidence), tag(first.entry.evidence)),
+        note('There are ' + (first.slack ? walk(first.slack) : 'unknown seconds') + ' to spare.'
+            + (first.zeroSlack ? ' Leaving one second later misses this metro.' : ''), tag(first.leaveBy.evidence)),
+        note('Metro from PUN1 at ' + start(first.metroDeparture.value) + ' to MGB1 at ' + start(first.metroArrival.value) + '.', tag(first.metroDeparture.evidence)),
+        note('Walk ' + walk(first.postWalk) + ' to MGBS Arm A. Reach the terminal at ' + start(first.terminal.value)
+            + '. Reporting cut-off unknown.', tag(first.terminal.evidence)),
+        note('Service ' + intercityDeparture.evidence.source.split('_').at(-1) + ' leaves MGBS at '
+            + start(intercityDeparture.value) + '.', tag(intercityDeparture.evidence)),
+        '', day(sample.dropDay) + ' · ' + terminal + ', Bengaluru'
+    ];
+    for (const t of [arrival.listing, arrival.timetable]) {
+        if (t)
+            lines.push(note('Arrival at ' + terminal + ' at ' + (0, explain_ts_1.clockText)(t.value) + '.', tag(t.evidence)));
+    }
+    const labels = [arrival.listing, arrival.timetable, arrival.planning].flatMap(t => t ? [tag(t.evidence)] : []);
+    lines.push(note((0, explain_ts_1.explainSources)(view), ...labels));
+    lines.push(note('Allow ' + walk(allowance) + ' in total, including ' + walk(transferWalk) + ' to walk between stops.', tag(allowance.evidence), tag(transferWalk.evidence)));
+    const planning = arrival.planning ? tag(arrival.planning.evidence) : 'missing · arrival time';
+    lines.push(note((0, explain_ts_1.explainConnection)(sample, view), planning, tag(allowance.evidence), onward));
+    if (primary) {
+        lines.push(note(primary.route + ' leaves Kempegowda at ' + (0, explain_ts_1.clockText)(primary.departure.value)
+            + ' and reaches Muneshwara Devasthana at ' + (0, explain_ts_1.clockText)(primary.stop.value) + '.', tag(primary.departure.evidence)));
+        lines.push(note('Walk ' + walk(finalWalk) + ' to CHRIST Central Campus Gate 1. Estimated arrival '
+            + (0, explain_ts_1.clockText)(primary.gate.value) + '.', tag(finalWalk.evidence)));
+        const backup = (0, explain_ts_1.explainBackup)(view);
+        if (backup)
+            lines.push(view.backup ? note(backup, onward, tag(finalWalk.evidence)) : backup);
+    }
+    return Object.freeze(lines);
+}
+function fares(view) {
+    const components = [view.metroFare, view.intercityFare, ...view.primary ? [view.primary.fare] : []];
+    const lines = components.map(({ component: c }) => note(c.name + ' — ' + (0, explain_ts_1.fareLine)(c.amount), tag(c)));
+    if (view.primary) {
+        lines.push(note((0, explain_ts_1.fareEquation)(view.primary.total), 'published and observed · metro, operator listing and onward references'));
+    }
+    else
+        lines.push('No onward recommendation. The full fare is unknown.');
+    lines.push('No checkout total is known.');
+    return Object.freeze(lines);
+}
+function replayView(sample, edit = null) {
+    const original = (0, planner_ts_1.plan)(sample);
+    if (!original.ok)
+        return original;
+    const base = original.value;
+    const listing = base.arrival.listing;
+    const alternative = (0, planner_ts_1.plan)(sample, edit ?? (listing ? (0, explain_ts_1.clockText)(listing.value) : null));
+    if (!alternative.ok)
+        return alternative;
+    const other = alternative.value, selected = edit === null ? base : other;
+    const difference = (0, explain_ts_1.comparePlans)(base, other);
+    const comparison = difference ? note(difference, 'scheduled · static and onward timetables', 'estimated · your what-if edit and final walk') : null;
+    const amount = selected.primary?.total.amount;
+    return (0, result_ts_1.ok)(Object.freeze({
+        label: selected.label, unknown: Object.freeze(selected.unverified.map(x => x.replaceAll('_', ' ').replace('cutoff', 'cut-off'))),
+        status: selected.status, rows: Object.freeze([row(base), row(other)]), comparison,
+        arrivalDay: sample.dropDay, selected: edit === null ? 'default' : 'scenario',
+        journey: journey(sample, selected), fares: fares(selected),
+        indicativePaise: amount?.kind === 'exact' ? amount.paise : null
+    }));
+}
+function renderReplay(report) {
+    const table = report.rows.map(r => {
+        const cells = [r.arrival, r.ready, r.earliestDeparture,
+            r.recommendedService ? r.recommendedService + ' at ' + r.departure : null, r.estimatedGateArrival,
+            r.backupService ? r.backupService + ' at ' + r.backupDeparture : null];
+        return note(cells.map(c => c ?? '—').join(' | '), r.arrivalBasis + ' · ' + r.arrivalSource, 'estimated · allowance and walk', 'scheduled · onward timetable');
+    });
+    return [
+        report.label, 'Unknown — ' + report.unknown.join(', ') + '.', '',
+        'Kempegowda to Gate 1 · ' + report.arrivalDay.slice(-2) + ' Dec · local times',
+        'Arrival | Ready | Earliest feasible departure | Recommended service | Estimated gate arrival | Backup departure',
+        ...table, ...report.comparison ? [report.comparison] : [],
+        '', report.selected === 'default' ? 'Default journey' : 'Your what-if journey', ...report.journey,
+        '', 'Indicative fares for one adult', ...report.fares
+    ].join('\n');
+}
+},
+"./result.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ok = ok;
+exports.fail = fail;
+exports.hasFields = hasFields;
+function ok(value) {
+    return Object.freeze({ ok: true, value });
+}
+function fail(error) {
+    return Object.freeze({ ok: false, error });
+}
+function hasFields(input, ...names) {
+    if (input === null || typeof input !== 'object' || Array.isArray(input))
+        return false;
+    if (Reflect.ownKeys(input).length !== names.length)
+        return false;
+    return names.every(name => {
+        const field = Object.getOwnPropertyDescriptor(input, name);
+        return field?.enumerable && 'value' in field;
+    });
+}
+},
+"./sample-contract.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.validPlaces = exports.places = exports.aliases = exports.onwardKey = exports.count = exports.onwardDay = exports.serviceDay = exports.provenance = void 0;
+exports.reference = reference;
+const identity_ts_1 = require("./identity.ts");
+const keys_ts_1 = require("./keys.ts");
+exports.provenance = Object.freeze({
+    commit: 'fd09208',
+    priorSha256: '165aa816e605f165f78ad55444f026467c6343b949f64ca020a6910ff23f2b3d',
+    observedSha256: 'f915c7d3ef6f7b7a09c66a0174a0505c51b2490e3264efadf76080d82d3afc6a'
+});
+exports.serviceDay = '2026-12-16';
+exports.onwardDay = '2026-12-17';
+exports.count = 42;
+const onwardKey = (i) => 'sample:onward_' + String(i).padStart(2, '0');
+exports.onwardKey = onwardKey;
+function alias(key, pointer, file = 'prior-journey.json') {
+    return Object.freeze({ key, file, pointer });
+}
+exports.aliases = Object.freeze([
+    alias('sample:metro_trip', '/first_leg'),
+    alias('sample:listing_8207', '', 'observed-8207.json'),
+    alias('sample:static_8207', '/intercity_static'),
+    alias('sample:transfer', '/onward/minimum_transfer_min'),
+    alias('sample:walk_start', '/walking/walkstart'),
+    alias('sample:walk_metro', '/walking/walkmet'),
+    alias('sample:walk_transfer', '/walking/walkkbs'),
+    alias('sample:walk_end', '/walking/walkend'),
+    ...Array.from({ length: exports.count }, (_, i) => alias((0, exports.onwardKey)(i), '/onward/selected_options/' + i))
+]);
+exports.places = Object.freeze({
+    start: 'place:street_next_galleria', pun: 'place:pun1', mgb: 'place:mgb1', terminal: 'place:mgbs_arm_a',
+    drop: 'place:kempegowda_drop', origin: 'place:kempegowda_bmtc',
+    stop: 'place:muneshwara_devasthana', gate: 'place:christ_central_gate_1'
+});
+exports.validPlaces = Object.values(exports.places).every(p => (0, keys_ts_1.parsePlaceKey)(p).ok);
+function reference(key) {
+    const absent = ['direction', 'stops', 'board', 'alight'];
+    if (key === 'sample:metro_trip')
+        absent.unshift('operator', 'day', 'route');
+    else if (key === 'sample:listing_8207')
+        absent.unshift('trip');
+    else
+        absent.unshift('operator', 'day');
+    return (0, identity_ts_1.parseIncomplete)({ kind: 'incomplete', reference: key, absent });
+}
+},
+"./sample.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.isSample = void 0;
+exports.parseSample = parseSample;
+const calendar_ts_1 = require("./calendar.ts");
+const identity_ts_1 = require("./identity.ts");
+const money_ts_1 = require("./money.ts");
+const result_ts_1 = require("./result.ts");
+const sample_contract_ts_1 = require("./sample-contract.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+const wire_ts_1 = require("./wire.ts");
+function exact(raw, ...fields) {
+    return (0, wire_ts_1.record)(raw) && (0, result_ts_1.hasFields)(raw, ...fields);
+}
+function same(raw, expected) {
+    return exact(raw, ...Object.keys(expected)) && Object.entries(expected).every(([k, v]) => raw[k] === v);
+}
+function matchesAliases(raw) {
+    if (!(0, wire_ts_1.list)(raw) || raw.length !== sample_contract_ts_1.aliases.length)
+        return false;
+    const remaining = new Set(sample_contract_ts_1.aliases);
+    for (const item of raw) {
+        const match = [...remaining].find(a => same(item, a));
+        if (!match)
+            return false;
+        remaining.delete(match);
+    }
+    return true;
+}
+function walk(n) {
+    return typeof n === 'number' && n > 0 && n <= seconds_ts_1.MAX_WALK_SECONDS;
+}
+function identity(raw, alias) {
+    const parsed = (0, identity_ts_1.parseIncomplete)(raw);
+    const expected = (0, sample_contract_ts_1.reference)(alias);
+    return parsed.ok && expected.ok && JSON.stringify(parsed.value) === JSON.stringify(expected.value)
+        ? parsed.value : null;
+}
+function wall(day, text) {
+    if (typeof text !== 'string' || text.length !== 8)
+        return null;
+    const time = (0, time_ts_1.parseEdit)(day, text);
+    return time.ok ? time.value : null;
+}
+function metroRecord(raw) {
+    if (!exact(raw, 'identity', 'departure', 'arrival', 'fare'))
+        return (0, result_ts_1.fail)('sample_metro');
+    const ref = identity(raw.identity, 'sample:metro_trip');
+    if (!ref)
+        return (0, result_ts_1.fail)('sample_identity');
+    const departure = wall(sample_contract_ts_1.serviceDay, raw.departure), arrival = wall(sample_contract_ts_1.serviceDay, raw.arrival);
+    if (!departure || !arrival || (0, time_ts_1.compareInstants)(departure, arrival) >= 0)
+        return (0, result_ts_1.fail)('sample_time');
+    const fare = (0, money_ts_1.parsePaise)(raw.fare);
+    if (!fare.ok || fare.value !== 4000)
+        return (0, result_ts_1.fail)('sample_fare');
+    return (0, result_ts_1.ok)(Object.freeze({ identity: ref, departure, arrival, fare: fare.value }));
+}
+function intercityRecord(raw) {
+    if (!exact(raw, 'identity', 'departure', 'listing', 'timetable', 'observedAt', 'fare', 'displayedSeatsUnverified')
+        || !(0, wire_ts_1.natural)(raw.displayedSeatsUnverified))
+        return (0, result_ts_1.fail)('sample_intercity');
+    const ref = identity(raw.identity, 'sample:listing_8207');
+    if (!ref)
+        return (0, result_ts_1.fail)('sample_identity');
+    const departure = wall(sample_contract_ts_1.serviceDay, raw.departure);
+    const listing = (0, time_ts_1.parseService)({ day: sample_contract_ts_1.serviceDay, seconds: raw.listing });
+    const timetable = (0, time_ts_1.parseService)({ day: sample_contract_ts_1.serviceDay, seconds: raw.timetable });
+    if (!departure || !listing.ok || !timetable.ok)
+        return (0, result_ts_1.fail)('sample_time');
+    for (const instant of [listing.value, timetable.value]) {
+        const reading = (0, time_ts_1.renderService)(instant);
+        if (!reading.ok || reading.value.day !== sample_contract_ts_1.onwardDay)
+            return (0, result_ts_1.fail)('sample_day');
+    }
+    if ((0, seconds_ts_1.formatElapsed)(listing.value.seconds) !== '28:30:00'
+        || (0, seconds_ts_1.formatElapsed)(timetable.value.seconds) !== '28:37:00')
+        return (0, result_ts_1.fail)('sample_time');
+    const fare = (0, money_ts_1.parsePaise)(raw.fare);
+    if (!fare.ok || fare.value !== 97000)
+        return (0, result_ts_1.fail)('sample_fare');
+    if (!(0, wire_ts_1.record)(raw.observedAt))
+        return (0, result_ts_1.fail)('sample_observation');
+    const moment = (0, time_ts_1.parseObservation)(raw.observedAt);
+    if (!moment.ok)
+        return (0, result_ts_1.fail)('sample_observation');
+    const local = (0, time_ts_1.renderObservation)(moment.value);
+    if (!local.ok || local.value.day !== sample_contract_ts_1.serviceDay || local.value.hour !== 2
+        || local.value.minute !== 42 || local.value.second !== 2)
+        return (0, result_ts_1.fail)('sample_observation');
+    return (0, result_ts_1.ok)(Object.freeze({ identity: ref, departure, listing: listing.value, timetable: timetable.value,
+        observedAt: moment.value, fare: fare.value, displayedSeatsUnverified: raw.displayedSeatsUnverified }));
+}
+function parseRow(raw) {
+    if (!exact(raw, 'day', 'departure', 'arrival', 'route', 'alias', 'fare', 'mask')
+        || typeof raw.route !== 'string' || !/^[A-Z0-9-]+(?: [A-Z0-9-]+)*$/.test(raw.route)
+        || typeof raw.mask !== 'string' || !/^days:[01]{7}$/.test(raw.mask))
+        return (0, result_ts_1.fail)('sample_row');
+    const day = (0, calendar_ts_1.parseDay)(raw.day);
+    if (!day.ok || day.value !== sample_contract_ts_1.onwardDay)
+        return (0, result_ts_1.fail)('sample_day');
+    if (typeof raw.alias !== 'string')
+        return (0, result_ts_1.fail)('sample_alias');
+    const ref = (0, sample_contract_ts_1.reference)(raw.alias);
+    if (!ref.ok)
+        return (0, result_ts_1.fail)('sample_alias');
+    const departure = wall(raw.day, raw.departure), arrival = wall(raw.day, raw.arrival);
+    if (!departure || !arrival || (0, time_ts_1.compareInstants)(departure, arrival) >= 0)
+        return (0, result_ts_1.fail)('sample_time');
+    const fare = (0, money_ts_1.parsePaise)(raw.fare);
+    if (!fare.ok || fare.value !== 3500)
+        return (0, result_ts_1.fail)('sample_fare');
+    return (0, result_ts_1.ok)(Object.freeze({ identity: ref.value, day: day.value, route: raw.route, mask: raw.mask,
+        departure, arrival, fare: fare.value }));
+}
+function decode(raw) {
+    if (!exact(raw, 'schemaVersion', 'provenance', 'aliases', 'places', 'walks', 'day', 'dropDay', 'metro', 'intercity', 'onward', 'entry', 'allowance'))
+        return (0, result_ts_1.fail)('sample_shape');
+    if (raw.schemaVersion !== 1)
+        return (0, result_ts_1.fail)('sample_version');
+    if (!same(raw.provenance, sample_contract_ts_1.provenance))
+        return (0, result_ts_1.fail)('sample_provenance');
+    if (!matchesAliases(raw.aliases))
+        return (0, result_ts_1.fail)('sample_alias');
+    if (!same(raw.places, sample_contract_ts_1.places) || !sample_contract_ts_1.validPlaces)
+        return (0, result_ts_1.fail)('sample_places');
+    const day = (0, calendar_ts_1.parseDay)(raw.day), drop = (0, calendar_ts_1.parseDay)(raw.dropDay);
+    if (!day.ok || !drop.ok || day.value !== sample_contract_ts_1.serviceDay || drop.value !== sample_contract_ts_1.onwardDay)
+        return (0, result_ts_1.fail)('sample_day');
+    const w = raw.walks;
+    if (!exact(w, 'start', 'metro', 'transfer', 'end') || !walk(w.start) || !walk(w.metro)
+        || !walk(w.transfer) || !walk(w.end))
+        return (0, result_ts_1.fail)('sample_walk');
+    const walks = Object.freeze({ start: w.start, metro: w.metro, transfer: w.transfer, end: w.end });
+    const entry = (0, seconds_ts_1.seconds)(raw.entry), allowance = (0, seconds_ts_1.seconds)(raw.allowance);
+    if (!entry.ok || !allowance.ok || raw.entry !== 900 || raw.allowance !== 900)
+        return (0, result_ts_1.fail)('sample_time');
+    const metro = metroRecord(raw.metro);
+    if (!metro.ok)
+        return metro;
+    const intercity = intercityRecord(raw.intercity);
+    if (!intercity.ok)
+        return intercity;
+    if ((0, time_ts_1.compareInstants)(metro.value.arrival, intercity.value.departure) > 0)
+        return (0, result_ts_1.fail)('sample_time');
+    if (!(0, wire_ts_1.list)(raw.onward) || raw.onward.length !== sample_contract_ts_1.count)
+        return (0, result_ts_1.fail)('sample_row');
+    const keys = new Set(Array.from({ length: sample_contract_ts_1.count }, (_, i) => (0, sample_contract_ts_1.onwardKey)(i)));
+    const rows = [];
+    for (const input of raw.onward) {
+        const row = parseRow(input);
+        if (!row.ok)
+            return row;
+        if (!keys.delete(row.value.identity.reference))
+            return (0, result_ts_1.fail)('sample_alias');
+        rows.push(row.value);
+    }
+    return (0, result_ts_1.ok)({ schemaVersion: raw.schemaVersion, provenance: sample_contract_ts_1.provenance, aliases: sample_contract_ts_1.aliases, places: sample_contract_ts_1.places, walks, day: day.value, dropDay: drop.value,
+        entry: entry.value, allowance: allowance.value, metro: metro.value, intercity: intercity.value, onward: Object.freeze(rows) });
+}
+const authority = Symbol();
+class Seal {
+    #valid;
+    constructor(token) { this.#valid = token === authority; }
+    static valid(input) {
+        return typeof input === 'object' && input !== null && #valid in input && input.#valid;
+    }
+}
+Object.freeze(Seal);
+exports.isSample = Seal.valid;
+function parseSample(input) {
+    const data = decode(input);
+    if (!data.ok)
+        return data;
+    const checked = Object.assign(new Seal(authority), data.value);
+    Object.freeze(checked);
+    return (0, result_ts_1.ok)(checked);
+}
+},
+"./seconds.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MAX_WALK_SECONDS = void 0;
+exports.seconds = seconds;
+exports.parseSeconds = parseSeconds;
+exports.parseElapsed = parseElapsed;
+exports.formatElapsed = formatElapsed;
+exports.roundWalk = roundWalk;
+exports.compareSeconds = compareSeconds;
+exports.plus = plus;
+exports.minus = minus;
+exports.plusDays = plusDays;
+exports.splitSeconds = splitSeconds;
+exports.elapsedBetween = elapsedBetween;
+exports.durationText = durationText;
+const result_ts_1 = require("./result.ts");
+const magnitude = Symbol('seconds');
+function toJSON() {
+    return this[magnitude].toString();
+}
+function wrap(n) {
+    return Object.freeze({ [magnitude]: n, toJSON });
+}
+function seconds(n) {
+    if (typeof n !== 'number')
+        return (0, result_ts_1.fail)('seconds_type');
+    if (!Number.isFinite(n))
+        return (0, result_ts_1.fail)('seconds_finite');
+    if (n < 0 || Object.is(n, -0))
+        return (0, result_ts_1.fail)('seconds_negative');
+    if (!Number.isInteger(n))
+        return (0, result_ts_1.fail)('seconds_fraction');
+    return Number.isSafeInteger(n) ? (0, result_ts_1.ok)(wrap(BigInt(n))) : (0, result_ts_1.fail)('seconds_unsafe');
+}
+function parseSeconds(input) {
+    return typeof input === 'string' && /^(0|[1-9][0-9]*)$/.test(input)
+        ? (0, result_ts_1.ok)(wrap(BigInt(input))) : (0, result_ts_1.fail)('seconds_format');
+}
+function parseElapsed(input) {
+    if (typeof input !== 'string' || !/^(?:[0-9]+:[0-9]{2}:[0-9]{2}|[0-9]{2,}:[0-9]{2})$/.test(input)) {
+        return (0, result_ts_1.fail)('elapsed_format');
+    }
+    const [hours = '', minutes = '', rest = '00'] = input.split(':');
+    if (Number(minutes) >= 60)
+        return (0, result_ts_1.fail)('minute_range');
+    if (Number(rest) >= 60)
+        return (0, result_ts_1.fail)('second_range');
+    return (0, result_ts_1.ok)(wrap(BigInt(hours) * 3600n + BigInt(minutes) * 60n + BigInt(rest)));
+}
+function formatElapsed(s) {
+    const n = s[magnitude];
+    return [n / 3600n, n / 60n % 60n, n % 60n].map(x => String(x).padStart(2, '0')).join(':');
+}
+exports.MAX_WALK_SECONDS = 86_400;
+function roundWalk(input) {
+    if (typeof input !== 'number')
+        return (0, result_ts_1.fail)('walk_type');
+    if (!Number.isFinite(input))
+        return (0, result_ts_1.fail)('walk_finite');
+    if (input <= 0)
+        return (0, result_ts_1.fail)('walk_positive');
+    if (input > exports.MAX_WALK_SECONDS)
+        return (0, result_ts_1.fail)('walk_limit');
+    return seconds(Math.ceil(input));
+}
+function compareSeconds(a, b) {
+    return a[magnitude] < b[magnitude] ? -1 : a[magnitude] === b[magnitude] ? 0 : 1;
+}
+function plus(a, b) {
+    return wrap(a[magnitude] + b[magnitude]);
+}
+function minus(a, b) {
+    return compareSeconds(a, b) < 0 ? (0, result_ts_1.fail)('underflow') : (0, result_ts_1.ok)(wrap(a[magnitude] - b[magnitude]));
+}
+function plusDays(time, days) {
+    return wrap(time[magnitude] + BigInt(days) * 86400n);
+}
+function splitSeconds(time) {
+    const days = time[magnitude] / 86400n;
+    if (days > Number.MAX_SAFE_INTEGER)
+        return null;
+    return Object.freeze({ days: Number(days), remainder: Number(time[magnitude] % 86400n) });
+}
+function elapsedBetween(start, end) {
+    return start > end ? null : wrap(BigInt(end) - BigInt(start));
+}
+function durationText(s) {
+    const minutes = s[magnitude] / 60n, rest = s[magnitude] % 60n;
+    const words = [];
+    if (minutes)
+        words.push(String(minutes) + (minutes === 1n ? ' minute' : ' minutes'));
+    if (rest)
+        words.push(rest === 1n ? 'one second' : String(rest) + ' seconds');
+    return words.join(' ') || 'zero seconds';
+}
+},
+"./session.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.newSession = newSession;
+exports.applyCommand = applyCommand;
+exports.preview = preview;
+const actions_ts_1 = require("./actions.ts");
+const commands_ts_1 = require("./commands.ts");
+const journey_ts_1 = require("./journey.ts");
+const keys_ts_1 = require("./keys.ts");
+const result_ts_1 = require("./result.ts");
+const wire_ts_1 = require("./wire.ts");
+const authority = Symbol();
+class LocalSession {
+    #genuine;
+    journeys;
+    receipts;
+    constructor(token, journeys, receipts) {
+        this.#genuine = token === authority;
+        this.journeys = Object.freeze(journeys);
+        this.receipts = Object.freeze(receipts);
+        Object.freeze(this);
+    }
+    static valid(x) {
+        return typeof x === 'object' && x !== null && #genuine in x && x.#genuine;
+    }
+}
+Object.freeze(LocalSession);
+function newSession() {
+    return new LocalSession(authority, [], []);
+}
+function reject(reason) {
+    return Object.freeze({ outcome: 'rejected', reason });
+}
+function result(session, currentJourney, outcome, currentRevision, resultRevision = currentRevision, replay = false) {
+    const response = Object.freeze({ ...outcome, replay, resultRevision, currentRevision, currentJourney });
+    return (0, result_ts_1.ok)(Object.freeze({ session, response }));
+}
+function applyCommand(session, input) {
+    if (!LocalSession.valid(session))
+        return (0, result_ts_1.fail)('invalid_session');
+    const rawId = typeof input === 'object' && input !== null
+        ? Object.getOwnPropertyDescriptor(input, 'journeyId')?.value : undefined;
+    const id = (0, keys_ts_1.parseJourneyId)(rawId);
+    if (!id.ok)
+        return result(session, null, reject(id.error), null);
+    const journeyId = id.value;
+    const current = session.journeys.find(j => j.id === journeyId) ?? null;
+    const revision = current?.revision ?? 0;
+    const command = (0, commands_ts_1.readCommand)(input);
+    if (!command.ok)
+        return result(session, current, reject(command.error), revision);
+    const { requestId, payload } = command.value;
+    const canonical = JSON.stringify(payload);
+    const prior = session.receipts.find(r => r.journeyId === journeyId && r.requestId === requestId);
+    if (prior) {
+        if (prior.canonical === canonical)
+            return result(session, current, prior.outcome, revision, prior.resultRevision, true);
+        return result(session, current, reject('request_id_conflict'), revision);
+    }
+    const next = (0, actions_ts_1.execute)(journeyId, current, payload);
+    const journey = next.ok ? next.value : current;
+    const resultRevision = journey?.revision ?? 0;
+    const outcome = next.ok ? Object.freeze({ outcome: 'applied', reason: 'applied' }) : reject(next.error);
+    const receipt = Object.freeze({ journeyId, requestId, canonical, outcome, resultRevision });
+    const journeys = !next.ok ? session.journeys : current
+        ? session.journeys.map(j => j === current ? next.value : j)
+        : [...session.journeys, next.value];
+    const updated = new LocalSession(authority, journeys, [...session.receipts, receipt]);
+    return result(updated, journey, outcome, resultRevision);
+}
+function preview(session, input) {
+    if (!LocalSession.valid(session))
+        return (0, result_ts_1.fail)('invalid_session');
+    if (!(0, wire_ts_1.record)(input) || !(0, result_ts_1.hasFields)(input, 'journeyId', 'legId', 'replacement'))
+        return (0, result_ts_1.fail)('preview_shape');
+    const id = (0, keys_ts_1.parseJourneyId)(input.journeyId);
+    if (!id.ok)
+        return id;
+    const change = (0, commands_ts_1.replacementOf)(input);
+    if (!change.ok)
+        return change;
+    const current = session.journeys.find(j => j.id === id.value);
+    if (!current)
+        return (0, result_ts_1.fail)('revision_conflict');
+    const { legId, replacement } = change.value;
+    const changed = (0, actions_ts_1.replace)(current, change.value, current.revision);
+    if (!changed.ok) {
+        if (changed.error === 'locked_leg')
+            return Object.freeze({ ...(0, result_ts_1.fail)('locked_leg'), legId, lockedAffected: true });
+        return changed;
+    }
+    const { old, proposed } = changed.value;
+    const before = (0, journey_ts_1.journeyTotal)(current);
+    if (!before.ok)
+        return before;
+    const after = (0, journey_ts_1.journeyTotal)(proposed);
+    if (!after.ok)
+        return after;
+    const difference = Object.freeze({
+        legId, lockedAffected: false, before: before.value, after: after.value,
+        departure: Object.freeze({ before: old.departure, after: replacement.departure }),
+        arrival: Object.freeze({ before: old.arrival, after: replacement.arrival })
+    });
+    return (0, result_ts_1.ok)(Object.freeze({ baseRevision: current.revision, proposed, difference }));
+}
+},
+"./states.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.defaults = exports.trackingStates = exports.progressStates = exports.plans = void 0;
+exports.readReservation = readReservation;
+exports.parseReservation = parseReservation;
+const keys_ts_1 = require("./keys.ts");
+const result_ts_1 = require("./result.ts");
+const time_ts_1 = require("./time.ts");
+const wire_ts_1 = require("./wire.ts");
+exports.plans = Object.freeze(['draft', 'saved', 'active', 'completed', 'ended']);
+exports.progressStates = Object.freeze(['upcoming', 'approaching', 'onboard', 'alighted', 'skipped']);
+exports.trackingStates = Object.freeze(['feed_matched', 'inferred', 'phone_location', 'timetable_only', 'unavailable']);
+const reservations = Object.freeze([
+    'unknown', 'walk_up_intended', 'user_says_booked', 'ticket_imported', 'provider_verified', 'cancelled'
+]);
+exports.defaults = Object.freeze({
+    plan: 'draft', progress: 'upcoming', tracking: 'timetable_only',
+    reservation: Object.freeze({ state: 'unknown', source: 'policy:unspecified', observedAt: null })
+});
+function readReservation(input) {
+    if (!(0, wire_ts_1.record)(input) || !(0, result_ts_1.hasFields)(input, 'state', 'source', 'observedAt'))
+        return (0, result_ts_1.fail)('reservation_shape');
+    const { state } = input;
+    if (!(0, wire_ts_1.member)(reservations, state))
+        return (0, result_ts_1.fail)('reservation_state');
+    const ref = (0, keys_ts_1.key)(input.source, 'policy', 'sample');
+    if (!ref.ok)
+        return ref;
+    const observed = input.observedAt === null ? (0, result_ts_1.ok)(null) : (0, time_ts_1.parseObservation)(input.observedAt);
+    if (!observed.ok)
+        return observed;
+    return (0, result_ts_1.ok)(Object.freeze({ state, source: ref.value, observedAt: observed.value }));
+}
+function parseReservation(input) {
+    const parsed = readReservation(input);
+    if (!parsed.ok)
+        return parsed;
+    const { state, source, observedAt } = parsed.value;
+    if (state === 'provider_verified')
+        return (0, result_ts_1.fail)('provider_verification_deferred');
+    return (0, result_ts_1.ok)(Object.freeze({ state, source, observedAt }));
+}
+},
+"./time.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseService = parseService;
+exports.parseEdit = parseEdit;
+exports.align = align;
+exports.compareInstants = compareInstants;
+exports.elapsedSeconds = elapsedSeconds;
+exports.addSeconds = addSeconds;
+exports.subtractSeconds = subtractSeconds;
+exports.canTransfer = canTransfer;
+exports.renderService = renderService;
+exports.parseObservation = parseObservation;
+exports.renderObservation = renderObservation;
+const calendar_ts_1 = require("./calendar.ts");
+const result_ts_1 = require("./result.ts");
+const seconds_ts_1 = require("./seconds.ts");
+function parseService(input) {
+    if (!(0, result_ts_1.hasFields)(input, 'day', 'seconds'))
+        return (0, result_ts_1.fail)('service_shape');
+    const date = (0, calendar_ts_1.parseDay)(input.day);
+    if (!date.ok)
+        return date;
+    const count = (0, seconds_ts_1.parseSeconds)(input.seconds);
+    if (!count.ok)
+        return count;
+    return (0, result_ts_1.ok)(Object.freeze({ day: date.value, seconds: count.value }));
+}
+function parseEdit(day, input) {
+    const date = (0, calendar_ts_1.parseDay)(day);
+    if (!date.ok)
+        return date;
+    if (typeof input !== 'string' || !/^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/.test(input))
+        return (0, result_ts_1.fail)('edit_format');
+    if (Number(input.slice(0, 2)) >= 24)
+        return (0, result_ts_1.fail)('hour_range');
+    const count = (0, seconds_ts_1.parseElapsed)(input);
+    return count.ok ? (0, result_ts_1.ok)(Object.freeze({ day: date.value, seconds: count.value })) : count;
+}
+function align(a, b) {
+    const delta = (0, calendar_ts_1.daysBetween)(a.day, b.day);
+    return Object.freeze({
+        day: delta < 0 ? b.day : a.day,
+        left: (0, seconds_ts_1.plusDays)(a.seconds, Math.max(0, -delta)),
+        right: (0, seconds_ts_1.plusDays)(b.seconds, Math.max(0, delta))
+    });
+}
+function compareInstants(a, b) {
+    const axis = align(a, b);
+    return (0, seconds_ts_1.compareSeconds)(axis.left, axis.right);
+}
+function elapsedSeconds(start, end) {
+    const axis = align(start, end);
+    const gap = (0, seconds_ts_1.minus)(axis.right, axis.left);
+    return gap.ok ? gap.value : null;
+}
+function addSeconds(t, by) {
+    return Object.freeze({ day: t.day, seconds: (0, seconds_ts_1.plus)(t.seconds, by) });
+}
+function subtractSeconds(t, by) {
+    const count = (0, seconds_ts_1.minus)(t.seconds, by);
+    return count.ok ? (0, result_ts_1.ok)(Object.freeze({ day: t.day, seconds: count.value })) : count;
+}
+function canTransfer(arrival, allowance, departure) {
+    return compareInstants(addSeconds(arrival, allowance), departure) <= 0;
+}
+function reading(day, remainder) {
+    return Object.freeze({
+        day, hour: Math.floor(remainder / 3600), minute: Math.floor(remainder / 60) % 60, second: remainder % 60
+    });
+}
+function renderService(t) {
+    const parts = (0, seconds_ts_1.splitSeconds)(t.seconds);
+    if (!parts)
+        return (0, result_ts_1.fail)('day_range');
+    const date = (0, calendar_ts_1.shiftDay)(t.day, parts.days);
+    if (!date.ok)
+        return date;
+    const label = parts.days === 0 ? 'same day' : parts.days === 1 ? 'next day' : '+' + parts.days + ' days';
+    return (0, result_ts_1.ok)(Object.freeze({ ...reading(date.value, parts.remainder), dayOffset: parts.days, label }));
+}
+function parseObservation(input) {
+    if (!(0, result_ts_1.hasFields)(input, 'epochSeconds'))
+        return (0, result_ts_1.fail)('observation_shape');
+    const n = input.epochSeconds;
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || Object.is(n, -0))
+        return (0, result_ts_1.fail)('epoch_integer');
+    return (0, result_ts_1.ok)(Object.freeze({ epochSeconds: n }));
+}
+function renderObservation(t) {
+    const epoch = (0, calendar_ts_1.parseDay)('1970-01-01');
+    if (!epoch.ok)
+        return epoch;
+    const rest = t.epochSeconds % 86_400;
+    const local = rest + 19_800;
+    const days = (t.epochSeconds - rest) / 86_400 + Math.floor(local / 86_400);
+    const date = (0, calendar_ts_1.shiftDay)(epoch.value, days);
+    return date.ok ? (0, result_ts_1.ok)(reading(date.value, (local + 86_400) % 86_400)) : date;
+}
+},
+"./totals.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseTotal = parseTotal;
+exports.sumComponents = sumComponents;
+exports.strictlyCheaper = strictlyCheaper;
+const money_ts_1 = require("./money.ts");
+const result_ts_1 = require("./result.ts");
+function toJSON() {
+    return Object.freeze({ components: this.components });
+}
+function parseTotal(input) {
+    return (0, result_ts_1.hasFields)(input, 'components') ? sumComponents(input.components) : (0, result_ts_1.fail)('total_shape');
+}
+function lower(a) {
+    return a.kind === 'exact' ? a.paise : a.low;
+}
+function upper(a) {
+    return a.kind === 'exact' ? a.paise : a.high;
+}
+function addKnown(a, b) {
+    const low = (0, money_ts_1.addPaise)(lower(a), lower(b));
+    if (!low.ok)
+        return low;
+    if (a.kind === 'exact' && b.kind === 'exact') {
+        return (0, result_ts_1.ok)(Object.freeze({ kind: 'exact', paise: low.value }));
+    }
+    const high = (0, money_ts_1.addPaise)(upper(a), upper(b));
+    return high.ok ? (0, result_ts_1.ok)(Object.freeze({ kind: 'estimated', low: low.value, high: high.value })) : high;
+}
+function sumComponents(inputs) {
+    if (!Array.isArray(inputs))
+        return (0, result_ts_1.fail)('components_type');
+    const components = [];
+    const contributors = [];
+    const missing = [];
+    let amount;
+    let published = false, observed = false;
+    for (const input of inputs) {
+        const parsed = (0, money_ts_1.parseComponent)(input);
+        if (!parsed.ok)
+            return parsed;
+        const row = parsed.value;
+        components.push(row);
+        if (row.amount.kind === 'missing') {
+            missing.push(row.name);
+            continue;
+        }
+        contributors.push(row);
+        if (row.basis === 'observed')
+            observed = true;
+        if (row.basis === 'published' || row.basis === 'scheduled')
+            published = true;
+        if (amount === undefined)
+            amount = row.amount;
+        else {
+            const next = addKnown(amount, row.amount);
+            if (!next.ok)
+                return next;
+            amount = next.value;
+        }
+    }
+    const details = {
+        components: Object.freeze(components), contributors: Object.freeze(contributors),
+        missing: Object.freeze(missing), toJSON
+    };
+    if (amount === undefined) {
+        return (0, result_ts_1.ok)(Object.freeze({ ...details, kind: 'missing', amount: Object.freeze({ kind: 'missing' }), basis: 'missing' }));
+    }
+    const kind = missing.length ? 'subtotal' : 'complete';
+    const basis = amount.kind === 'estimated' ? 'estimated'
+        : published && observed ? 'indicative-mixed' : observed ? 'observed' : 'published';
+    return (0, result_ts_1.ok)(Object.freeze({ ...details, kind, amount, basis }));
+}
+function strictlyCheaper(a, b) {
+    if (a.kind === 'missing' || b.kind === 'missing')
+        return (0, result_ts_1.fail)('missing_total');
+    if (a.kind === 'subtotal' || b.kind === 'subtotal')
+        return (0, result_ts_1.fail)('subtotal');
+    return (0, result_ts_1.ok)(upper(a.amount) < lower(b.amount));
+}
+},
+"./transfer.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.wireTime = wireTime;
+exports.assessConnection = assessConnection;
+const availability_ts_1 = require("./availability.ts");
+const readings_ts_1 = require("./readings.ts");
+const result_ts_1 = require("./result.ts");
+const sample_ts_1 = require("./sample.ts");
+const seconds_ts_1 = require("./seconds.ts");
+const time_ts_1 = require("./time.ts");
+function wireTime(t) {
+    return { day: t.day, seconds: t.seconds.toJSON() };
+}
+function assessConnection(sample, arrival, mask, departure, stop) {
+    if (!(0, sample_ts_1.isSample)(sample))
+        return (0, result_ts_1.fail)('invalid_sample');
+    const input = (0, time_ts_1.parseService)(arrival);
+    if (!input.ok)
+        return (0, result_ts_1.fail)('invalid_arrival');
+    const local = (0, time_ts_1.renderService)(input.value);
+    if (!local.ok || local.value.day !== sample.dropDay
+        || (input.value.day !== sample.day && input.value.day !== sample.dropDay))
+        return (0, result_ts_1.fail)('invalid_arrival');
+    const out = (0, time_ts_1.parseService)(departure), end = (0, time_ts_1.parseService)(stop);
+    const invalid = (0, result_ts_1.ok)(Object.freeze({ reason: 'invalid' }));
+    if (!out.ok || !end.ok)
+        return invalid;
+    if (!(0, availability_ts_1.checkCalendar)(out.value.day, mask).ok)
+        return (0, result_ts_1.ok)(Object.freeze({ reason: 'calendar_unverified' }));
+    const endDay = (0, time_ts_1.renderService)(end.value);
+    if (out.value.day !== end.value.day || !endDay.ok || endDay.value.day !== sample.dropDay
+        || (0, time_ts_1.compareInstants)(out.value, end.value) >= 0)
+        return invalid;
+    const walk = (0, seconds_ts_1.roundWalk)(sample.walks.transfer);
+    if (!walk.ok || (0, seconds_ts_1.compareSeconds)(walk.value, sample.allowance) > 0)
+        return (0, result_ts_1.fail)('transfer_walk_exceeds_allowance');
+    if ((0, time_ts_1.canTransfer)(input.value, sample.allowance, out.value))
+        return (0, result_ts_1.ok)(Object.freeze({ reason: 'eligible' }));
+    const axis = (0, time_ts_1.align)((0, time_ts_1.addSeconds)(input.value, sample.allowance), out.value);
+    const deficit = (0, seconds_ts_1.minus)(axis.left, axis.right);
+    if (!deficit.ok)
+        return deficit;
+    return (0, result_ts_1.ok)(Object.freeze({ reason: 'too_early', shortBy: (0, readings_ts_1.reading)(deficit.value, 'policy:transfer_margin') }));
+}
+},
+"./wire.ts": function(exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.record = record;
+exports.list = list;
+exports.natural = natural;
+exports.member = member;
+function record(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
+        return false;
+    const proto = Object.getPrototypeOf(raw);
+    return (proto === Object.prototype || proto === null) && Reflect.ownKeys(raw).every(k => {
+        const desc = Object.getOwnPropertyDescriptor(raw, k);
+        return typeof k === 'string' && desc?.enumerable && 'value' in desc;
+    });
+}
+function list(raw) {
+    if (!Array.isArray(raw) || Object.getPrototypeOf(raw) !== Array.prototype)
+        return false;
+    if (Reflect.ownKeys(raw).length !== raw.length + 1)
+        return false;
+    for (let i = 0; i < raw.length; i++) {
+        const desc = Object.getOwnPropertyDescriptor(raw, i);
+        if (!desc?.enumerable || !('value' in desc))
+            return false;
+    }
+    return true;
+}
+function natural(n) {
+    return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && !Object.is(n, -0);
+}
+function member(allowed, raw) {
+    return allowed.some(x => x === raw);
+}
+}
+};
+const cache = new Map();
+function require(id) {
+  if (!Object.hasOwn(modules, id)) throw Error("Missing local module");
+  if (!cache.has(id)) {
+    const exports = {};
+    cache.set(id, exports);
+    modules[id](exports, require);
+  }
+  return cache.get(id);
+}
+function start(core) {
+    function get(id) {
+        const node = document.getElementById(id);
+        if (!node)
+            throw Error('Missing page control');
+        return node;
+    }
+    function make(tag, style, text = '') {
+        const el = document.createElement(tag);
+        el.className = style;
+        el.textContent = text;
+        return el;
+    }
+    function arrivalInput() {
+        const field = get('arrival');
+        if (!('value' in field) || typeof field.value !== 'string')
+            throw Error('Missing arrival');
+        return field;
+    }
+    const input = arrivalInput();
+    const parsed = core.parseSample(JSON.parse(get('sample').textContent ?? ''));
+    if (!parsed.ok)
+        throw Error('Invalid embedded sample');
+    const sample = parsed.value;
+    const recorded = core.plan(sample);
+    if (!recorded.ok)
+        throw Error('Invalid baseline');
+    const baseline = recorded.value;
+    function line(parent, text, code) {
+        const split = text.indexOf('  [');
+        const item = make('div', 'detail');
+        item.append(make('span', 'sentence', split < 0 ? text : text.slice(0, split)));
+        if (split >= 0)
+            item.append(make('span', 'evidence', text.slice(split)));
+        if (code)
+            item.append(make('code', 'reason', code));
+        parent.append(item);
+    }
+    function show(edit) {
+        const result = core.replayView(sample, edit);
+        if (!result.ok) {
+            const reason = core.explainArrivalError(result.error);
+            get('error').textContent = reason.text;
+            get('error-code').textContent = reason.code;
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+            return;
+        }
+        const view = result.value;
+        const lines = core.renderReplay(view).split('\n');
+        const scenario = view.selected === 'scenario';
+        const rowIndex = scenario ? 1 : 0;
+        const row = view.rows[rowIndex];
+        const rowText = lines[5 + rowIndex];
+        const other = core.plan(sample, view.rows[1]?.arrival);
+        if (!row || !rowText || !other.ok)
+            throw Error('Invalid comparison');
+        const comparison = core.explainPlan(sample, other.value, baseline);
+        const why = scenario ? comparison : core.explainPlan(sample, baseline);
+        input.removeAttribute('aria-invalid');
+        get('error').textContent = '';
+        get('error-code').textContent = '';
+        if (!scenario)
+            input.value = row.arrival ?? '';
+        get('status').textContent = view.label;
+        get('unknown').textContent = lines[1] ?? '';
+        get('section-title').textContent = lines[3] ?? '';
+        const [summary, annotation] = rowText.split('  [');
+        const cells = summary?.split(' | ');
+        if (!cells || cells.length !== 6 || !annotation)
+            throw Error('Invalid replay row');
+        for (const [i, id] of ['selected-arrival', 'ready', 'earliest', 'service', 'gate', 'alternative'].entries())
+            get(id).textContent = cells[i] ?? '';
+        get('row-evidence').textContent = '[' + annotation;
+        get('summary').setAttribute('data-state', view.status);
+        const journey = get('journey');
+        const fares = get('fares');
+        const backup = get('backup');
+        const connection = get('connection');
+        const difference = get('comparison');
+        for (const area of [journey, fares, backup, connection, difference])
+            area.replaceChildren();
+        const end = lines.indexOf(view.journey[0] ?? '');
+        get('journey-title').textContent = lines[end - 1] ?? '';
+        get('fare-title').textContent = lines[lines.length - view.fares.length - 1] ?? '';
+        let day = journey;
+        for (const text of view.journey) {
+            if (!text)
+                continue;
+            const sentence = text.split('  [')[0];
+            if (sentence === why.connection.text)
+                line(connection, text, why.connection.code);
+            else if (why.backup && sentence === why.backup.text)
+                line(backup, text, why.backup.code);
+            else if (!text.includes('  [')) {
+                day = make('section', 'day');
+                day.append(make('h3', 'day-label', text));
+                journey.append(day);
+            }
+            else {
+                line(day, text, sentence === why.sources.text ? why.sources.code : undefined);
+            }
+        }
+        for (const text of view.fares)
+            line(fares, text, why.fare && text.split('  [')[0] === why.fare.text ? why.fare.code : undefined);
+        if (view.comparison && comparison.comparison)
+            line(difference, view.comparison, comparison.comparison.code);
+        get('comparison-card').hidden = !view.comparison;
+        get('backup-card').hidden = !why.backup;
+        get('compare-title').textContent = scenario ? 'Change from the default' : 'If the listing time holds';
+    }
+    get('editor').addEventListener('submit', event => {
+        event.preventDefault();
+        if (typeof input.value === 'string')
+            show(input.value);
+    });
+    get('reset').addEventListener('click', () => {
+        show(null);
+        input.focus();
+    });
+    show(null);
+}
+start(require("./index.ts"));
+})();</script>
+</body>
+</html>

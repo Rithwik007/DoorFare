@@ -22,3 +22,8 @@ The earlier leg round trip covered a detached record. It did not follow one unto
 The new R16 test covers id, mode, provider, optional seller both present and absent, from, to, departure, arrival, identity, cost, lock, reservation, progress and tracking at revisions 1, 2 and 3. The untouched leg starts fresh. The third leg gets a lock, which survives strict JSON. A separate A05-core test protects a non-null lock in both competing edit orders.
 
 The pinned A05-core test checks the original date, overnight rendering, 900-second allowance, the earlier departure, a one-second miss, the later departure and the default. This proves the sample calculation only. The calendar, boarding conditions and access remain unverified.
+
+
+### Browser evidence for R16 and A05
+
+For both R16 and A05, **automated checks done, manual checks pending Rithwik**. The [page tests](../tools/demo/demo.test.mts) execute the embedded code against the replay, the two golden transcripts and all five expected rows. They check invalid edits, reset and a fresh execution. Only the [manual checklist](milestone-1-browser-checks.md) can sign off the Network panel and cold restart for this milestone.

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyderabad to Bengaluru · DoorFare</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f5f8f8;--paper:white;--ink:#11272e;--sub:#486067;--rule:#d7e3e3;
+  --accent:#006e63;--action:#006e63;--soft:#e7f6f2;--muted:#eef3f3;--warn:#9e3420;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0c171a;--paper:#132327;--ink:#eff9f7;--sub:#aec4c6;--rule:#34494e;
+    --accent:#72e3d2;--action:#007268;--soft:#173732;--muted:#213438;--warn:#ffb7a8;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--paper);border-bottom:1px solid var(--rule)}
+.wrap{width:min(1080px,92%);margin:auto}
+nav,.brand,.actions,.title,.why,.state{display:flex;align-items:center;gap:10px}
+nav{min-height:70px;justify-content:space-between}
+.brand{font-size:1.34rem;letter-spacing:-.045em;font-weight:760}
+.logo{background:var(--action);border-radius:10px;padding:6px;color:white}
+.state{color:var(--sub);font-size:.87rem;font-weight:550;gap:7px}
+svg{flex:none}
+main{padding:32px 0 64px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(1.5rem,4vw,2.35rem);letter-spacing:-.045em;line-height:1.2}
+.title{flex-wrap:wrap;gap:.34em}
+.title svg,.state svg,.why svg{color:var(--accent)}
+#section-title{font-size:1rem;color:var(--sub);margin:6px 0 22px}
+.card{border:1px solid var(--rule);background:var(--paper);border-radius:18px;box-shadow:0 3px 9px #17343b05}
+.top{display:grid;grid-template-columns:31% 1fr;padding:26px 28px;gap:32px;align-items:center}
+form{padding-right:26px;border-right:1px solid var(--rule)}
+label{display:block;font-weight:660;margin-bottom:8px}
+.field{display:flex;align-items:center;gap:10px}
+input,button{color:inherit;font:inherit;min-height:44px;border-radius:9px}
+input{width:7.1em;font-size:1.27rem;letter-spacing:.025em;background:var(--bg);border:1px solid var(--sub);font-weight:600;padding:7px 12px}
+#format{font-size:.79rem;color:var(--sub)}
+.actions{margin-top:14px}
+button{border:1px solid var(--rule);background:var(--paper);cursor:pointer;padding:9px 16px;font-weight:650;font-size:.92rem}
+button:hover{background:var(--muted)}
+button[type=submit]{color:white;background:var(--action);border-color:var(--action)}
+button[type=submit]:hover{background:#00564f}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+[aria-invalid=true]{border-color:var(--warn)}
+#error:not(:empty){display:block;margin-top:12px;color:var(--warn);font-weight:600}
+.major,.more{display:grid;gap:12px}
+.major{grid-template-columns:1.5fr 1fr;align-items:start}
+.more{grid-template-columns:.7fr .72fr 1.42fr 1.15fr;border-top:1px solid var(--rule);margin:14px 0 9px;padding-top:12px}
+dt{font-size:.83rem;color:var(--sub);font-weight:510}
+dd{font-weight:640}
+.major dd{font-size:clamp(1.3rem,2.3vw,1.8rem);letter-spacing:-.035em;line-height:1.24;margin-top:4px}
+#service{color:var(--accent)}
+.why{padding:18px 28px;gap:14px;align-items:start;border-radius:0 0 17px 17px;background:var(--soft)}
+.why svg{margin-top:2px}
+.why .sentence{font-size:1.05rem;font-weight:600}
+#unknown{font-size:.87rem;margin:12px 2px 26px;color:var(--sub)}
+.lower{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;align-items:start}
+.lower .card{padding:22px 26px}
+aside{display:grid;gap:18px}
+h2{font-size:1.16rem;letter-spacing:-.02em;margin-bottom:14px}
+.day{padding-left:22px;position:relative}
+.day::before{content:"";position:absolute;left:5px;top:14px;bottom:-30px;width:2px;background:var(--rule)}
+.day:last-child::before{bottom:10px}
+.day-label{position:relative;color:var(--accent);font-size:1rem;letter-spacing:-.01em}
+.day-label::before,.day .detail::before{content:"";position:absolute;top:.48em;left:-22px;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.day .detail{position:relative;margin-top:14px}
+.day .detail::before{width:8px;height:8px;left:-20px;top:.56em;background:var(--paper);box-shadow:0 0 0 2px var(--rule)}
+.day+.day{margin-top:24px}
+.detail{overflow-wrap:anywhere}
+.evidence{display:block;color:var(--sub);font-size:.78rem;margin-top:4px;line-height:1.42}
+.reason:not(:empty){display:inline-block;font: .76rem/1.4 ui-monospace,Consolas,monospace;background:var(--muted);color:var(--sub);margin-top:6px;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+.why .reason{background:var(--paper)}
+#fares .detail+.detail{padding-top:12px;margin-top:12px;border-top:1px solid var(--rule)}
+#fares .detail:nth-last-child(2) .sentence{font-weight:670}
+#fares .detail:last-child{font-size:.88rem;color:var(--sub)}
+@media(max-width:960px){
+  .top{gap:20px;padding:22px;grid-template-columns:270px 1fr}
+  .more{grid-template-columns:1fr 1fr}
+  .lower{grid-template-columns:1.4fr 1fr;gap:16px}
+  .lower .card{padding:20px}
+}
+@media(max-width:760px){
+  nav{flex-wrap:wrap;gap:7px;padding:14px 0}
+  .state{font-size:.8rem}
+  .top,.lower{grid-template-columns:100%}
+  .top{gap:16px;padding:18px}
+  form{border-right:0;border-bottom:1px solid var(--rule);padding:0 0 16px}
+  main{padding:22px 0 40px}
+  #section-title{font-size:.89rem;margin-bottom:16px}
+  .why{padding:16px 18px;gap:9px}
+  .why .sentence{font-size:.96rem}
+  .major{grid-template-columns:1.24fr 1fr}
+  .major dd{font-size:1.22rem}
+  .title svg{width:1em}
+  #unknown{margin-bottom:18px}
+  .field,.actions{flex-wrap:wrap}
+}
+@media(max-width:360px){.title{font-size:1.28rem}.major,.more{grid-template-columns:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none;transition:none;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Replay status">
+    <div class="brand"><svg aria-hidden="true" class="logo" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2.5"/><path d="M7.5 18H17a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9.5"/><circle cx="19" cy="6" r="2.5"/></svg>DoorFare</div>
+    <div class="state"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span id="status"></span></div>
+  </nav>
+</header>
+<main class="wrap">
+  <h1 class="title">Hyderabad <svg role="img" aria-label="to" width="34" height="28" viewBox="0 0 34 28" stroke="currentColor" stroke-width="3" fill="none"><path d="M2 14H30M20 4l10 10-10 10"/></svg> Bengaluru</h1>
+  <p id="section-title"></p>
+  <section class="card" aria-label="Arrival what-if">
+    <div class="top">
+      <form id="editor" autocomplete="off">
+        <label for="arrival">Arrival at Kempegowda</label>
+        <div class="field">
+          <input id="arrival" type="text" spellcheck="false" aria-describedby="format error">
+          <span id="format">HH:MM or<br>HH:MM:SS</span>
+        </div>
+        <div class="actions">
+          <button type="submit">Recalculate</button>
+          <button type="button" id="reset">Reset</button>
+        </div>
+        <div role="alert"><span id="error"></span> <code class="reason" id="error-code"></code></div>
+      </form>
+      <div id="summary" aria-live="polite" aria-atomic="true">
+        <dl class="major">
+          <div><dt>Recommended service</dt><dd id="service"></dd></div>
+          <div><dt>Estimated gate arrival</dt><dd id="gate"></dd></div>
+        </dl>
+        <dl class="more">
+          <div><dt>Arrival</dt><dd id="selected-arrival"></dd></div>
+          <div><dt>Ready</dt><dd id="ready"></dd></div>
+          <div><dt>Earliest feasible departure</dt><dd id="earliest"></dd></div>
+          <div><dt>Backup departure</dt><dd id="alternative"></dd></div>
+        </dl>
+        <span class="evidence" id="row-evidence"></span>
+      </div>
+    </div>
+    <div class="why">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v2"/></svg>
+      <div id="connection" aria-live="polite"></div>
+    </div>
+  </section>
+  <p id="unknown"></p>
+  <div class="lower">
+    <section class="card"><h2 id="journey-title"></h2><div id="journey"></div></section>
+    <aside>
+      <section class="card" id="comparison-card"><h2 id="compare-title"></h2><div id="comparison"></div></section>
+      <section class="card" id="backup-card"><h2>Backup service</h2><div id="backup"></div></section>
+      <section class="card"><h2 id="fare-title"></h2><div id="fares"></div></section>
+    </aside>
+  </div>
+</main>
+<script type="application/json" id="sample"><!--sample--></script>
+<script><!--runtime--></script>
+</body>
+</html>

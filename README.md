@@ -4,12 +4,27 @@ DoorFare plans door-to-door journeys between Hyderabad and Bengaluru. Its determ
 
 ## Status
 
-- **Milestone 1 · In progress.** The core, structured explanations and [offline replay](docs/milestone-1.md) are complete for the pinned sample. The self-contained browser page and cold restart checks are pending.
+- **Milestone 1 · In progress.** The core, structured explanations and [offline replay](docs/milestone-1.md) are complete for the pinned sample. The [standalone page](demo/doorfare.html) is ready. Rithwik’s [offline and cold restart checks](docs/milestone-1-browser-checks.md) are pending.
 - **Milestone 2 · Not started.** Simulate delays at each transfer, account for supplied conditions and check feasibility.
 - **Milestone 3 · Not started.** Add tool contracts, persistent trip records, the orchestrator, disruption recovery and preference memory.
 - **Milestone 4 · Not started.** Put the chat copilot beside the journey timeline in a web workspace.
 
 The `.md` files are the source of truth. The older `.docx` copies are stale.
+
+## Open the offline demo
+
+Double-click `demo/doorfare.html` in File Explorer. The single file contains the replay and its private sample. Keep it private. It opens from disk without a server, installation or network connection.
+
+Edit **Arrival at Kempegowda** using HH:MM or HH:MM:SS and press Enter or **Recalculate**. Try 04:30:00 and then 04:30:01. The extra second moves the recommendation from 04:45 to 04:55. **Reset** restores the recorded comparison. Closing and reopening starts from 04:37. Edits stay in the open page only.
+
+To regenerate the file after source changes, use PowerShell at the project root with Node 24 and the locked development dependencies installed.
+
+```powershell
+npm.cmd --offline run build:demo
+Invoke-Item -LiteralPath .\demo\doorfare.html
+```
+
+Run `npm.cmd --offline test` to check the committed file against a fresh build and the replay results. Follow the [manual checklist](docs/milestone-1-browser-checks.md) before accepting Milestone 1.
 
 ## Run the replay
 
