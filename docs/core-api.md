@@ -81,3 +81,17 @@ Start with `newSession()`. `applyCommand(session,input)` returns a Result contai
 - `renderReplay(view)` renders the table and the selected journey with LF line endings. The command separately reports the required test count. The public JSON adds `checksPassed` to the same view.
 - `PlanResult` is the successful value of `plan`. `explainSources(result)`, `explainConnection(sample,result)`, `explainBackup(result)` and `comparePlans(base,next)` expose the sentences individually. Use the same sample for all inputs. A missing comparison or inapplicable backup gives null.
 - `durationText(seconds)` speaks whole minutes and seconds. `sourceName(key)` returns a human label or null. `fareEquation(total)` uses the Money display and subtotal rules. `arrivalError(code)` explains a rejected arrival edit. Keep the prior successful value when an edit fails.
+
+### Structured explanations
+
+`explainPlan(sample, result, baseline?)` takes successful planner values for the same sample. It returns `sources`, `connection`, `backup`, `comparison` and `fare`. A missing baseline or either missing recommendation gives a null comparison. Without a primary, backup and fare are null. With a primary and no alternative, the backup carries `no_backup`. Use `explainArrivalError(code)` for a rejected edit.
+
+Each non-null `Explanation` has `code` (a closed `ReasonCode`), `facts` and `text`. Use `renderExplanation({code, facts})` with typed core values to reproduce the sentence. A connection includes the arrival, allowance, readiness, earliest and selected trips, and latest missed trip where present. Read `primary.slack` and `missed.shortBy.value` as separate `Seconds`. Zero slack qualifies. The comparison gives the absolute gate difference in seconds and which arrival is earlier at the gate.
+
+| Subject | Reason codes |
+|---|---|
+| Arrival evidence | `source_disagreement_later_wins`, `scenario_arrival`, `single_source`, `arrival_unavailable` |
+| Connection | `earliest_feasible_chosen`, `bus_too_early`, `later_departure_chosen`, `no_feasible_option`, `connection_unknown` |
+| Other | `gate_comparison`, `backup_available`, `no_backup`, `fare_summary`, `invalid_arrival` |
+
+These private records serialize to JSON with decimal seconds and pinned trip references. JSON decoding alone does not restore typed time values. Only `replayView` supplies the public command output.

@@ -44,6 +44,13 @@ export function compareInstants(a: ServiceInstant, b: ServiceInstant): -1 | 0 | 
   return compareSeconds(axis.left, axis.right);
 }
 
+// D04 keeps the original service day on both readings, even across midnight.
+export function elapsedSeconds(start: ServiceInstant, end: ServiceInstant): Seconds|null {
+  const axis = align(start,end);
+  const gap = minus(axis.right,axis.left);
+  return gap.ok ? gap.value : null;
+}
+
 export function addSeconds(t: ServiceInstant, by: Seconds): ServiceInstant {
   return Object.freeze({ day: t.day, seconds: plus(t.seconds, by) });
 }

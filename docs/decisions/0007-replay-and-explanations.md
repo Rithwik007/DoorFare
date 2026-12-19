@@ -32,3 +32,13 @@
 | scenario:edit | your what-if edit |
 
 These keys are private implementation details. The printed replay and JSON use human source names. Generic age annotations apply to every value on the line. The replay describes the retained schedule only. Boarding conditions, reporting rules, access, seats, fees and checkout remain unverified.
+
+## D53 · How can another caller explain the same decision?
+
+`explainPlan(sample, result, baseline?)` projects the planner’s selections into frozen records. Each record has a closed reason code, the typed facts for that reason and the sentence rendered from those facts. The renderer has no access to a planner, a clock or a previous sentence. The existing text functions use the same templates. Invalid edits have their own record because no new plan exists.
+
+- Keep labelled service instants on their original days. The time module aligns days and returns slack from readiness to the recommended departure. Zero qualifies. No recommendation means no slack. A missed trip carries the planner’s positive shortfall separately.
+- Keep the reference of each pinned trip and the source keys inside the core. They identify evidence in this sample only. The public replay and its JSON still use human names. Exact seconds serialize as decimal strings under D04. The fare record includes the already calculated amount and components.
+- Name the reason for the connection separately from the source decision. When departures differ, explain the gate ranking first. Otherwise identify the latest miss if one exists. The five golden scenarios check the wording and exact margins. An exhaustive template test exercises every reason code.
+
+Revisit the projection when the sample gains verified trip identities or the owner approves a different public data contract.

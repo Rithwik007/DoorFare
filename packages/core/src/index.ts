@@ -60,5 +60,7 @@ export { durationText } from './seconds.ts';
 export type { Plan as PlanResult } from './explain.ts';
 export { sourceName, explainSources, explainConnection, explainBackup, comparePlans,
   fareEquation, arrivalError } from './explain.ts';
+export type { Explanation, ExplanationInput, ReasonCode } from './explain.ts';
+export { explainPlan, explainArrivalError, renderExplanation } from './explain.ts';
 export type { ReplayView } from './replay-view.ts';
 export { replayView, renderReplay } from './replay-view.ts';
