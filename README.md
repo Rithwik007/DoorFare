@@ -4,10 +4,11 @@ DoorFare plans door-to-door journeys between Hyderabad and Bengaluru. Its determ
 
 ## Status
 
-- **Milestone 1 · In progress.** The core, structured explanations and [offline replay](docs/milestone-1.md) are complete for the pinned sample. The [standalone page](demo/doorfare.html) is ready. Rithwik’s [offline and cold restart checks](docs/milestone-1-browser-checks.md) are pending.
+- **Milestone 1 · Complete for the pinned sample.** The [replay](docs/milestone-1.md) and [standalone page](demo/doorfare.html) share the deterministic core. Rithwik confirmed [both browser checks](docs/milestone-1-browser-checks.md) (verified with DevTools Offline, network adapters connected).
 - **Milestone 2 · Not started.** Simulate delays at each transfer, account for supplied conditions and check feasibility.
 - **Milestone 3 · Not started.** Add tool contracts, persistent trip records, the orchestrator, disruption recovery and preference memory.
 - **Milestone 4 · Not started.** Put the chat copilot beside the journey timeline in a web workspace.
+- **Milestone 5 · Not started.** After Milestone 3, test simulated progress first. [Proposed decision 0015](docs/decisions/0015-on-device-tracking-boundary.md) covers optional foreground matching and manual fallback.
 
 The `.md` files are the source of truth. The older `.docx` copies are stale.
 
@@ -24,7 +25,7 @@ npm.cmd --offline run build:demo
 Invoke-Item -LiteralPath .\demo\doorfare.html
 ```
 
-Run `npm.cmd --offline test` to check the committed file against a fresh build and the replay results. Follow the [manual checklist](docs/milestone-1-browser-checks.md) before accepting Milestone 1.
+Run `npm.cmd --offline test` to check the committed file against a fresh build and the replay results. The [manual checklist](docs/milestone-1-browser-checks.md) records the accepted browser results.
 
 ## Run the replay
 
@@ -44,7 +45,7 @@ This private comparison covers one adult and 42 retained onward options. It cann
 
 1. [Browser experiment and evidence](research/README.md) covers exactly what worked without credentials or screenshots and where it can fail.
 2. [Software requirements](docs/01-Requirements.md) define passenger outcomes, evidence limits and release checks.
-3. [Build and verification plan](docs/02-Implementation.md) describes the four milestones and their checks.
+3. [Build and verification plan](docs/02-Implementation.md) describes the five milestones and their checks.
 
 ## Decisions from the notebook
 
@@ -84,7 +85,7 @@ Your reservation stays fixed. Your ride to the station, walking time, departure 
 
 ### Can I see where I am and what comes next?
 
-Yes, with optional on-device location during an active journey. Show current leg, last reliable position and age, next stop, remaining stops, destination alert and next connection. Use the rider’s position to guide that rider. A passenger on a parallel road does not establish the location of a public bus. When GPS is denied, the passenger can choose a stop manually. [Where is My Train](https://play.google.com/store/apps/details?id=com.whereismytrain.android) describes cell-tower positioning onboard. DoorFare’s first offline design uses cached stops and device fixes where available. It assumes no access to another app’s location data or private cell-tower database.
+Milestone 5 proposes optional on-device location only while the journey is active and the page is in the foreground. Manual progress remains available without location. Tracking while the phone is locked or the page is closed is outside this scope. Show current leg, last reliable position and age, next stop, remaining stops, destination alert and next connection. Use the rider’s position to guide that rider. A passenger on a parallel road does not establish the location of a public bus. When GPS is denied, the passenger can choose a stop manually. [Where is My Train](https://play.google.com/store/apps/details?id=com.whereismytrain.android) describes cell-tower positioning onboard. The proposed matcher uses a private local stop file and keeps raw fixes on the device. It assumes no access to another app’s location data or private cell-tower database.
 
 ### What does confirmed or inferred tracking mean?
 

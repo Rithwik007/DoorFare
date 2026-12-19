@@ -153,7 +153,7 @@ These are proposed release checks. The research folder contains separate checks 
 
 **R26. Check feasibility before display.** Return a reproducible feasibility score and name each violated constraint, affected leg and supporting fact. Identify missing evidence. A high score cannot admit a plan that violates a hard constraint or lacks evidence for a required check.
 
-**R27. Use supplied transfer conditions.** Adjust transfer time only for supplied luggage, late-night and weather conditions with supported adjustments. Show the original allowance and each change. Leave absent conditions unknown. Do not guess a penalty or count a walk twice.
+**R27. Use supplied transfer conditions.** Adjust transfer time only for supported conditions the traveller supplies. These cover luggage, late-night travel, weather and walking pace under R36. Show the original allowance and each change. Leave absent conditions unknown. Do not guess a penalty or count a walk twice.
 
 **R28. Resolve conflicting times conservatively.** Show comparable sources, their times, age, disagreement and effect on the connection. Use the later arrival or earlier departure when either limits the transfer. Label a single source. With no usable evidence, report unknown and withhold the connection. A position alone cannot establish arrival.
 
@@ -177,3 +177,17 @@ These are proposed release checks. The research folder contains separate checks 
 | A09, R25–R27 | Run all four delays at every transfer, once with supplied conditions and once without. Verify the first failed connection, score and named conflicts. A hard failure must block the recommendation. |
 | A10, R28–R31 | Replay conflicting arrivals and a missing fare against a locked trip. Show the conservative choice and subtotal. Decline and then confirm a revised plan. Verify the lock survives and only the confirmed revision takes effect. |
 | A11, R32–R34 | Restore a trip with a conflicting preference. Deny provider access, then replay offline. Verify exact records, unchanged locks, identical feasible results and zero outbound requests. |
+
+## Traveller progress, 20 December 2026
+
+**R35. Traveller progress report.** Accept supplied current time, current leg or stop, actual delay in seconds and an observed walking pace within the R36 bounds. Recheck the remaining connections with the same deterministic tools. When the plan holds, say “No change needed” and show the remaining slack in seconds at each transfer. Keep unaffected connections. Propose recovery only when the plan no longer holds or a hard rule fails. Identify missing evidence as unknown. Never move a locked leg or apply a proposal without confirmation.
+
+**R36. Walking pace condition.** Extend R27 with a supplied, bounded duration multiplier. Apply it to the walk portion once, leaving the rest of the allowance unchanged. Show the original walk, the factor and the adjusted walk. Task 11 defines the permitted range, default and rounding. Distinguish an absent observation from a measured pace.
+
+**R37. Optional on-device tracking.** During an active journey, the traveller may opt in to foreground location and stop it at any time. Match positions on the device using a local, ignored stop-coordinate file. Only the leg identifier, seconds behind plan, bounded pace multiplier and data age may leave the matcher. Keep raw fixes and stop coordinates out of tools, logs, trip storage and model calls. Always offer “I am here” without location. Make no tracking claim while the page is closed or the phone is locked. See [proposed decision 0015](decisions/0015-on-device-tracking-boundary.md).
+
+### Progress acceptance case
+
+| Case | Demonstration required before release |
+|---|---|
+| A12, R35–R37 | Replay a traveller reporting a 20-minute metro wait and slower walking. Include a delay that still allows the next connection and one transfer that breaks. Compare each with the baseline. Show unchanged connections and remaining slack in seconds, and propose recovery only for the broken one. Repeat the unaffected delay alone and expect “No change needed”. Keep locks and the current revision intact until confirmation. |

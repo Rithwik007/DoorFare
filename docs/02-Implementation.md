@@ -1,19 +1,20 @@
 # DoorFare implementation plan
 
-Revised 19 December 2026 under [decision 0008](decisions/0008-neuro-symbolic-direction.md). The four milestones below set the delivery order for the Hyderabad–Bengaluru corridor.
+Revised 20 December 2026 under [decision 0008](decisions/0008-neuro-symbolic-direction.md). The [roadmap](blueprint/05-roadmap.md) defines the five milestones for the Hyderabad–Bengaluru corridor. Milestone 5 follows Milestone 3 subject to approval of decision 0015.
 
 ## 1. What to build first
 
 | Milestone | Status | Deliverable and exit test |
 |---|---|---|
-| 1. Deterministic core, replay and offline browser bundle | In progress | Core calculation and replay are complete for the pinned sample. Finish the self-contained page and demonstrate the same edit and explanation after a disconnected cold start. [Checks 2 and 3](milestone-1.md) are pending. |
-| 2. Reality checker | Not started | Build the reality-checker package. Use the transfer-cliff simulator to test four delays at each transfer. Apply supplied friction adjustments and report a feasibility score with named conflicts. A hard failure blocks the option. |
-| 3. Orchestration and memory | Not started | Introduce tool contracts, a hard-state store, an orchestrator loop, disruption recovery and preference memory. Demonstrate recovery without changing a locked leg or acting without confirmation. |
+| 1. Deterministic core, replay and offline browser bundle | Complete for the pinned sample | Rithwik confirmed [Checks 2 and 3](milestone-1-browser-checks.md) on 20 December 2026 (verified with DevTools Offline, network adapters connected). |
+| 2. Reality checker | Not started | Build the reality-checker package. Use the transfer-cliff simulator to test four delays at each transfer. Apply supplied conditions including walking pace, report slack in seconds and flag fragile connections using a supplied threshold. Report a feasibility score with named conflicts. A hard failure blocks the option. |
+| 3. Orchestration and memory | Not started | Introduce tool contracts, a hard-state store, an orchestrator loop, disruption recovery and preference memory. Recheck supplied progress and explain when no change is needed. Demonstrate recovery without changing a locked leg or acting without confirmation. |
 | 4. Split-screen web workspace | Not started | Place the chat copilot on the left and the journey timeline on the right. Show that both report the same checked numbers and that the traveller controls changes to the active trip. |
+| 5. Progress tracking | Not started | Follow [P1–P5](blueprint/05-roadmap.md) after Milestone 3. Prove progress and slack on simulated traces first. Add foreground-only local matching, manual input and confirmation before any change. |
 
 ### Original stages and their current scope
 
-Stages 0–2 describe the work behind Milestone 1. The original Android-first sequence and the order of Stages 3–6 are superseded. The remaining phone, tracking, pilot and provider work has no assigned milestone. The later sections preserve those proposals for reference.
+Stages 0–2 describe the work behind Milestone 1. The original Android-first sequence and the order of Stages 3–6 are superseded. Native phone work, vehicle tracking, field pilots and live operator lookup remain deferred. Milestone 5 covers traveller progress. The later sections preserve those proposals for reference.
 
 | Original stage | Deliverable and exit test |
 |---|---|
@@ -25,13 +26,13 @@ Stages 0–2 describe the work behind Milestone 1. The original Android-first se
 | 5. Field pilot · timing superseded | Run actual trips, compare predictions and measure decisions. Evaluate the optional operator adapter separately from the routing release. |
 | 6. Learning and expansion · superseded by decision 0008 | Train only with usable observations. Add each new mode behind its own data checks. Keep the old baseline deployable. |
 
-The first milestone remains model-free. The [packaging experiment](notes/browser-packaging.md) ran a small probe. The final browser bundle still needs its own offline checks.
+The first milestone remains model-free. The [packaging experiment](notes/browser-packaging.md) ran a small probe. The [browser review](milestone-1-browser-checks.md) records the network settings used for the final bundle.
 
 ---
 
 ## 2. Build the routing service
 
-The current core searches a pinned sample. The following network-wide routing proposal remains outside the four milestones. OpenTripPlanner has no approval for Milestone 1.
+The current core searches a pinned sample. The following network-wide routing proposal remains outside the five milestones. OpenTripPlanner has no approval for Milestone 1.
 
 **Data import.** Start with [Hyderabad Metro](https://hmrl.co.in/open-data/), [TGSRTC open data](https://tgsrtc.telangana.gov.in/open-data), the [community intercity supplement](https://github.com/reclaimchennai/tgsrtc) and the [BMTC dataset](https://github.com/Vonter/bmtc-gtfs). Record licence, attribution, source, hash and validity separately. Official open-data terms do not automatically cover booking results or community additions.
 
@@ -70,6 +71,8 @@ The original interface proposals below are historical. The new tool contracts re
 ---
 
 ## 4. Implement location and recovery
+
+Milestone 5 covers foreground progress under R37 and [proposed 0015](decisions/0015-on-device-tracking-boundary.md). Only the derived fields in R37 may leave the matcher. The phone and feed design below remains deferred.
 
 **Deferred phone guidance.** Start optional navigation from a visible screen. Follow [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions) and current foreground service rules. Explain why a location is needed, handle approximate access and test screen lock, loss of signal and battery saver. No permission means the stop list and manual progress still work.
 
@@ -119,7 +122,7 @@ The original interface proposals below are historical. The new tool contracts re
 
 | Test group | Proposed decision rule |
 |---|---|
-| Data and routing | Reject impossible stop order, wrong service day and unverified pickup. Every case in A01–A11 must pass. |
+| Data and routing | Reject impossible stop order, wrong service day and unverified pickup. Every case in A01–A12 must pass. |
 | Passenger pilot | Collect 20 paired journey plans and at least five accompanied or volunteered journeys with consent. Measure planning time, wrong stops, actual walks, missed connections and confidence in the next action. |
 | Release | Block release on a changed ticket, false booking confirmation, leaked location, silent stale inventory or inaccessible emergency controls. Disable any unreliable integration independently. |
 | Expansion | Test another service and neighborhood before a new corridor. Add rail only with a timetable, stop model, entitlement rules and an independently evaluated live source. |

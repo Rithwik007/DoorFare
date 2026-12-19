@@ -1,8 +1,8 @@
 # DoorFare traceability · 20 December 2026
 
-[Requirements](01-Requirements.md) define **48 distinct IDs in 48 rows**. The table retains 34 functional IDs, 3 non-functional IDs and 11 acceptance cases. Of 47 active items, 2 are complete for Milestone 1 (R16 and the core of A05), 10 are in progress and 35 are not started. R21 is superseded. No item is release complete.
+[Requirements](01-Requirements.md) define **52 distinct IDs in 52 rows**. The table retains 37 functional IDs, 3 non-functional IDs and 12 acceptance cases. Of 51 active items, 2 are complete for Milestone 1 (R16 and the core of A05), 10 are in progress and 39 are not started. R21 is superseded. No item is release complete.
 
-The [delivery plan](02-Implementation.md) uses M1–M4 for the current milestones. Bare stage numbers preserve the original assignments for reference. They do not schedule deferred features. The last column preserves the [original Milestone 1 checks](milestone-1.md), including R21’s historical scope. The 17 new items add no exit criteria to that baseline. Existing tests can cover part of a new requirement while its platform work remains **Not started**. Tests use local inputs only.
+The [delivery plan](02-Implementation.md) uses M1–M5 for the current milestones. Bare stage numbers preserve the original assignments for reference. They do not schedule deferred features. The last column preserves the [original Milestone 1 checks](milestone-1.md), including R21’s historical scope. The 21 new items add no exit criteria to that baseline. Existing tests can cover part of a new requirement while its platform work remains **Not started**. Tests use local inputs only.
 
 | ID | One-line summary | Implementation stage | Test type | Data needed | Status | Open questions | Milestone 1 |
 |---|---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@ The [delivery plan](02-Implementation.md) uses M1–M4 for the current milestone
 | R24 | Explain from facts and reason codes alone. | M3 | unit, replay | Checked facts, codes and conflicting prior text | Not started | How should an unknown reason appear? | no |
 | R25 | Simulate four independent delays at every transfer. | M2 | unit, replay | Baseline, transfers, delays of 1 second and 5, 15 and 30 minutes | Not started | How should an unverified transfer be reported? | no |
 | R26 | Score feasibility and name blocking constraints. | M2 | unit, replay | Journey constraints, failing legs and missing evidence | Not started | How is the score calibrated? | no |
-| R27 | Apply only supported, supplied transfer adjustments. | M2 | unit, replay | Luggage, late-night and weather inputs, walk and allowance | Not started | Which adjustments have support and how do they combine? | no |
+| R27 | Apply only supported, supplied transfer adjustments. | M2 | unit, replay | Luggage, late-night, weather, R36 pace, walk and allowance | Not started | Which adjustments have support and how do they combine? | no |
 | R28 | Surface source conflicts and use the conservative time bound. | M2, M3 | unit, replay | Comparable dated arrivals and departures, ages and gaps | Not started | Which sources are comparable beyond this sample? | no |
 | R29 | Separate verified fares, estimates and unpriced legs. | M2, M3 | unit, integration | Fare evidence, ranges, missing components and paise sums | Not started | What evidence verifies an amount for a specific journey? | no |
 | R30 | Recover from disruption while preserving every locked leg. | M3 | integration, replay | Locked trip, late arrival, alternatives and failure case | Not started | Which disruption sources may trigger a proposal? | no |
@@ -40,6 +40,9 @@ The [delivery plan](02-Implementation.md) uses M1–M4 for the current milestone
 | R32 | Keep exact trip state separate from recalled preferences. | M3 | integration, replay | Restored state, receipts, preferences and conflicting locks | Not started | 0011 places the primary Hindsight adapter behind MemoryPort. Test bounded results, deletion and an empty fallback. | no |
 | R33 | Block unapproved disclosure to model providers. | M3 | integration | Provider permissions, consent changes and captured local test requests | Not started | 0010 gates the configured cloud switch and Hindsight’s downstream calls on permission and the same field filter. | no |
 | R34 | Preserve identical deterministic results while disconnected. | M3 | unit, replay, manual | Fixed inputs, disabled services and a cold restart | Not started | Which environments must reproduce the result? | no |
+| R35 | Recheck progress and report slack before proposing recovery. | M3, M5 | unit, replay | Current time, leg or stop, delay seconds, supplied pace and locks | Not started | How should conflicting reports at the same instant be resolved? | no |
+| R36 | Adjust walking duration once with a bounded multiplier. | M2 | unit, replay | Walk duration, allowance, supplied factor and bounds | Not started | Task 11 sets the range, default and rounding. | no |
+| R37 | Match opt-in foreground positions locally or accept manual progress. | M5 | integration, replay, manual | Consent, ignored stop file, position events and age | Not started | Will Rithwik approve 0015 and what accuracy gates will P1 require? | no |
 | N01 | Limit location to consented travel and remove session data safely. | 1, 2, 3, 4, 5 | integration, manual | Permission transitions, storage, session end, restart and redacted logs | not started | What is the deletion deadline across crashes, backups and caches? | partial |
 | N02 | Maintain access during outages and communicate state without relying on colour. | 2, 3, 4 | integration, manual | Saved trip, outage replay, age labels, accessibility tree and supported readers | not started | Which screen readers, languages and handset configurations must pass? | partial |
 | N03 | Verify schedule, optional lookup and offline-open performance budgets. | 3, 5 | integration, manual | Workload of 100 requests, reference hardware, timing samples, local timeout simulation | not started | Which percentile convention, cold states and timing boundaries apply? | no |
@@ -54,6 +57,7 @@ The [delivery plan](02-Implementation.md) uses M1–M4 for the current milestone
 | A09 | Check sensitivity, adjustments and hard failures together. | M2 | replay | Transfer cases with and without supplied conditions | Not started | Which labelled cases establish the expected score? | no |
 | A10 | Recover from conflicting evidence with a lock and an unpriced leg. | M3, M4 | integration, replay | Conflicting times, incomplete fare, refusal and confirmation | Not started | Which alternatives should the review include? | no |
 | A11 | Restore exact state and replay with provider access denied. | M3, M4 | integration, replay, manual | Stored trip, conflicting preference and outbound request count | Not started | Which restart environments need testing? | no |
+| A12 | Preserve valid connections and recover only the broken transfer. | M3, M5 | replay, integration | Baseline, metro wait of 20 minutes, slower pace, harmless delay, slack and locked legs | Not started | Which simulated trace clearly isolates one broken connection? | no |
 
 ## Evidence and remaining work
 
