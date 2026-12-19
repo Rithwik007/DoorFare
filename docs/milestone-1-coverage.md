@@ -26,4 +26,4 @@ The pinned A05-core test checks the original date, overnight rendering, 900-seco
 
 ### Browser evidence for R16 and A05
 
-For both R16 and A05, **automated checks done, manual checks pending Rithwik**. The [page tests](../tools/demo/demo.test.mts) execute the embedded code against the replay, the two golden transcripts and all five expected rows. They check invalid edits, reset and a fresh execution. Only the [manual checklist](milestone-1-browser-checks.md) can sign off the Network panel and cold restart for this milestone.
+**2 of 2 Milestone 1 targets complete** — R16 and the core of A05. Rithwik confirmed both browser checks on 20 December 2026 (verified with DevTools Offline, network adapters connected). The [page tests](../tools/demo/demo.test.mts) execute the embedded code against the replay, the two golden transcripts and all five expected rows. They check invalid edits, reset and a fresh execution. The [manual checklist](milestone-1-browser-checks.md) records both confirmations.

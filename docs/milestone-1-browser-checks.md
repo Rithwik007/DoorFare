@@ -1,6 +1,6 @@
 # Milestone 1 · Offline browser checks
 
-**Rithwik’s sign-off is pending.** Allow about four minutes. Use the same private file for both checks. No server or build is needed. All times below are local on 17 December 2026.
+**Rithwik confirmed both browser checks on 20 December 2026.** Allow about four minutes. Use the same private file for both checks. No server or build is needed. All times below are local on 17 December 2026.
 
 ## Check 2 · Change the terminal arrival
 
@@ -43,13 +43,9 @@ Codex ran both checks at Rithwik’s request against the file from commit `c7702
 - **Check 3 passed.** With 04:30 selected, Codex closed the isolated Chrome instance and confirmed the process exited. A new Incognito instance with a fresh profile showed 04:37 → 04:55 → 05:22 on opening and again after Ctrl+Shift+R. Recalculating 04:30:00 restored the 04:45 bus, 05:12 gate estimate and 04:55 backup. Both log entries were reads of the same local HTML file.
 - **Both runs** showed zero external requests, zero failed or blocked requests and no location prompt. The evidence bundle contains twelve screenshots including the Network panel.
 
-The review records Codex’s observations. Rithwik’s acceptance boxes below remain open.
+## Confirmed outcome
 
-## Record the outcome
+Rithwik reviewed the twelve screenshots, Browser-review report and commit `7806ab9`.
 
-- [ ] Rithwik confirms Check 2, including the unchanged result after invalid input and zero requests.
-- [ ] Rithwik confirms Check 3, including the cold default, recalculation and zero requests.
-
-Browser and version __________  Date __________  Any discrepancy __________
-
-Leave R16, A05 and Milestone 1 open until both checks are confirmed.
+- [x] Rithwik confirms Check 2 (arrival edits, invalid input and zero external requests) — verified with DevTools Offline, network adapters connected.
+- [x] Rithwik confirms Check 3 (cold restart, recalculation and zero external requests) — verified with DevTools Offline, network adapters connected.

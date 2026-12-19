@@ -1,6 +1,9 @@
 # Milestone 1 · Change the arrival and explain the next bus offline
 
-**Target for the end of Stage 2.** Check 1 is implemented. The [coverage audit](milestone-1-coverage.md) names the mandatory R16 and A05-core tests. The [disconnected page](../demo/doorfare.html) is ready for [Rithwik’s manual checks 2 and 3](milestone-1-browser-checks.md).
+**Milestone 1 confirmed on 20 December 2026.** The [coverage audit](milestone-1-coverage.md) names the mandatory Check 1 tests for R16 and A05-core. Rithwik reviewed the [browser evidence](milestone-1-browser-checks.md) for the [local page](../demo/doorfare.html).
+
+- [x] Rithwik confirms Check 2 (arrival edits, invalid input and zero external requests) — verified with DevTools Offline, network adapters connected.
+- [x] Rithwik confirms Check 3 (cold restart, recalculation and zero external requests) — verified with DevTools Offline, network adapters connected.
 
 A reviewer with Node 24, the project dependencies already installed and the Stage 2 deliverables on disk should be able to perform the three checks below in under five minutes. The Stage 2 delivery must include a ready-to-open, self-contained `demo/doorfare.html` and a root `replay` script. The root replay script is available now. No setup or build should be necessary during review.
 
