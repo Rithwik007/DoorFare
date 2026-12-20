@@ -157,7 +157,7 @@ These are proposed release checks. The research folder contains separate checks 
 
 **R28. Resolve conflicting times conservatively.** Show comparable sources, their times, age, disagreement and effect on the connection. Use the later arrival or earlier departure when either limits the transfer. Label a single source. With no usable evidence, report unknown and withhold the connection. A position alone cannot establish arrival.
 
-**R29. Separate fare evidence.** Keep verified amounts, estimated ranges and unpriced legs distinct. Preserve the source, basis and age of each component. A dated reference or observed listing alone cannot verify checkout. Sum in integer paise, label partial sums as subtotals and keep all-missing totals unknown. Never infer availability from price.
+**R29. Separate fare evidence.** Keep verified amounts, indicative exact prices, estimated ranges and unpriced legs distinct. Treat published, scheduled and observed amounts as indicative without matching approved proof. Show fare evidence quality beside pricing coverage. Complete coverage alone cannot establish verification. Preserve the source, basis and age of each component. A dated reference or observed listing alone cannot verify checkout. Sum in integer paise, label partial sums as subtotals and keep all-missing totals unknown. Never infer availability from price.
 
 **R30. Recover around locked legs.** On a supplied delay or schedule conflict, identify missed connections and propose feasible changes to unlocked legs only. Preserve every locked leg exactly. If no recovery fits, identify the at-risk commitment and keep the existing plan.
 

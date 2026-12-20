@@ -14,6 +14,7 @@ type PriceGroups = Readonly<{
   estimates: readonly Component[];
 }>;
 type Prices = Readonly<{
+  evidenceQuality: 'indicative_only' | 'verified_only' | 'mixed';
   verifiedTotalPaise: Paise | null;
   indicativeTotalPaise: Paise | null;
   estimatedRangePaise: Readonly<{ minimum: Paise; maximum: Paise }> | null;
@@ -38,6 +39,8 @@ export function sumPrices(groups: PriceGroups): Result<Prices, LedgerError> {
     || estimates.some(c => c.amount.kind !== 'estimated')) return reject('invalid_journey');
   const range = ranges.value.amount;
   return Object.freeze({ ok: true, value: Object.freeze({
+    evidenceQuality: verified.length === 0 ? 'indicative_only'
+      : indicative.length || estimates.length ? 'mixed' : 'verified_only',
     verifiedTotalPaise: proven.value.amount.kind === 'exact' ? proven.value.amount.paise : null,
     indicativeTotalPaise: listed.value.amount.kind === 'exact' ? listed.value.amount.paise : null,
     estimatedRangePaise: range.kind === 'estimated' ? Object.freeze({ minimum: range.low, maximum: range.high }) : null,
