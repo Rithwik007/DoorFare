@@ -29,7 +29,7 @@ function unchanged(original: TransferRecord, reason: AdjustmentReason, entries: 
   });
 }
 
-function margin(arrival: ServiceInstant, allowance: Seconds, out: TransferRecord['departure']) {
+export function margin(arrival: ServiceInstant, allowance: Seconds, out: TransferRecord['departure']) {
   if (!out) return { adjustedSlackSeconds: null, feasible: false };
   const departure = parseService({ day: out.day, seconds: out.seconds });
   if (!departure.ok) return null;

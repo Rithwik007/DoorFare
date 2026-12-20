@@ -12,3 +12,8 @@ export { assumedTransferRules } from './rules.ts';
 export type { AdjustmentReason, Ratio, TransferRules } from './rules.ts';
 export { adjustTransfers } from './conditions.ts';
 export type { AdjustedTransfer } from './conditions.ts';
+
+export { constraintNames, defaultRequired, feasibilityReasons, feasibilityVerdicts, scoreBands } from './score.ts';
+export type { Check, CheckReason, Constraint, Screening, Verdict } from './score.ts';
+export { screenCandidates } from './screening.ts';
+export type { ScreenCandidate, ScreeningPolicy } from './screening.ts';

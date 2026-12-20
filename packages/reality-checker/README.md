@@ -12,7 +12,7 @@ Use `transferRecords(journey, sample, edit?)` from `@doorfare/reality-checker`. 
 
 ## Supplied transfer conditions
 
-Call `adjustTransfers(records, conditions, rules)` with the frozen list returned by `transferRecords`. Pass `[]` for absent conditions. The caller chooses the table explicitly. [Decision 0017](../../docs/decisions/0017-transfer-conditions.md) lists the proposed, assumed defaults and bounds in [assumedTransferRules](src/rules.ts).
+Call `adjustTransfers(records, conditions, rules)` with the frozen list returned by `transferRecords`. Pass `[]` for absent conditions. The caller chooses the table explicitly. [Decision 0017](../../docs/decisions/0017-transfer-conditions.md) lists the accepted, assumed defaults and bounds in [assumedTransferRules](src/rules.ts).
 
 ```ts
 const checked = adjustTransfers(records, [
@@ -44,6 +44,30 @@ Use the public entry of `@doorfare/reality-checker`. The functions below produce
 Always show `evidenceQuality` beside `status` and keep `basis` with `knownAmount` in paise. `complete` describes coverage only. `indicative_only` means no component has approved proof, including when all prices are missing. `nothing_priced` still means the amount is unknown. The internal arithmetic also distinguishes `verified_only` from `mixed` when preclassified amounts are supplied. The known amount includes each priced component once. `verifiedTotalPaise`, `indicativeTotalPaise` and `estimatedRangePaise` are separate groups. The range contains only the estimates. Do not add the groups to the known amount. Empty groups are null. A costless walk is outside fare accounting. Represent a missing non-walk fare with a missing component. A missing component value contributes a leg ID to `unpricedLegIds`. A missing required component object is an invalid journey.
 
 The recorded prices have no approved checkout proof. The complete indicative sum is 104,500 paise. With the onward price missing the status is `subtotal_with_unpriced` and 101,000 paise remain known. With no priced components the status is `nothing_priced` and the amount is missing. All outputs are local and do not grant permission to send data to a provider.
+
+## Screen fixed candidates
+
+Use `screenCandidates(candidates, policy?)` on local, already calculated options. It returns a frozen core `Result` in the supplied candidate order. No search or command runs here. [Decision 0018](../../docs/decisions/0018-feasibility-score.md) documents the proposed scoring policy.
+
+- Each candidate supplies a distinct public `id` (lowercase ASCII slug, at most 64 characters), a core `journey` and its ordered Task 9 `transfers`. Use `journey: null` with an empty transfer list for an empty subject. A trusted baseline still exposes omitted locks. An empty candidate list returns an empty list.
+- Pass the matching core plan result as `view` for the recorded two-source comparison and for every what-if. A scenario’s selected service and gate come from that result. Keep its arrival edit separate from evidence. Without a view the checker uses the journey’s individual readings. Optional `readings` groups keyed by transfer ID replace comparable arrival or departure readings. An explicit empty array means no evidence. Optional `fares` carry the matching D42 records.
+- Supply the trusted committed journey as `lockBaseline` whenever commitments exist. The caller owns that choice. `conditions` and `rules` use the preceding API. Screening defaults to the accepted assumed table with no conditions. Supply service instants for `terminalCutoff` and `deadline`, integer paise for `budgetCapPaise`, and nonnegative whole counts for `maxChanges` and `maxSingleWalkSeconds`.
+- These inputs are local core and checker values. Do not pass untrusted wire objects. Invalid pairings, IDs or limits can return `invalid_screening_input`. Closed vocabularies are exported as `constraintNames`, `feasibilityReasons` and `feasibilityVerdicts`.
+
+The default `required` set is `transfers_feasible`, `locks_preserved`, `time_evidence` and `terminal_cutoff`. Explicitly omitting a required evidence check makes it advisory. Hard rules remain mandatory. Each result has a stable ID made from the constraint name and the indicated suffix.
+
+| Constraint | ID suffix | Severity | When run |
+| --- | --- | --- | --- |
+| transfers_feasible | /from>to | hard | Every boarded change |
+| locks_preserved | /leg, empty for no locks | hard | Each prior or current lock, otherwise one trivial pass per journey |
+| time_evidence | /from>to | required | Each transfer’s arrival and departure together |
+| terminal_cutoff | /leg | required | Each intercity boarding, including a missing cutoff |
+| deadline | /leg | hard | Supplied deadline |
+| budget_cap | none | hard | Supplied cap |
+| max_changes | none | hard | Supplied change limit |
+| max_single_walk | none | hard | Supplied walk limit |
+
+Results include counts, checks in ID order, failed mandatory IDs in `blocking` and unknown mandatory IDs in `missingEvidence`. Read the status, reason, affected leg IDs and facts together. `no_checks` scores zero. Otherwise take the integer floor of 100 × passed / run and apply the first matching assumed ceiling. A hard failure caps at 25, required issues at 60 and advisories at 90. High starts at 80, assumed. Only an advisory-free pass can reach 100. Check the verdict before displaying any score. The score never ranks journeys.
 
 ## Boundaries and verification
 
