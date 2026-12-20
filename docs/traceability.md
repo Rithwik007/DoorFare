@@ -1,6 +1,6 @@
-# DoorFare traceability · 20 December 2026
+# DoorFare traceability · 21 December 2026
 
-[Requirements](01-Requirements.md) define **52 distinct IDs in 52 rows**. The table retains 37 functional IDs, 3 non-functional IDs and 12 acceptance cases. Of 51 active items, 2 are complete for Milestone 1 (R16 and the core of A05), 10 are in progress and 39 are not started. R21 is superseded. No item is release complete.
+[Requirements](01-Requirements.md) define **52 distinct IDs in 52 rows**. The table retains 37 functional IDs, 3 non-functional IDs and 12 acceptance cases. Of 51 active items, 2 are complete for Milestone 1 (R16 and the core of A05), 12 are in progress and 37 are not started. R21 is superseded. No item is release complete.
 
 The [delivery plan](02-Implementation.md) uses M1–M5 for the current milestones. Bare stage numbers preserve the original assignments for reference. They do not schedule deferred features. The last column preserves the [original Milestone 1 checks](milestone-1.md), including R21’s historical scope. The 21 new items add no exit criteria to that baseline. Existing tests can cover part of a new requirement while its platform work remains **Not started**. Tests use local inputs only.
 
@@ -33,8 +33,8 @@ The [delivery plan](02-Implementation.md) uses M1–M5 for the current milestone
 | R25 | Simulate four independent delays at every transfer. | M2 | unit, replay | Baseline, transfers, delays of 1 second and 5, 15 and 30 minutes | Not started | How should an unverified transfer be reported? | no |
 | R26 | Score feasibility and name blocking constraints. | M2 | unit, replay | Journey constraints, failing legs and missing evidence | Not started | How is the score calibrated? | no |
 | R27 | Apply only supported, supplied transfer adjustments. | M2 | unit, replay | Luggage, late-night, weather, R36 pace, walk and allowance | Not started | Which adjustments have support and how do they combine? | no |
-| R28 | Surface source conflicts and use the conservative time bound. | M2, M3 | unit, replay | Comparable dated arrivals and departures, ages and gaps | Not started | Which sources are comparable beyond this sample? | no |
-| R29 | Separate verified fares, estimates and unpriced legs. | M2, M3 | unit, integration | Fare evidence, ranges, missing components and paise sums | Not started | What evidence verifies an amount for a specific journey? | no |
+| R28 | Surface source conflicts and use the conservative time bound. | M2, M3 | unit, replay | Comparable dated arrivals and departures, ages and gaps | in progress — conservative arrival and departure bounds, stale exclusions and labelled gaps built. Tool integration pending. | Which sources are comparable beyond this sample? | no |
+| R29 | Separate verified fares, estimates and unpriced legs. | M2, M3 | unit, integration | Fare evidence, ranges, missing components and paise sums | in progress — indicative, range and missing fare ledger built. Matching proof and tool integration pending. | What evidence verifies an amount for a specific journey? | no |
 | R30 | Recover from disruption while preserving every locked leg. | M3 | integration, replay | Locked trip, late arrival, alternatives and failure case | Not started | Which disruption sources may trigger a proposal? | no |
 | R31 | Require confirmation for a lock or active itinerary replacement. | M3, M4 | integration, manual | Revision, preview, acceptance, refusal and stale consent | Not started | How is confirmation presented across turns? | no |
 | R32 | Keep exact trip state separate from recalled preferences. | M3 | integration, replay | Restored state, receipts, preferences and conflicting locks | Not started | 0011 places the primary Hindsight adapter behind MemoryPort. Test bounded results, deletion and an empty fallback. | no |

@@ -174,3 +174,16 @@ test('R28 seeded extremes, permutation, non-stale gap and interior invariance fo
     }
   }
 });
+
+test('R28 equal duplicate source never supplies independent corroboration', () => {
+  const result = must(resolveTime('arrival', [second, second]));
+  assert.equal(result.reason, 'single_source');
+  assert.equal(result.disagreementSeconds, '0');
+  assert.equal(result.readings.length, 2);
+  const limit = must(core.parseSeconds('9007199254740993'));
+  const old = { ...first, age: must(core.parseSeconds('9007199254740994')) };
+  const kept = { ...second, age: limit };
+  const filtered = must(resolveTime('departure', [old, kept], limit));
+  assert.deepEqual(filtered.bound, { day, seconds: '3660' });
+  assert.equal(filtered.readings[0]?.ageStatus, 'stale');
+});
