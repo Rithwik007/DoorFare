@@ -1,6 +1,6 @@
 # 0017 · Supplied transfer conditions and walking pace
 
-**Status** · Proposed for Rithwik’s review. The checker can exercise this table offline when a caller selects it. No numbers have been approved for traveller recommendations.
+**Status** · Accepted by Rithwik as assumed placeholders for later tuning. All numbers remain labelled assumed.
 
 ## What should a supplied condition change?
 
