@@ -10,6 +10,29 @@ Use `transferRecords(journey, sample, edit?)` from `@doorfare/reality-checker`. 
 - `slackSeconds` is a signed decimal integer string. Zero qualifies. The latest rejected departure has its own `lastMissed` entry with a negative margin when available. At 04:30:01 the 04:45 bus misses by one second and the selected 04:55 bus has 599 seconds left. Without a selection, departure and slack are null and feasible is false. This says nothing about services outside the sample.
 - Core supplies the plan, aligned time arithmetic, transfer feasibility and explanation facts. Core errors propagate. A different boarded pattern, mismatched core service identity or inconsistent recorded timing returns `journey_mismatch`. General route discovery and checks on other journeys remain out of scope.
 
+## Supplied transfer conditions
+
+Call `adjustTransfers(records, conditions, rules)` with the frozen list returned by `transferRecords`. Pass `[]` for absent conditions. The caller chooses the table explicitly. [Decision 0017](../../docs/decisions/0017-transfer-conditions.md) lists the proposed, assumed defaults and bounds in [assumedTransferRules](src/rules.ts).
+
+```ts
+const checked = adjustTransfers(records, [
+  { kind: 'luggage', label: 'carried' },
+  { kind: 'weather', label: 'rain' },
+  { kind: 'late_night', enabled: true },
+  { kind: 'pace', multiplier: [11, 10] }
+], assumedTransferRules);
+```
+
+Supply each kind at most once. Luggage accepts `none` or `carried`, weather accepts `dry`, `rain` or `heat`, and late-night needs a boolean. Pace is a walking duration ratio of two safe integers with a positive denominator. The assumed baseline is 1/1 and the upper bound is 3/2. Missing conditions stay unknown. Explicit neutral values remain visible. No clock or inference supplies them.
+
+For allowance A and walk W, the base buffer is B = A − W. With the assumed caps, W′ = ceil(W × min(product of factors, 3/2)) and A′ = W′ + B + min(sum of added seconds, 120). Round the scaled walk upward once. The onward walk is 489 seconds inside 900, leaving 411 seconds. The example gives W′ = ceil(489 × 726/500) = 711, so A′ = 711 + 411 + 120 = 1,242 seconds. The change is +342. Core checks the original departure against the later ready time. At 04:37, slack changes from +180 to −162 seconds. Zero still qualifies.
+
+Read the frozen result in journey order. Each row keeps the entire `original`, the adjusted walk, allowance, signed slack and delta as decimal seconds, and timing feasibility. A missing departure leaves slack null and feasible false. `reportingCutoff` stays unknown. Never infer boarding safety. Applied values share `evidence` with basis `estimated`, public source `assumed`, table version and unknown age. Unchanged results retain the original labels. No adjustment changes a selection or the journey.
+
+- `no_conditions` returns the original values. `applied` gives each rule’s factor, requested extra buffer and actual delta in `changes`. The fixed order is luggage, weather, late-night and pace. Each prefix uses the original walk.
+- `unsupported_condition`, `duplicate_condition`, `out_of_range` and `lowers_allowance` reject the whole set. Check the row reason and each entry’s `issue`. Unrecognised rules have null IDs. No supplied free text is copied.
+- `invalid_transfer` is a separate input error if core cannot calculate a valid transfer, for example when W exceeds A. It is outside the six condition outcomes.
+
 ## Evidence resolution
 
 Use the public entry of `@doorfare/reality-checker`. The functions below produce frozen `Result` records. See [0016](../../docs/decisions/0016-evidence-policy.md) for policy and `evidenceReasons.time`, `.ledger` and `.errors` for the closed codes.
