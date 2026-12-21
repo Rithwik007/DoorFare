@@ -47,7 +47,7 @@ The recorded prices have no approved checkout proof. The complete indicative sum
 
 ## Screen fixed candidates
 
-Use `screenCandidates(candidates, policy?)` on local, already calculated options. It returns a frozen core `Result` in the supplied candidate order. No search or command runs here. [Decision 0018](../../docs/decisions/0018-feasibility-score.md) documents the proposed scoring policy.
+Use `screenCandidates(candidates, policy?)` on local, already calculated options. It returns a frozen core `Result` in the supplied candidate order. No search or command runs here. [Decision 0018](../../docs/decisions/0018-feasibility-score.md) documents the accepted scoring policy.
 
 - Each candidate supplies a distinct public `id` (lowercase ASCII slug, at most 64 characters), a core `journey` and its ordered Task 9 `transfers`. Use `journey: null` with an empty transfer list for an empty subject. A trusted baseline still exposes omitted locks. An empty candidate list returns an empty list.
 - Pass the matching core plan result as `view` for the recorded two-source comparison and for every what-if. A scenario’s selected service and gate come from that result. Keep its arrival edit separate from evidence. Without a view the checker uses the journey’s individual readings. Optional `readings` groups keyed by transfer ID replace comparable arrival or departure readings. An explicit empty array means no evidence. Optional `fares` carry the matching D42 records.
@@ -67,7 +67,13 @@ The default `required` set is `transfers_feasible`, `locks_preserved`, `time_evi
 | max_changes | none | hard | Supplied change limit |
 | max_single_walk | none | hard | Supplied walk limit |
 
-Results include counts, checks in ID order, failed mandatory IDs in `blocking` and unknown mandatory IDs in `missingEvidence`. Read the status, reason, affected leg IDs and facts together. `no_checks` scores zero. Otherwise take the integer floor of 100 × passed / run and apply the first matching assumed ceiling. A hard failure caps at 25, required issues at 60 and advisories at 90. High starts at 80, assumed. Only an advisory-free pass can reach 100. Check the verdict before displaying any score. The score never ranks journeys.
+Results include counts, checks in ID order, failed mandatory IDs in `blocking` and unresolved unknown mandatory IDs in `missingEvidence`. Read the status, reason, affected leg IDs and facts together. `no_checks` scores zero. Otherwise take the integer floor of 100 × passed / run and apply the first matching assumed ceiling. A hard failure caps at 25, required issues at 60 and advisories at 90. High starts at 80, assumed. Only an advisory-free pass can reach 100. Check the verdict before displaying any score. The score never ranks journeys.
+
+### Acknowledge a required unknown
+
+Only after a traveller explicitly accepts a gap, attach `acknowledgements: [{ journeyId: journey.id, checkId: 'terminal_cutoff/leg:intercity' }]` to that candidate for this call. The check remains unknown with its facts and reason `acknowledged_unknown`. Its ID moves from `missingEvidence` to `acknowledgedUnknowns`. The recorded result becomes `admissible_with_advisories` at 83 instead of `needs_evidence` at 60. Always display the unknown. No other check or journey inherits acceptance.
+
+An invalid request rejects the batch. Errors use the `acknowledgement_` prefix with `wrong_journey`, `check_not_run`, `duplicate`, `not_unknown` or `not_required`. Hard constraints, including an unknown budget, cannot be waived.
 
 ## Boundaries and verification
 

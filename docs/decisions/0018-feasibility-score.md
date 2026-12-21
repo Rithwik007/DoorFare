@@ -1,6 +1,6 @@
 # 0018 · Feasibility verdicts and score bands
 
-**Status** · Proposed for Rithwik’s review. The ceilings and high-score threshold are assumed placeholders. They have no empirical calibration.
+**Status** · Accepted by Rithwik. Amended in Task 13 to cover explicit acknowledgements. The ceilings and high-score threshold are assumed placeholders. They have no empirical calibration.
 
 ## What does a score mean?
 
@@ -11,7 +11,7 @@ Run one check per subject. Exclude unsupplied optional constraints. Count each c
 | First applicable result | Verdict | Maximum | Basis |
 | --- | --- | ---: | --- |
 | Any hard failure | blocked | 25 | assumed |
-| Required failure or unknown, including any hard unknown | needs_evidence | 60 | assumed |
+| Required failure or unacknowledged unknown, including any hard unknown | needs_evidence | 60 | assumed |
 | Any advisory issue or resolved disagreement | admissible_with_advisories | 90 | assumed |
 | All run checks pass without advisories | admissible | 100 | definition of the scale |
 
@@ -21,7 +21,7 @@ Adding one failure or unknown holds the numerator fixed and increases the denomi
 
 ## Which facts decide the verdict?
 
-- All hard checks stay mandatory when applicable. The two evidence checks default to required. A caller can explicitly make either advisory by omitting it from a supplied required set. Every applicable check still runs. Hard failures always block. An unknown mandatory check withholds recommendation. A missed required reporting cutoff is a failed required check. It also withholds recommendation.
+- All hard checks stay mandatory when applicable. The two evidence checks default to required. A caller can explicitly make either advisory by omitting it from a supplied required set. Every applicable check still runs. Hard failures always block. An unacknowledged unknown mandatory check withholds recommendation. A missed required reporting cutoff is a failed required check. It also withholds recommendation.
 - A transfer gets one timing check and one evidence check covering both events. Apply [0016](0016-evidence-policy.md) to the supplied comparable readings. The latest arrival and earliest departure control the margin. A disagreement remains visible even on a successful check. The replay’s explicit what-if arrival replaces only the calculation input. A missing selection fails the transfer and leaves the departure evidence unknown. A rejected [0017](0017-transfer-conditions.md) condition withholds dependent conclusions.
 - The reporting cutoff is the latest acceptable terminal-ready instant. Compare it with incoming arrival plus the applicable allowance. No evidence means unknown. A hard deadline instead compares the final gate arrival. Equality qualifies throughout.
 - A cap covers the supplied journey’s ledger. Compare the full range when present. If the cap lies inside a range below its upper bound, the outcome is unknown. Any missing component also yields unknown, even when the subtotal already exceeds the cap. Retain evidence quality and coverage together. No checkout proof is inferred.
@@ -30,4 +30,12 @@ Adding one failure or unknown holds the numerator fixed and increases the denomi
 
 ## Recorded result
 
-Five of six checks pass. The terminal cutoff is unknown. The raw score is 83 and the proposed ceiling gives 60. The 420-second arrival disagreement is an advisory on a passing evidence check. The [screening tests](../../packages/reality-checker/test/screening.test.ts) also cover the five fixed selections with and without conditions. No candidate is ranked or changed.
+Five of six checks pass. The terminal cutoff is unknown. The raw score is 83 and the accepted ceiling gives 60. The 420-second arrival disagreement is an advisory on a passing evidence check. The [screening tests](../../packages/reality-checker/test/screening.test.ts) also cover the five fixed selections with and without conditions. No candidate is ranked or changed.
+
+## Task 13 amendment · Explicit acknowledgement
+
+A traveller can accept a named unknown for one journey and one screen. Submit its exact check ID and the current journey ID on that candidate. No consent is inferred, persisted or copied between options. Only a check that ran with required severity and unknown status qualifies. Reject unmatched journeys, unrun IDs, duplicates, known outcomes and any hard or advisory check. In particular an unpriced budget remains a hard unknown. Accepting a missing time reading cannot waive the separate hard transfer check.
+
+Retain the check, its facts, required severity and unknown count. Set its reason to `acknowledged_unknown` and flag it as an advisory. List it in `acknowledgedUnknowns` instead of the unresolved `missingEvidence`. All other blockers still apply. The score formula is unchanged. An acknowledged unknown caps the score at the assumed advisory ceiling of 90 even with hundreds of passes. The high-score veto still covers all hard failures and unresolved mandatory gaps.
+
+On the recorded journey explicit acceptance of `terminal_cutoff/leg:intercity` gives `admissible_with_advisories` and 83 from five passes in six checks. The reporting cutoff is still unknown and the 420-second disagreement remains visible. No acknowledgement establishes a boarding right.

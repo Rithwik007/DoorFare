@@ -18,6 +18,7 @@ type Readings = Readonly<{ arrival?: readonly TimeReading[]; departure?: readonl
 export type ScreenCandidate = Readonly<{
   id: string;
   journey: Journey | null;
+  acknowledgements?: readonly Readonly<{ journeyId: Journey['id']; checkId: string }>[];
   transfers: readonly TransferRecord[];
   view?: PlanResult;
   readings?: Readonly<Record<string, Readings>>;
@@ -104,12 +105,12 @@ function validInstant(value: ServiceInstant) {
   return typeof value?.seconds?.toJSON === 'function' && parseService(stamp(value)).ok;
 }
 
-function screen(candidate: ScreenCandidate, policy: ScreeningPolicy): Screening | null {
-  const { id, journey, transfers, view } = candidate;
+function screen(candidate: ScreenCandidate, policy: ScreeningPolicy): Check[] | null {
+  const { journey, transfers, view } = candidate;
   if (!Array.isArray(transfers)) return null;
   if (journey === null) {
     const missing = policy.lockBaseline?.legs.some(l => l.lock) ? locks([], policy.lockBaseline) : [];
-    return transfers.length ? null : summarise(id, missing);
+    return transfers.length ? null : missing;
   }
   if (!journeyTotal(journey).ok) return null;
   const rides = boarded(journey);
@@ -155,12 +156,35 @@ function screen(candidate: ScreenCandidate, policy: ScreeningPolicy): Screening 
     if (!limit.ok) return null;
     checks.push(walkLimit(journey.legs, rows.value, limit.value));
   }
-  return summarise(id, checks);
+  return checks;
+}
+
+type ScreeningError = 'invalid_screening_input' | 'acknowledgement_wrong_journey'
+  | 'acknowledgement_check_not_run' | 'acknowledgement_not_unknown'
+  | 'acknowledgement_not_required' | 'acknowledgement_duplicate';
+
+// Operate only on this candidate's freshly computed checks. Never persist a traveller decision.
+function acknowledge(candidate: ScreenCandidate, checks: Check[]): ScreeningError | null {
+  if (candidate.acknowledgements === undefined) return null;
+  if (!Array.isArray(candidate.acknowledgements)) return 'invalid_screening_input';
+  const seen = new Set<string>();
+  for (const item of candidate.acknowledgements) {
+    if (!candidate.journey || item?.journeyId !== candidate.journey.id) return 'acknowledgement_wrong_journey';
+    const index = checks.findIndex(c => c.id === item.checkId);
+    const original = checks[index];
+    if (!original) return 'acknowledgement_check_not_run';
+    if (seen.has(original.id)) return 'acknowledgement_duplicate';
+    if (original.status !== 'unknown') return 'acknowledgement_not_unknown';
+    if (original.severity !== 'required') return 'acknowledgement_not_required';
+    seen.add(original.id);
+    checks[index] = Object.freeze({ ...original, reason: 'acknowledged_unknown', advisory: true });
+  }
+  return null;
 }
 
 // Local typed inputs. The planner and Task 9 supply the selection before screening starts.
 export function screenCandidates(candidates: readonly ScreenCandidate[], policy: ScreeningPolicy = {}):
-  Result<readonly Screening[], 'invalid_screening_input'> {
+  Result<readonly Screening[], ScreeningError> {
   const invalid = Object.freeze({ ok: false, error: 'invalid_screening_input' } as const);
   if (!Array.isArray(candidates) || (policy.lockBaseline !== undefined && !journeyTotal(policy.lockBaseline).ok)
     || (policy.required !== undefined && (!Array.isArray(policy.required)
@@ -174,9 +198,11 @@ export function screenCandidates(candidates: readonly ScreenCandidate[], policy:
     if (typeof candidate?.id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(candidate.id)
       || ids.has(candidate.id)) return invalid;
     ids.add(candidate.id);
-    const row = screen(candidate, policy);
-    if (!row) return invalid;
-    output.push(row);
+    const checks = screen(candidate, policy);
+    if (!checks) return invalid;
+    const error = acknowledge(candidate, checks);
+    if (error) return Object.freeze({ ok: false, error });
+    output.push(summarise(candidate.id, checks));
   }
   return Object.freeze({ ok: true, value: Object.freeze(output) });
 }

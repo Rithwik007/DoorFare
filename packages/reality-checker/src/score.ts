@@ -17,13 +17,13 @@ export const feasibilityReasons = Object.freeze([
   'unsupported_condition', 'duplicate_condition', 'out_of_range', 'lowers_allowance',
   'no_locks', 'lock_preserved', 'lock_changed', 'lock_missing', 'missing_lock_baseline',
   'time_supported', 'disagreement_conservative_bound',
-  'cutoff_unknown', 'cutoff_met', 'cutoff_missed',
+  'acknowledged_unknown', 'cutoff_unknown', 'cutoff_met', 'cutoff_missed',
   'gate_unknown', 'deadline_met', 'deadline_missed',
   'missing_fare', 'range_crosses_cap', 'within_budget', 'over_budget',
   'changes_allowed', 'too_many_changes', 'walk_unknown', 'walk_allowed', 'walk_too_long'
 ] as const);
 
-// Decision 0018. These are proposed policy ceilings, never probabilities.
+// Decision 0018. These are accepted, assumed policy ceilings, never probabilities.
 export const scoreBands = Object.freeze({
   label: 'assumed', blocked: 25, needsEvidence: 60, advisories: 90, high: 80
 } as const);
@@ -69,7 +69,9 @@ export function summarise(candidateId: string, input: readonly Check[]) {
   const unknown = checks.filter(c => c.status === 'unknown');
   const required = (c: Check) => c.severity !== 'advisory';
   const blocking = Object.freeze(failed.filter(required).map(c => c.id));
-  const missingEvidence = Object.freeze(unknown.filter(required).map(c => c.id));
+  const acknowledgedUnknowns = Object.freeze(unknown.filter(c => c.reason === 'acknowledged_unknown').map(c => c.id));
+  const missingEvidence = Object.freeze(unknown.filter(c => required(c) && c.reason !== 'acknowledged_unknown')
+    .map(c => c.id));
   const verdict: Verdict = !run ? 'no_checks'
     : failed.some(c => c.severity === 'hard') ? 'blocked'
     : blocking.length || missingEvidence.length ? 'needs_evidence'
@@ -80,7 +82,7 @@ export function summarise(candidateId: string, input: readonly Check[]) {
   const score = run ? Math.min(ceiling, Number(100n * BigInt(passed) / BigInt(run))) : 0;
   return Object.freeze({
     candidateId, verdict, score, counts: Object.freeze({ run, passed, failed: failed.length, unknown: unknown.length }),
-    checks, blocking, missingEvidence
+    checks, blocking, missingEvidence, acknowledgedUnknowns
   });
 }
 
