@@ -17,3 +17,6 @@ export { constraintNames, defaultRequired, feasibilityReasons, feasibilityVerdic
 export type { Check, CheckReason, Constraint, Screening, Verdict } from './score.ts';
 export { screenCandidates } from './screening.ts';
 export type { ScreenCandidate, ScreeningPolicy } from './screening.ts';
+
+export { continuationCodes, defaultDelayOffsets, defaultFragility, delayKinds, simulateDelays } from './delays.ts';
+export type { DelayOptions, DelayError, DelaySeries, TransferSimulation } from './delays.ts';

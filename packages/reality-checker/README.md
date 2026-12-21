@@ -75,6 +75,20 @@ Only after a traveller explicitly accepts a gap, attach `acknowledgements: [{ jo
 
 An invalid request rejects the batch. Errors use the `acknowledgement_` prefix with `wrong_journey`, `check_not_run`, `duplicate`, `not_unknown` or `not_required`. Hard constraints, including an unknown budget, cannot be waived.
 
+## Independent delay simulation
+
+Call `simulateDelays(journey, sample, { fragilityThresholdSeconds: defaultFragility.seconds })` with the recorded journey and parsed sample. The threshold is required. The exported value is [assumed under proposed decision 0019](../../docs/decisions/0019-independent-delays.md). Optional inputs are `edit`, `offsets`, `conditions` and `rules`. Each delay starts at the original inbound arrival. Supplied conditions use `assumedTransferRules` unless a table is passed explicitly. The default offsets are 1, 300, 900 and 1800 seconds. Custom offsets retain caller order and must be distinct, positive safe integers.
+
+Read the frozen rows in journey order. Each transfer has an `original` series and an `adjusted` series when conditions are supplied. The second uses the Task 11 allowance once against the same planned departure. Slack and exact break seconds are decimal strings. The smallest tested breaking offset is a number or null. Feasible slack at or below the threshold is fragile. Negative slack is already broken. Missing departure keeps null slack. Both latter cases start broken at zero seconds.
+
+- `delayKinds` distinguishes `holds` and `breaks`. Remaining slack refers to the planned departure even when a replacement exists.
+- `continuationCodes` distinguishes `not_needed`, `found` and `missing_continuation`. A held transfer leaves the baseline gate unchanged when known. A missed metro connection has no alternative intercity bus in this sample.
+- On an onward miss, the first calendar-eligible departure after or at readiness supplies the replacement route, one-based sample row and scheduled departure. Estimated gate time includes the final walk. Gate delay compares with the original selected plan. If no retained departure qualifies, both gate fields stay null. Service beyond the sample is unknown.
+
+For 04:37 the original slack is 180 seconds. A 181-second delay misses the bus. The first default offset that misses it is 300 seconds. With carried luggage, rain, late night and pace 11/10, adjusted slack is −162 seconds before any delay. The two series keep these outcomes separate.
+
+Invalid inputs return `invalid_threshold`, `offset_not_integer`, `offset_not_positive`, `duplicate_offset` or the underlying condition, transfer or plan error.
+
 ## Boundaries and verification
 
 Production source uses its own modules and the public `@doorfare/core` entry only. Core stays self-contained. No package may import an app. The [test scanner](../../tools/boundaries.mts) resolves TypeScript imports against each workspace configuration and checks real owners against the [layout](../../docs/blueprint/02-layout.md). Node, the root TypeScript compiler and repository test helpers are available to tests only.
