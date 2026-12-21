@@ -1,6 +1,6 @@
 # 0019 · Independent transfer delays and fragility
 
-**Status** · Proposed for Rithwik’s review.
+**Status** · Accepted by Rithwik. The 300-second fragility threshold remains an assumed placeholder.
 
 ## Which connections need attention?
 
