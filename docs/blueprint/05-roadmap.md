@@ -16,7 +16,7 @@ One task per review. S, M and L mean small, medium and large single-session chan
 
 | Task and size | After and inputs → output | Coverage and proof | Parallel work |
 |---|---|---|---|
-| 14 · M · Local tools | 13, [catalogue](03-tools-and-orchestrator.md) and core → checked read tools and draft commands in memory | R22 R24 R34. Match replay and reject malformed handles, scenario commits and unsupported facts. | 17 |
+| 14 · M · Local tools | 13, [catalogue](03-tools-and-orchestrator.md) and core → checked read tools and draft commands in memory | R22 R24 R34. Match replay, return conditioned alternatives at zero delay and reject malformed handles, scenario commits and unsupported facts. | 17 |
 | 15 · M · Grounding and disclosure | 14 and 0010, typed facts → local ledger, templates and deny-by-default filter | R23 R24 R33 A08. Inject swapped times, unsupported fares and nested private keys. Check two turns and zero denied sends. | 17 |
 | 16 · L · First conversation | 15, scripted provider and temporary session → bounded loop with human confirmation | R22 R25 R26 R31 R33 R34. Test refusal, stale decision, valid lock, duplicate request, timeout and iteration limit. | 17 |
 | 16b · M · Provider adapter and local trial | 16 and 0010 → Node-only OpenAI-compatible HTTP adapter, provider and key environment switch, placeholder example and tracked-secret test. Record the selected local model, size and version in this task. | R22 R23 R33. Manually replay the first conversation on explicitly enabled Ollama. Challenge the actual reply with a wrong number and prove suppression. Keep tests scripted, rejecting cloud selectors. Optional separate hosted trial only after explicit approval, settings, traveller permission and successful allowlist checks. | 17 |

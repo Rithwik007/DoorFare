@@ -2,17 +2,17 @@
 
 Proposed for Milestones 2–4 · [Audit](01-audit.md) · [Tool catalogue](03-tools-and-orchestrator.md)
 
-Today [package.json](../../package.json) lists only `packages/core`. Extend that explicit workspace list one entry at a time as tasks are approved. Keep the current core package, exports, compiler settings and tests intact. No new runtime dependency belongs in core.
+[package.json](../../package.json) lists core, reality-checker and agent-orchestrator. Extend that explicit workspace list one entry at a time as tasks are approved. Keep the current core package, exports, compiler settings and tests intact. No new runtime dependency belongs in core.
 
 | Workspace | May import directly | Responsibility and environment |
 |---|---|---|
 | `packages/core` | Nothing outside itself | Existing deterministic calculation, values, commands, explanations. No host APIs, clock, randomness, storage or network. |
 | `packages/reality-checker` | core | Pure transfer scenarios, diagnostics and admissibility. The caller supplies evidence, evaluation moment and versioned policy. |
 | `packages/storage` | core | Define a repository contract and provide memory and local database adapters. Storage can replay commands but cannot decide a trip or contact a model. |
-| `packages/agent-orchestrator` | core, reality-checker, storage | Validate goals, dispatch tools, bind facts, enforce consent and approval. A separate Node entry owns the API, repository and provider adapters. |
+| `packages/agent-orchestrator` | core and reality-checker public entries, [Zod 4.6.7](../decisions/0020-local-tool-contracts.md), `node:` built-ins for Node | Validate goals, dispatch tools, bind facts, enforce consent and approval. A separate Node entry owns the API, repository and provider adapters. |
 | `apps/web` | agent-orchestrator only | Render the chat and timeline. Use its browser entry locally and the separate API for optional connected functions. |
 
-Use public package entry points. The browser entry may reach only portable tool logic, checker and core. Pass a local session explicitly for temporary edits. Keep even indirect imports of the database, API, credentials and model clients out of its graph. Keep server wiring out of re-export barrels shared with the browser. The existing replay and future M1 page are the two direct core consumers outside this application graph under [0008](../decisions/0008-neuro-symbolic-direction.md).
+Use public package entry points. The Task 14 entry is Node-only. Storage remains forbidden until a later task changes the rule. The browser entry may reach only portable tool logic, checker and core. Pass a local session explicitly for temporary edits. Keep even indirect imports of the database, API, credentials and model clients out of its graph. Keep server wiring out of re-export barrels shared with the browser. The existing replay and future M1 page are the two direct core consumers outside this application graph under [0008](../decisions/0008-neuro-symbolic-direction.md).
 
 ## Make a forbidden edge fail a test
 

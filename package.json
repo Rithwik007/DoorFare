@@ -6,12 +6,13 @@
   },
   "workspaces": [
     "packages/core",
-    "packages/reality-checker"
+    "packages/reality-checker",
+    "packages/agent-orchestrator"
   ],
   "scripts": {
     "build:demo": "tsc --project tools/demo/tsconfig.json && node tools/demo/build.mts",
     "replay": "node tools/replay.mts",
-    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/reality-checker/tsconfig.json && tsc --project packages/core/tsconfig.test.json && tsc --project packages/reality-checker/tsconfig.test.json && tsc --project tools/demo/tsconfig.json && node --test --test-reporter=./tools/private-reporter.mjs",
+    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/reality-checker/tsconfig.json && tsc --project packages/agent-orchestrator/tsconfig.json && tsc --project packages/core/tsconfig.test.json && tsc --project packages/reality-checker/tsconfig.test.json && tsc --project packages/agent-orchestrator/tsconfig.test.json && tsc --project tools/demo/tsconfig.json && node --test --test-reporter=./tools/private-reporter.mjs",
     "coverage": "node --experimental-test-coverage --test-coverage-include=\"packages/*/src/*.ts\" --test --test-reporter=./tools/private-reporter.mjs"
   },
   "devDependencies": {

@@ -32,14 +32,17 @@ type Context = {
 };
 
 // Only the retained local buses can replace a missed departure. Keep row numbers local to this sample.
-function earliest(options: readonly Onward[], arrival: ServiceInstant, allowance: Seconds) {
-  let best: { row: Onward; optionId: number } | null = null;
-  for (const [index, row] of options.entries()) {
-    if (best && compareInstants(best.row.departure, row.departure) <= 0) continue;
-    if (checkCalendar(row.day, row.mask).ok && canTransfer(arrival, allowance, row.departure))
-      best = { row, optionId: index + 1 };
-  }
-  return best;
+function eligible(options: readonly Onward[], arrival: ServiceInstant, allowance: Seconds) {
+  return options.flatMap((row, index) =>
+    checkCalendar(row.day, row.mask).ok && canTransfer(arrival, allowance, row.departure)
+      ? [{ row, optionId: index + 1 }] : [])
+    .sort((a, b) => compareInstants(a.row.departure, b.row.departure));
+}
+
+function identify({ row, optionId }: { row: Onward; optionId: number }) {
+  const departure = Object.freeze({ ...stamp(row.departure), basis: 'scheduled' as const,
+    source: sourceName(row.identity.reference), age: null });
+  return Object.freeze({ optionId, route: row.route, departure });
 }
 
 function gate(time: ServiceInstant, view: PlanResult) {
@@ -54,19 +57,16 @@ function outcome(ctx: Context, arrival: ServiceInstant, allowance: Seconds, held
     kind: 'holds', code: 'not_needed', continuation: null,
     gateArrival: baseline ? gate(baseline, view) : null, gateDelaySeconds: baseline ? '0' : null
   } as const;
-  const next = baseline && earliest(ctx.options, arrival, allowance);
+  const next = baseline && eligible(ctx.options, arrival, allowance)[0];
   if (!next || !baseline) return {
     kind: 'breaks', code: 'missing_continuation', continuation: null, gateArrival: null, gateDelaySeconds: null
   } as const;
-  const { row, optionId } = next;
-  const departure = Object.freeze({ ...stamp(row.departure), basis: 'scheduled' as const,
-    source: sourceName(row.identity.reference), age: null });
-  const gateArrival = gate(addSeconds(row.arrival, view.finalWalk.value), view);
+  const gateArrival = gate(addSeconds(next.row.arrival, view.finalWalk.value), view);
   // The same signed, service-day-aligned difference as transfer slack, with no allowance.
   const delta = margin(baseline, ctx.zero, gateArrival);
   if (!delta) return null;
   return {
-    kind: 'breaks', code: 'found', continuation: Object.freeze({ optionId, route: row.route, departure }),
+    kind: 'breaks', code: 'found', continuation: identify(next),
     gateArrival, gateDelaySeconds: delta.adjustedSlackSeconds
   } as const;
 }
@@ -149,4 +149,30 @@ export function simulateDelays(journey: Journey, sample: Sample, options: DelayO
     rows.push(Object.freeze({ transferId: record.id, original, adjusted }));
   }
   return Object.freeze({ ok: true, value: Object.freeze(rows) });
+}
+
+// Zero is a separate query. It is never accepted as an offset by simulateDelays.
+export function listContinuations(journey: Journey, sample: Sample,
+  options: Pick<DelayOptions, 'edit' | 'conditions' | 'rules'> = {}) {
+  const records = transferRecords(journey, sample, options.edit);
+  if (!records.ok) return records;
+  const pairs = adjustTransfers(records.value, options.conditions ?? [], options.rules ?? assumedTransferRules);
+  if (!pairs.ok) return pairs;
+  const pair = pairs.value.find(t => journey.legs.some(l =>
+    l.id === t.original.toLegId && l.mode === 'local_bus'));
+  if (!pair) return reject('journey_mismatch');
+  if (pair.reason !== 'applied' && pair.reason !== 'no_conditions') return reject(pair.reason);
+  const view = plan(sample, options.edit);
+  if (!view.ok) return view;
+  const arrival = view.value.arrival.planning?.value;
+  const allowance = parseSeconds(pair.adjustedAllowanceSeconds);
+  if (!arrival || !allowance.ok) return reject('invalid_transfer');
+  const ready = Object.freeze({ ...stamp(addSeconds(arrival, allowance.value)), basis: 'estimated' as const,
+    source: pair.evidence?.source ?? pair.original.allowance.source, age: null });
+  const [best, ...alternatives] = eligible(sample.onward, arrival, allowance.value).map(item =>
+    Object.freeze({ ...identify(item), gateArrival: gate(addSeconds(item.row.arrival, view.value.finalWalk.value), view.value) }));
+  return Object.freeze({ ok: true, value: Object.freeze({
+    code: best ? 'found' : 'missing_continuation', ready, allowanceSeconds: pair.adjustedAllowanceSeconds,
+    slackSeconds: pair.adjustedSlackSeconds, best: best ?? null, alternatives: Object.freeze(alternatives)
+  }) } as const);
 }

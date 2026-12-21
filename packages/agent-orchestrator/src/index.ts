@@ -1,0 +1,151 @@
+import { z } from 'zod';
+import { explainPlan, plan } from '@doorfare/core';
+import type { Candidate } from '@doorfare/core';
+import { fareLedger, listContinuations, simulateDelays } from '@doorfare/reality-checker';
+import {
+  proposalId, remember, retainDraft, revision, saved
+} from './context.ts';
+import type { ToolContext } from './context.ts';
+import { freeze, inputSchemas, isTool, pending, planHandle, sets } from './inputs.ts';
+import type { ToolName } from './inputs.ts';
+import { outputSchemas } from './outputs.ts';
+import { locked, previewDraft, screen, wire } from './preview.ts';
+
+export { createContext, discardDraft, withSession } from './context.ts';
+export type { ToolContext } from './context.ts';
+export { coreSets } from './core-sets.ts';
+export { catalogue, inputSchemas, pending, sets } from './inputs.ts';
+export type { Args, ToolName } from './inputs.ts';
+export { outputSchemas } from './outputs.ts';
+
+export const failureCodes = Object.freeze([
+  'invalid_input','unknown_handle','malformed_handle','wrong_owner','unsupported_request',
+  'scenario_not_committable','stale_revision','not_available_yet','internal_invariant'
+] as const);
+// Keep the schema and the name together so TypeScript narrows every handler's arguments.
+function tagged<N extends ToolName>(name:N) {
+  return z.strictObject({name:z.literal(name),args:inputSchemas[name]});
+}
+const request = z.discriminatedUnion('name',[
+  tagged('planJourney'),tagged('checkFeasibility'),tagged('explain'),tagged('readItinerary'),
+  tagged('simulateDelays'),tagged('listAlternatives'),tagged('createJourney'),tagged('lockLeg')
+]);
+const failure = z.strictObject({
+  ok:z.literal(false),tool:z.union([z.enum(inputSchemasToNames()),z.enum(pending),z.literal('unknown')]),
+  code:z.enum(failureCodes),field:z.string().regex(/^[a-zA-Z_]+$/)
+});
+function inputSchemasToNames() {
+  return Object.keys(inputSchemas).filter(isTool);
+}
+type Failure = z.output<typeof failure>;
+const reasons = z.array(z.union([
+  sets.explanation,sets.reason,sets.verdict,sets.kind,sets.continuation,
+  z.enum(['draft_ready','itinerary_present','itinerary_absent'])
+])).min(1);
+export type ToolResult<N extends ToolName> = Failure | Readonly<{
+  ok:true;tool:N;data:z.output<(typeof outputSchemas)[N]>;reasonCodes:z.output<typeof reasons>;
+}>;
+
+function option(item:Candidate|null) {
+  return item && {route:item.route,departure:item.departure,gate:item.gate};
+}
+function unavailable(input:unknown) {
+  return typeof input === 'object' && input !== null && Object.keys(input).some(key =>
+    /^(corridor|origin|destination|date|day|mode|coordinates?|lat|lng|lon|latitude|longitude|seats?|seatAvailability|seat_availability|bookings?|book|liveFare|availability|provider|facts?|from|to|destinationDate|travelDate|seatCount|seatsAvailable|transportMode)$/i.test(key));
+}
+
+// The host retains the new context locally. Only result is a tool response.
+export function callTool<N extends ToolName>(ctx:ToolContext, name:N, input:unknown):
+  Readonly<{context:ToolContext;result:ToolResult<N>}>;
+export function callTool(ctx:ToolContext, name:unknown, input:unknown):
+  Readonly<{context:ToolContext;result:ToolResult<ToolName>}>;
+export function callTool(ctx:ToolContext, name:unknown, input:unknown) {
+  const tool = isTool(name) ? name : pending.find(n => n === name) ?? 'unknown';
+  function fail(code:Failure['code'],field:string) {
+    return Object.freeze({context:ctx,result:freeze(failure.parse({ok:false,tool,code,field}))});
+  }
+  if (!isTool(tool)) return fail(tool === 'unknown' ? 'unsupported_request' : 'not_available_yet','tool');
+  const active = tool;
+  function success(data:unknown, codes:readonly string[], context = ctx) {
+    const schema = z.strictObject({ok:z.literal(true),tool:z.literal(active),data:outputSchemas[active],reasonCodes:reasons});
+    const parsed = schema.safeParse({ok:true,tool:active,data:wire(data),reasonCodes:[...new Set(codes)]});
+    if (!parsed.success) return fail('internal_invariant','output');
+    return Object.freeze({context,result:freeze(parsed.data)});
+  }
+  try {
+    if (unavailable(input)) return fail('unsupported_request','request');
+    if (active !== 'planJourney' && input && typeof input === 'object' && 'planHandle' in input
+        && !planHandle.safeParse(input.planHandle).success) return fail('malformed_handle','planHandle');
+    const parsed = request.safeParse({name:active,args:input});
+    if (!parsed.success) return fail('invalid_input','input');
+    const { name:op, args } = parsed.data;
+    const current = saved(ctx);
+    const journey = current ?? ctx.recording.journey;
+    if (op === 'planJourney') {
+      const planned = plan(ctx.sample,args.arrival);
+      if (!planned.ok) return fail('invalid_input','arrival');
+      const view = planned.value;
+      const {context,planHandle:handle} = remember(ctx,args.arrival,view);
+      const ledger = fareLedger(ctx.recording.journey,ctx.recording.fares);
+      if (!ledger.ok) return fail('internal_invariant','fare');
+      const explanation = explainPlan(ctx.sample,view);
+      return success({planHandle:handle,status:view.status,arrival:view.arrival,ready:view.ready,
+        earliest:option(view.earliest),primary:option(view.primary),backup:option(view.backup),
+        fare:view.primary ? ledger.value : null},[explanation.sources.code,explanation.connection.code],context);
+    }
+
+    if (!args.planHandle.startsWith('p_'+ctx.ownerTag+'_')) return fail('wrong_owner','planHandle');
+    const entry = ctx.plans.find(p => p.handle === args.planHandle);
+    if (!entry) return fail('unknown_handle','planHandle');
+    if (entry.revision !== revision(ctx)) return fail('stale_revision','planHandle');
+    const {arrival,view} = entry;
+    switch (op) {
+      case 'explain': {
+        const data = explainPlan(ctx.sample,view,arrival === null ? undefined : ctx.baseline);
+        return success(data,Object.values(data).flatMap(e => e ? [e.code] : []));
+      }
+      case 'checkFeasibility': {
+        const result = screen(ctx,journey,view,arrival,args);
+        return result ? success(result,[result.verdict,...result.checks.map(c => c.reason)])
+          : fail('invalid_input','constraints');
+      }
+      case 'simulateDelays': {
+        const result = simulateDelays(journey,ctx.sample,{edit:arrival,
+          fragilityThresholdSeconds:args.fragilityThresholdSeconds,
+          ...(args.conditions ? {conditions:args.conditions} : {}),...(args.offsets ? {offsets:args.offsets} : {})});
+        if (!result.ok) return fail('invalid_input','simulation');
+        const codes = result.value.flatMap(t => [t.original,t.adjusted].flatMap(s =>
+          s?.results.flatMap(r => [r.kind,r.code]) ?? []));
+        return success(result.value,codes);
+      }
+      case 'listAlternatives': {
+        const result = listContinuations(journey,ctx.sample,{edit:arrival,
+          ...(args.conditions ? {conditions:args.conditions} : {})});
+        return result.ok ? success(result.value,[result.value.code]) : fail('invalid_input','conditions');
+      }
+      case 'readItinerary': {
+        const ledger = current && fareLedger(current,ctx.recording.fares);
+        if (ledger && !ledger.ok) return fail('internal_invariant','fare');
+        return success({revision:revision(ctx),journey:current,lockedLegIds:locked(current),fare:ledger?.value ?? null},
+          [current ? 'itinerary_present' : 'itinerary_absent']);
+      }
+      case 'createJourney':
+      case 'lockLeg': {
+        if (arrival !== null) return fail('scenario_not_committable','planHandle');
+        if (args.expectedRevision !== entry.revision || (active === 'createJourney') !== (current === null))
+          return fail('stale_revision','expectedRevision');
+        const proposed = previewDraft(ctx,args);
+        if (!proposed.ok) return fail('invalid_input',proposed.field);
+        const {command,preview} = proposed;
+        const checked = outputSchemas[op].safeParse({
+          draftHandle:proposalId(ctx,command),baseRevision:entry.revision,command,preview
+        });
+        if (!checked.success) return fail('internal_invariant','draft');
+        return success(checked.data,['draft_ready',preview.screening.verdict],retainDraft(ctx,freeze(checked.data)));
+      }
+      default: return fail('internal_invariant','tool');
+    }
+  } catch {
+    return fail('internal_invariant','tool');
+  }
+}

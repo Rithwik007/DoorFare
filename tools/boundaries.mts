@@ -1,14 +1,16 @@
 // Test tooling only. Rules apply to production imports and re-exports regardless of syntax.
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { isBuiltin } from 'node:module';
 import ts from 'typescript';
 
 const root = resolve(import.meta.dirname, '..');
+const agent = 'packages/agent-orchestrator';
 const rules: Readonly<Record<string, readonly string[]>> = {
   'packages/core': [],
   'packages/reality-checker': ['core'],
   'packages/storage': ['core'],
-  'packages/agent-orchestrator': ['core', 'reality-checker', 'storage'],
+  'packages/agent-orchestrator': ['core', 'reality-checker'],
   'apps/web': ['agent-orchestrator']
 };
 
@@ -27,7 +29,8 @@ function allowed(from: string, name: string) {
 export function manifestErrors(from: string, manifest: Record<string, unknown>) {
   const errors: string[] = [];
   for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
-    for (const name of Object.keys(manifest[key] ?? {})) {
+    for (const [name, version] of Object.entries(manifest[key] ?? {})) {
+      if (from === agent && key === 'dependencies' && name === 'zod' && version === '4.6.7') continue;
       if (!allowed(from, name)) errors.push(from + ' disallows ' + name);
     }
   }
@@ -53,9 +56,11 @@ function resolveWithConfig(file: string): Resolve {
 
 function permitted(file: string, name: string, resolveImport: Resolve) {
   const from = owner(file);
-  if (testing(file) && name.startsWith('node:')) return true;
+  if (name.startsWith('node:')) return (testing(file) || from === agent) && isBuiltin(name);
   const target = resolveImport(name, file);
   if (!target || target.startsWith('apps/')) return false;
+  if (from === agent && name === 'zod')
+    return target === 'node_modules/zod/index.d.cts' || target === agent + '/node_modules/zod/index.d.cts';
   if (testing(file) && name === 'typescript') return target === 'node_modules/typescript/lib/typescript.d.ts';
   if (name.startsWith('./') || name.startsWith('../')) {
     // Compare the spelling as well as the real owner, even on case-insensitive filesystems.
