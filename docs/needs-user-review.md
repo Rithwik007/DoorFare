@@ -8,5 +8,5 @@
 - Real-model trial: install Ollama and pull a tool-capable model (suggest `qwen2.5:7b`, ~4.7 GB; this PC has 16 GB RAM and no NVIDIA GPU, so expect slow CPU replies). Not done by the agent: it is a download you should choose.
 - Dependencies added: see 0023 §8.
 - Cloud model use: setting `LLM_PROVIDER` + `LLM_API_KEY` sends the typed message and rendered times/fares to that provider (your decision, 2026-12-22). Verify the default model names before deploying.
-- Real timetables (0024): HMRL metro and BMTC installed locally. Optional: request the TGSRTC bus feed with your email (docs/timetables.md).
+- Real timetables (0024): HMRL metro, TGSRTC city buses and BMTC installed locally (data/ is git-ignored).
 - 0024 assumed numbers: 120 s change time, 1.2 m/s walking, 1.3 detour, 400 m walking links.

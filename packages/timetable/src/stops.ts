@@ -8,7 +8,8 @@ const norm = (s:string):string => s.toLowerCase().normalize('NFKD').replace(/[^a
 export function groups(tt:Timetable):readonly StopChoice[] {
   const map = new Map<string,{group:number;name:string;stops:number[]}>();
   tt.stops.forEach((s,i) => {
-    const name = s.name.replace(/\s*-\s*Platform.*$/i,'').trim();
+    // One choice per place: drop platform and direction suffixes ("X - Platform 2", "X Twd Y").
+    const name = s.name.replace(/\s*-\s*Platform.*$/i,'').replace(/\s+(twd|towards)\s+.*$/i,'').trim();
     const key = norm(name);
     const g = map.get(key) ?? {group:s.group,name,stops:[]};
     g.stops.push(i);

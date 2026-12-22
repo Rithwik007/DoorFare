@@ -117,3 +117,14 @@ test('fares: prices become integer paise without floating point; conflicting pai
   // Metro colour codes get readable names; buses keep their route number.
   assert.deepEqual(r.value.routes.map(x => x.short),['Red line','C1_RED']);
 });
+
+test('stop search merges direction variants of one stop',()=>{
+  const r = compile({'stops.txt':'stop_id,stop_name\nA,Punjagutta Twd Mehdipatnam\nB,Punjagutta Twd Patancheruvu\nC,Erragadda Towards Mgbs',
+    'routes.txt':'route_id,route_short_name,route_type\nR,1,3','trips.txt':'route_id,service_id,trip_id\nR,ALL,t',
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nt,06:00:00,06:00:00,A,1\nt,06:10:00,06:10:00,C,2'},
+    {name:'d',attribution:'a',licence:'l'});
+  assert.ok(r.ok);
+  const [choice] = findStops(r.value,'punjag');
+  assert.deepEqual([choice?.name,choice?.stops.length],['Punjagutta',2]);
+  assert.deepEqual(findStops(r.value,'erra').map(c => c.name),['Erragadda']);
+});

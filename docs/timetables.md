@@ -11,12 +11,12 @@ Raw feeds go in `data/raw/`, compiled feeds in `data/compiled/`. Both are git-ig
 node --max-old-space-size=6144 tools/build-timetable.mts hmrl data/raw/hmrl.zip "Hyderabad · Metro" "Contains data provided by Hyderabad Metro Rail Ltd." "Open Government Licence - India"
 ```
 
-## Hyderabad · TGSRTC buses (official, optional)
+## Hyderabad · TGSRTC city buses (official)
 
 Form at https://www.tgsrtc.telangana.gov.in/open-data. Save as `data/raw/tgsrtc.zip`:
 
 ```powershell
-node --max-old-space-size=6144 tools/build-timetable.mts tgsrtc data/raw/tgsrtc.zip "Hyderabad · TGSRTC buses" "Contains data provided by TGSRTC" "Government Open Data Licence - India"
+node --max-old-space-size=6144 tools/build-timetable.mts tgsrtc data/raw/tgsrtc.zip "Hyderabad · City buses" "Contains data provided by TGSRTC via Open Data Telangana" "Government Open Data Licence - India"
 ```
 
 ## Bengaluru · BMTC (unofficial, ODbL-1.0)

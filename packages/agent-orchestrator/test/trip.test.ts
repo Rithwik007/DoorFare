@@ -94,3 +94,20 @@ test('R10 one metro fare per entry and exit; an unpriced bus makes the total a s
   assert.ok(bus.ok);
   assert.deepEqual(bus.value.options[0]?.fare,{text:'Unknown',complete:false,paise:null});
 });
+
+test('R22 an option that leaves earlier but arrives later than another is not offered',()=>{
+  const net = compile({
+    'stops.txt':['stop_id,stop_name,stop_lat,stop_lon',`A,Ash,${at(0)}`,`B,Birch,${at(5000)}`,`C,Cedar,${at(10000)}`].join('\n'),
+    'routes.txt':'route_id,route_short_name,route_type\nSLOW,S1,3\nF1,F1,3\nF2,F2,3',
+    'trips.txt':'route_id,service_id,trip_id\nSLOW,ALL,s\nF1,ALL,f\nF2,ALL,g',
+    'stop_times.txt':['trip_id,arrival_time,departure_time,stop_id,stop_sequence','s,07:58:00,07:58:00,A,1','s,09:30:00,09:30:00,C,2',
+      'f,08:00:00,08:00:00,A,1','f,08:20:00,08:20:00,B,2','g,08:25:00,08:25:00,B,1','g,08:50:00,08:50:00,C,2'].join('\n'),
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'
+  },{name:'d',attribution:'synthetic',licence:'test'});
+  if (!net.ok) assert.fail(net.code);
+  const r = planTrip(net.value,{from:'Ash',to:'Cedar',date:'2026-12-17',time:'07:50'});
+  assert.ok(r.ok);
+  // Pareto by vehicles yields S1 07:58 → 09:30 and F1+F2 08:00 → 08:50; leaving at 07:58 to arrive
+  // 40 minutes later than the 08:00 option is useless, so only the two-bus option remains.
+  assert.deepEqual(r.value.options.map(o => [o.depart.display,o.arrive.display,o.rides]),[['08:00','08:50',2]]);
+});

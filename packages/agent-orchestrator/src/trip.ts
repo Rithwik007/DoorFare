@@ -63,6 +63,17 @@ function fareFor(tt:Timetable, j:Journey):TripFare {
   return freeze({text:formatAmount(amount.value),complete,paise:total});
 }
 
+// Consecutive walking links read as one walk from the first stop to the last.
+function mergeWalks(j:Journey):Journey {
+  const legs:Journey['legs'][number][] = [];
+  for (const l of j.legs) {
+    const prev = legs.at(-1);
+    if (l.kind === 'walk' && prev?.kind === 'walk') legs[legs.length-1] = {...prev,to:l.to,arrive:l.arrive};
+    else legs.push(l);
+  }
+  return {...j,legs};
+}
+
 // Rounding departures down and arrivals up can make a sub-minute change look impossible
 // ("arrive 05:30, bus 05:29"). Where that happens, show both exact clocks instead.
 function consistent(o:TripOption):TripOption {
@@ -89,8 +100,8 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
   if (from.some(s => to.includes(s))) return {ok:false,code:'same_stop'};
   const t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(q.time);
   if (!t) return {ok:false,code:'invalid_time'};
-  const name = (i:number) => tt.stops[i]?.name.replace(/\s*-\s*Platform.*$/i,'') ?? 'Unnamed stop';
-  const options:{raw:number;rides:number;option:TripOption}[] = [];
+  const name = (i:number) => tt.stops[i]?.name.replace(/\s*-\s*Platform.*$/i,'').replace(/\s+(twd|towards)\s+.*$/i,'') ?? 'Unnamed stop';
+  const options:{raw:number;start:number;rides:number;option:TripOption}[] = [];
   const seen = new Set<string>();
   let after = Number(t[1])*3600 + Number(t[2])*60;
   // Successive searches: the next option must leave after the previous option's first vehicle.
@@ -99,11 +110,12 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
     if (!r.ok) return r.code === 'invalid_date' || r.code === 'outside_feed' || r.code === 'invalid_time' || r.code === 'no_stops'
       ? {ok:false,code:r.code} : {ok:false,code:'no_route'};
     if (!r.value.length) break;
-    for (const j of r.value) {
+    for (const raw of r.value) {
+      const j = mergeWalks(raw);
       const key = j.legs.map(l => l.kind+':'+l.depart+':'+l.arrive).join('|');
       if (seen.has(key)) continue;
       seen.add(key);
-      options.push({raw:j.arrive,rides:j.rides,option:consistent({fare:fareFor(tt,j),depart:clock(j.depart,'down'),arrive:clock(j.arrive,'up'),rides:j.rides,duration:span(j.arrive-j.depart),
+      options.push({raw:j.arrive,start:j.depart,rides:j.rides,option:consistent({fare:fareFor(tt,j),depart:clock(j.depart,'down'),arrive:clock(j.arrive,'up'),rides:j.rides,duration:span(j.arrive-j.depart),
         // A walk after a vehicle starts when you get off, so it rounds up like that arrival;
         // only the very first leg (leaving) rounds down.
         legs:j.legs.map((l,i) => l.kind === 'walk'
@@ -117,8 +129,11 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
     after = firstRide + 1;
   }
   if (!options.length) return {ok:false,code:'no_route'};
-  // Earliest arrival first; fewer vehicles break ties.
-  const best = options.sort((a,b) => a.raw-b.raw || a.rides-b.rides).slice(0,q.options ?? 4).map(o => o.option);
+  // Drop options a later-or-equal departure beats on arrival (leaving earlier only to arrive later
+  // is never useful), then earliest arrival first; fewer vehicles break ties.
+  const useful = options.filter(a => !options.some(b => b !== a && b.start >= a.start && b.raw <= a.raw
+    && (b.start > a.start || b.raw < a.raw || b.rides < a.rides)));
+  const best = useful.sort((a,b) => a.raw-b.raw || a.rides-b.rides).slice(0,q.options ?? 4).map(o => o.option);
   return {ok:true,value:freeze({feed:freeze({name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,
     validFrom:tt.feed.validFrom,validTo:tt.feed.validTo,fares:!!tt.fares}),from:q.from,to:q.to,date:q.date,after:q.time,options:best})};
 }

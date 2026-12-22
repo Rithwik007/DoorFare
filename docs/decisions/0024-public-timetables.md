@@ -10,7 +10,7 @@
 |---|---|---|---|
 | HMRL metro (Hyderabad) | data.telangana.gov.in → hmrl.co.in/open-data form, link sent by email | Open Government Licence – India; attribution "Contains data provided by Hyderabad Metro Rail Ltd." | **Downloaded by the owner** (`Telangana_opendata_gtfs_hmrl_01_December_2026.zip`, 2.9 MB): 3 lines, 57 stations, 2,839 trips, zone-pair fares, valid 2026-11-03 → 2030-01-01. |
 | BMTC buses (Bengaluru) | Unofficial `Vonter/bmtc-gtfs` on GitHub, from the Namma BMTC app; valid 2026-12-04 → 2027-12-04 | ODbL-1.0 (attribution; share-alike for the database) | **Downloaded** (89.7 MB). Its README warns some timetables are wrong. |
-| TGSRTC buses (Hyderabad, district services) | data.telangana.gov.in → tgsrtc.telangana.gov.in/open-data form, emailed link | Government Open Data Licence – India | Optional; needs the owner's email form. |
+| TGSRTC buses (Hyderabad, district services) | data.telangana.gov.in → tgsrtc.telangana.gov.in/open-data form, emailed link | Government Open Data Licence – India | **Downloaded by the owner** on 2026-12-23 (`Telangana_opendata_gtfs_TGSRTC_25_September_2026.zip`, 37 MB): 4,133 city routes, 5,177 stops, 51,985 trips, valid 2026-09-01 → 2031-09-01. No fares and no headsigns in the feed; no intercity routes. |
 | Intercity buses (TGSRTC/KSRTC/private) | none open | — | Traveller enters the booked bus. |
 
 ## Decisions
@@ -31,5 +31,12 @@
 
 ## Consequences
 
-- Real metro (Hyderabad) and city bus (Bengaluru) trips can be planned. Hyderabad buses need the TGSRTC feed.
+- Real trips can be planned on Hyderabad metro, Hyderabad city buses and Bengaluru city buses. Each feed is searched on its own; metro-plus-bus trips in one search are not combined yet.
 - A deployment must run the download and compile steps in its build and show the OGL/ODbL attributions.
+
+## Amendment · 23 December 2026 (TGSRTC feed)
+
+- **Direction variants merged.** TGSRTC names each side of a road separately ("Punjagutta Twd Mehdipatnam", "Punjagutta Twd Patancheruvu"). Stop choices drop "Twd …"/"Towards …" suffixes so a traveller picks one place; walking links connect the sides.
+- **Dominated options dropped.** An option is not offered when another leaves no earlier and arrives no later (strictly better in one of departure, arrival or vehicles). Successive searches had surfaced a 16:07 → 17:55 route beside a 16:13 → 16:43 one.
+- **Consecutive walking links merge** into one walk leg.
+- **Evidence:** Mehdipatnam → MGBS at 16:00 gives 65M 16:04 → Afzalgunj, 94R/M → Highcourt Madina, walk 7 min, gate 16:31.

@@ -106,7 +106,7 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
                 <span className="flex justify-center"><span className="mt-1 h-full w-[3px] rounded-full" style={{background:modeColor(l)}}/></span>
                 <span className="text-sm">
                   {l.kind === 'walk'
-                    ? sameStation(l) ? <>Change platforms at <b className="font-medium">{l.to}</b> ({l.minutes})</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
+                    ? sameStation(l) ? <>Change at <b className="font-medium">{l.to}</b> ({l.minutes} walk)</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
                     : <><b className="font-semibold" style={{color:modeColor(l)}}>{l.route}</b> towards {l.headsign || l.to}<br/>
                       <span className="text-mute">{l.from} → <b className="font-medium text-ink">{l.to}</b> · {l.stops} stop{l.stops === 1 ? '' : 's'} · arrive {l.arrive.display}</span></>}
                 </span>
@@ -137,6 +137,7 @@ export function PlanTrip() {
   },[]);
   // Starting suggestions per feed: the recorded trip's metro and last-mile legs.
   const examples:Record<string,[string,string,string]> = {hmrl:['Panjagutta','Mahatma Gandhi Bus Station','16:00'],
+    tgsrtc:['Mehdipatnam','Mgbs','16:00'],
     bmtc:['Kempegowda Bus Station(Majestic/KBS)','Muneshwara Devasthana','04:50']};
   function choose(key:string) {
     setCity(key); setTrip(null); setError(null);
@@ -169,7 +170,7 @@ export function PlanTrip() {
             </div>
           ) : <span className="text-xs text-mute">{info ? info.name : '…'}</span>}
         </div>
-        <p className="mt-2 text-sm text-mute">{city === 'hmrl' ? 'Get to your bus: plan the metro from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
+        <p className="mt-2 text-sm text-mute">{city === 'hmrl' || city === 'tgsrtc' ? 'Get to your bus: plan the ride from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
         <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void plan(0); }}>
           <StopField key={city+'f'} label="From" city={city} value={from} onChange={setFrom}/>
           <StopField key={city+'t'} label="To" city={city} value={to} onChange={setTo}/>
