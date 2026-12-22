@@ -199,3 +199,7 @@ export type { CanvasView, CanvasLeg, CanvasTransfer, CanvasOptions, Gauge, Delay
 export { replyVocabulary } from './reply.ts';
 // Hosts load the pinned sample through the orchestrator so apps never import core.
 export { parseSample } from '@doorfare/core';
+export { planTrip, tripStops } from './trip.ts';
+export type { TripError, TripLeg, TripOption, TripTime, TripView } from './trip.ts';
+export type { Timetable } from '@doorfare/timetable';
+export { compile as compileTimetable } from '@doorfare/timetable';

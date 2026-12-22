@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { compile } from '@doorfare/timetable';
+import { planTrip, tripStops } from '../src/index.ts';
+
+// Synthetic network: positions are generated offsets, not real places.
+const at = (m:number) => [10 + m/111_195, 20].map(v => v.toFixed(6)).join(',');
+const files = {
+  'stops.txt':['stop_id,stop_name,stop_lat,stop_lon',`A,Alpha,${at(0)}`,`A2,Alpha - Platform 2,${at(30)}`,`B,Bravo,${at(5000)}`,`C,Charlie,${at(9000)}`].join('\n'),
+  'routes.txt':'route_id,route_short_name,route_long_name,route_type\nR,7K,Alpha Charlie,3',
+  'trips.txt':'route_id,service_id,trip_id,trip_headsign\nR,ALL,t1,Charlie\nR,ALL,t2,Charlie\nR,ALL,t3,Charlie',
+  'stop_times.txt':['trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+    't1,04:55:00,04:55:00,A2,1','t1,05:19:08,05:19:08,C,2','t2,05:05:00,05:05:00,A2,1','t2,05:31:00,05:31:00,C,2',
+    't3,23:50:00,23:50:00,A2,1','t3,24:20:30,24:20:30,C,2'].join('\n'),
+  'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231',
+  'feed_info.txt':'feed_publisher_name,feed_start_date,feed_end_date,feed_version\nT,20261201,20271231,1'
+};
+const built = compile(files,{name:'test',attribution:'synthetic',licence:'test'});
+if (!built.ok) throw new Error(built.code);
+const tt = built.value;
+
+test('R22 trip options come from the timetable and are rounded the safe way',()=>{
+  assert.deepEqual(tripStops(tt,'alp'),['Alpha']);
+  const r = planTrip(tt,{from:'Alpha',to:'Charlie',date:'2026-12-17',time:'04:52'});
+  assert.ok(r.ok);
+  const [first,second] = r.value.options;
+  // "Alpha" merges its platform, so the trip starts on the bus: 7K 04:55 → 05:19:08.
+  // The arrival shows as 05:20 (rounded up); 24 min 8 s rounds up to 25 min.
+  assert.deepEqual([first?.depart.display,first?.depart.exact,first?.arrive.display,first?.arrive.exact,first?.rides,first?.duration],
+    ['04:55','04:55:00','05:20','05:19:08',1,'25 min']);
+  const ride = first?.legs.find(l => l.kind === 'ride');
+  assert.deepEqual(ride && ride.kind === 'ride' && [ride.route,ride.depart.display,ride.from,ride.to],['7K','04:55','Alpha','Charlie']);
+  // The next option leaves after the first one's bus: 05:05 → 05:31.
+  assert.deepEqual([second?.legs.find(l => l.kind === 'ride')?.depart.display,second?.arrive.display],['05:05','05:31']);
+});
+
+test('R22 late-night arrivals past midnight are flagged as next day',()=>{
+  const r = planTrip(tt,{from:'Alpha',to:'Charlie',date:'2026-12-17',time:'23:40'});
+  assert.ok(r.ok);
+  // 24:20:30 is 00:20:30 the next day, shown as 00:21.
+  assert.deepEqual([r.value.options[0]?.arrive.display,r.value.options[0]?.arrive.nextDay],['00:21',true]);
+});
+
+test('R34 trip planning fails closed on unknown stops, bad input and out-of-range dates',()=>{
+  assert.deepEqual(planTrip(tt,{from:'Nowhere',to:'Charlie',date:'2026-12-17',time:'04:52'}),{ok:false,code:'unknown_from'});
+  assert.deepEqual(planTrip(tt,{from:'Alpha',to:'Alpha',date:'2026-12-17',time:'04:52'}),{ok:false,code:'same_stop'});
+  assert.deepEqual(planTrip(tt,{from:'Alpha',to:'Charlie',date:'2026-12-17',time:'4:52'}),{ok:false,code:'invalid_time'});
+  assert.deepEqual(planTrip(tt,{from:'Alpha',to:'Charlie',date:'2030-01-01',time:'04:52'}),{ok:false,code:'outside_feed'});
+  assert.deepEqual(planTrip(tt,{from:'Charlie',to:'Alpha',date:'2026-12-17',time:'04:52'}),{ok:false,code:'no_route'});
+});
+
+test('R23 a sub-minute change shows exact clocks instead of an impossible rounded pair',()=>{
+  const net = compile({
+    'stops.txt':['stop_id,stop_name,stop_lat,stop_lon',`A,Able,${at(0)}`,`B,Baker,${at(6000)}`,`C,Cable,${at(6030)}`,`D,Dog,${at(12000)}`].join('\n'),
+    'routes.txt':'route_id,route_short_name,route_long_name,route_type\nR1,1,x,3\nR2,2,y,3',
+    'trips.txt':'route_id,service_id,trip_id,trip_headsign\nR1,ALL,p,Baker\nR2,ALL,q,Dog',
+    'stop_times.txt':['trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+      'p,05:10:00,05:10:00,A,1','p,05:28:40,05:28:40,B,2','q,05:29:30,05:29:30,C,1','q,05:50:00,05:50:00,D,2'].join('\n'),
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'
+  },{name:'t',attribution:'synthetic',licence:'test'});
+  if (!net.ok) assert.fail(net.code);
+  const r = planTrip(net.value,{from:'Able',to:'Dog',date:'2026-12-17',time:'05:00'});
+  assert.ok(r.ok);
+  const legs = r.value.options[0]?.legs ?? [];
+  // Walk Baker → Cable, 30 m: ceil(30 × 1.3 / 1.2) = 33 s, so 05:28:40 → 05:29:13; bus 2 leaves 05:29:30.
+  // Rounded, that would read "arrive 05:30, bus 05:29"; exact clocks are shown instead.
+  assert.deepEqual(legs.map(l => [l.kind,l.depart.display,l.arrive.display]),
+    [['ride','05:10','05:29'],['walk','05:29','05:29:13'],['ride','05:29:30','05:50']]);
+});

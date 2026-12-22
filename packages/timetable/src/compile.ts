@@ -1,0 +1,132 @@
+import { gtfsSeconds, rows } from './csv.ts';
+import type { Pattern, Route, Service, Timetable } from './types.ts';
+
+export type FeedFiles = Readonly<Record<string,string|undefined>>;
+export type CompileOptions = Readonly<{name:string; attribution:string; licence:string;
+  walkMetresPerSecond?:number; maxWalkMetres?:number; detour?:number}>;
+export type CompileError = 'missing_file'|'no_stops'|'no_trips';
+
+const R = 6_371_000;
+function metres(a:readonly [number,number], b:readonly [number,number]) {
+  const toRad = Math.PI/180, dLat = (b[0]-a[0])*toRad, dLon = (b[1]-a[1])*toRad;
+  const h = Math.sin(dLat/2)**2 + Math.cos(a[0]*toRad)*Math.cos(b[0]*toRad)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+const modeOf = (type:string):Route['mode'] => type === '1' || type === '0' ? 'metro' : type === '2' ? 'rail' : type === '3' || type === '700' ? 'bus' : 'other';
+
+// Pure GTFS compiler. Coordinates are read only to derive walking links and are dropped.
+export function compile(files:FeedFiles, options:CompileOptions):
+  Readonly<{ok:true;value:Timetable}|{ok:false;code:CompileError}> {
+  const need = ['stops.txt','routes.txt','trips.txt','stop_times.txt'] as const;
+  for (const f of need) if (files[f] === undefined) return {ok:false,code:'missing_file'};
+  const speed = options.walkMetresPerSecond ?? 1.2, limit = options.maxWalkMetres ?? 400, detour = options.detour ?? 1.3;
+
+  // Stops. Platforms of one station share a group so the UI can offer one choice.
+  const stopIndex = new Map<string,number>();
+  const stops:{name:string;group:number}[] = [];
+  const coords:([number,number]|null)[] = [];
+  const parentOf:(string|null)[] = [];
+  const stations = new Map<string,string>();
+  for (const s of rows(files['stops.txt'] ?? '')) {
+    const id = s.stop_id ?? '';
+    if (!id) continue;
+    if (s.location_type === '1') { stations.set(id,s.stop_name ?? id); continue; }
+    if (s.location_type && s.location_type !== '0') continue;
+    stopIndex.set(id,stops.length);
+    stops.push({name:(s.stop_name ?? id).trim(),group:-1});
+    const lat = Number(s.stop_lat), lon = Number(s.stop_lon);
+    coords.push(Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? [lat,lon] : null);
+    parentOf.push(s.parent_station || null);
+  }
+  if (!stops.length) return {ok:false,code:'no_stops'};
+  const groups = new Map<string,number>();
+  stops.forEach((s,i) => {
+    const parent = parentOf[i];
+    const key = parent && stations.has(parent) ? 'p:'+parent : 'n:'+s.name.replace(/\s*-\s*Platform.*$/i,'').toLowerCase();
+    if (parent && stations.has(parent)) s.name = (stations.get(parent) ?? s.name).trim();
+    let g = groups.get(key);
+    if (g === undefined) { g = groups.size; groups.set(key,g); }
+    s.group = g;
+  });
+
+  const services:Record<string,{days:number[];start:string;end:string;added:string[];removed:string[]}> = {};
+  for (const c of rows(files['calendar.txt'] ?? '')) {
+    services[c.service_id ?? ''] = {days:['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(d => c[d] === '1' ? 1 : 0),
+      start:c.start_date ?? '', end:c.end_date ?? '', added:[], removed:[]};
+  }
+  for (const c of rows(files['calendar_dates.txt'] ?? '')) {
+    const id = c.service_id ?? '';
+    const s = services[id] ??= {days:[0,0,0,0,0,0,0],start:'',end:'',added:[],removed:[]};
+    (c.exception_type === '1' ? s.added : s.removed).push(c.date ?? '');
+  }
+
+  const routeIndex = new Map<string,number>();
+  const routes:Route[] = [];
+  for (const r of rows(files['routes.txt'] ?? '')) {
+    routeIndex.set(r.route_id ?? '',routes.length);
+    routes.push({short:r.route_short_name || r.route_long_name || '',long:r.route_long_name ?? '',mode:modeOf(r.route_type ?? '')});
+  }
+  const tripInfo = new Map<string,{route:number;service:string;headsign:string}>();
+  for (const t of rows(files['trips.txt'] ?? '')) {
+    const route = routeIndex.get(t.route_id ?? '');
+    if (route === undefined) continue;
+    tripInfo.set(t.trip_id ?? '',{route,service:t.service_id ?? '',headsign:t.trip_headsign ?? ''});
+  }
+
+  // Stop times grouped by trip, then ordered by sequence.
+  const byTrip = new Map<string,{seq:number;stop:number;arr:number;dep:number}[]>();
+  for (const st of rows(files['stop_times.txt'] ?? '')) {
+    const stop = stopIndex.get(st.stop_id ?? '');
+    const arr = gtfsSeconds(st.arrival_time ?? ''), dep = gtfsSeconds(st.departure_time ?? '');
+    if (stop === undefined || !tripInfo.has(st.trip_id ?? '')) continue;
+    const list = byTrip.get(st.trip_id ?? '') ?? [];
+    if (!byTrip.has(st.trip_id ?? '')) byTrip.set(st.trip_id ?? '',list);
+    list.push({seq:Number(st.stop_sequence),stop,arr:arr ?? dep ?? -1,dep:dep ?? arr ?? -1});
+  }
+  type Trip = {service:string;headsign:string;arr:number[];dep:number[]};
+  const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[]}>();
+  for (const [id,list] of byTrip) {
+    list.sort((a,b) => a.seq-b.seq);
+    // Interpolation gaps (-1) are not trusted: drop those stops rather than invent a time.
+    const kept = list.filter(x => x.arr >= 0 && x.dep >= 0);
+    if (kept.length < 2) continue;
+    const info = tripInfo.get(id);
+    if (!info) continue;
+    const key = info.route+':'+kept.map(x => x.stop).join(',');
+    let p = patternMap.get(key);
+    if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[]}; patternMap.set(key,p); }
+    p.trips.push({service:info.service,headsign:info.headsign,arr:kept.map(x => x.arr),dep:kept.map(x => x.dep)});
+  }
+  if (!patternMap.size) return {ok:false,code:'no_trips'};
+  // Sort trips by first departure and split where a later trip would overtake an earlier one.
+  const patterns:Pattern[] = [];
+  for (const p of patternMap.values()) {
+    p.trips.sort((a,b) => (a.dep[0] ?? 0)-(b.dep[0] ?? 0));
+    const lanes:Trip[][] = [];
+    for (const t of p.trips) {
+      const lane = lanes.find(l => { const last = l.at(-1); return !last || t.dep.every((d,i) => d >= (last.dep[i] ?? 0)); });
+      if (lane) lane.push(t); else lanes.push([t]);
+    }
+    for (const trips of lanes) patterns.push({route:p.route,stops:p.stops,trips});
+  }
+
+  // Walking links from straight-line distance with a detour factor, on a coarse grid.
+  const footpaths:[number,number,number][] = [];
+  const cell = 0.005, grid = new Map<string,number[]>();
+  coords.forEach((c,i) => { if (!c) return; const k = Math.floor(c[0]/cell)+':'+Math.floor(c[1]/cell); (grid.get(k) ?? grid.set(k,[]).get(k) ?? []).push(i); });
+  coords.forEach((c,i) => {
+    if (!c) return;
+    const gy = Math.floor(c[0]/cell), gx = Math.floor(c[1]/cell);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      for (const j of grid.get((gy+dy)+':'+(gx+dx)) ?? []) {
+        const d = j === i ? Infinity : coords[j] ? metres(c,coords[j]) : Infinity;
+        if (d <= limit) footpaths.push([i,j,Math.max(30,Math.ceil(d*detour/speed))]);
+      }
+    }
+  });
+  const feedInfo = [...rows(files['feed_info.txt'] ?? '')][0];
+  return {ok:true,value:{
+    feed:{name:options.name,attribution:options.attribution,licence:options.licence,
+      validFrom:feedInfo?.feed_start_date ?? '',validTo:feedInfo?.feed_end_date ?? '',version:feedInfo?.feed_version ?? ''},
+    stops,services,routes,patterns,footpaths}};
+}

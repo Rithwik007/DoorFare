@@ -1,7 +1,7 @@
 // Local workspace server. Binds loopback only, serves the built web app from apps/web/dist
 // and the API under /api. Logs fixed event codes only: never bodies, messages or headers.
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { localRules, parseSample } from '@doorfare/agent-orchestrator';
 import { createApp } from './app.ts';
@@ -17,7 +17,11 @@ const chosen = config.value;
 const provider = chosen.provider === 'local_rules' ? localRules
   : () => chatProvider({id:chosen.provider, baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
 const label = chosen.provider === 'local_rules' ? 'local rule interpreter (no model)' : chosen.provider + ' · ' + chosen.model;
-const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000});
+// Compiled public timetables (npm run build:timetable). Missing folder = trip planning off.
+const compiled = join(root, 'data', 'compiled');
+const timetables = Object.fromEntries(existsSync(compiled) ? readdirSync(compiled).filter(f => /^[a-z0-9_-]+\.json$/.test(f))
+  .map(f => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(join(compiled, f), 'utf8'))]) : []);
+const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables});
 
 const dist = join(root, 'apps', 'web', 'dist');
 const types: Record<string, string> = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
@@ -46,4 +50,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + '\n'));

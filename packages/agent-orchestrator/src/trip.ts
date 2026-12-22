@@ -1,0 +1,96 @@
+import { formatElapsed, parseSeconds } from '@doorfare/core';
+import { findStops, search, stopsNamed } from '@doorfare/timetable';
+import type { Timetable } from '@doorfare/timetable';
+import { freeze } from './inputs.ts';
+
+// Trip planning over a compiled public timetable (decision 0024). The timetable package
+// does all time arithmetic; this module resolves names, asks for options and renders
+// times through core's formatter. People see whole minutes, rounded the safe way:
+// departures down, arrivals up (docs/VALIDATION.md #3).
+
+export type TripTime = Readonly<{exact:string; display:string; nextDay:boolean}>;
+export type TripLeg = Readonly<
+  | {kind:'walk'; from:string; to:string; depart:TripTime; arrive:TripTime; minutes:string}
+  | {kind:'ride'; mode:'metro'|'bus'|'rail'|'other'; route:string; headsign:string; from:string; to:string;
+      depart:TripTime; arrive:TripTime; stops:number}>;
+export type TripOption = Readonly<{depart:TripTime; arrive:TripTime; rides:number; legs:readonly TripLeg[]; duration:string}>;
+export type TripView = Readonly<{feed:Readonly<{name:string; attribution:string; licence:string; validFrom:string; validTo:string}>;
+  from:string; to:string; date:string; after:string; options:readonly TripOption[]}>;
+export type TripError = 'unknown_from'|'unknown_to'|'same_stop'|'invalid_date'|'invalid_time'|'outside_feed'|'no_stops'|'no_route';
+
+function clock(seconds:number, way:'down'|'up'):TripTime {
+  const nextDay = seconds >= 86_400;
+  const s = nextDay ? seconds-86_400 : seconds;
+  const exact = parseSeconds(String(s));
+  const rounded = parseSeconds(String(way === 'down' ? s - s%60 : s%60 ? s - s%60 + 60 : s));
+  if (!exact.ok || !rounded.ok) throw new Error('time');
+  return freeze({exact:formatElapsed(exact.value),display:formatElapsed(rounded.value).slice(0,5),nextDay});
+}
+function minutes(seconds:number) {
+  const m = Math.ceil(seconds/60);
+  return m < 1 ? 'under a minute' : m === 1 ? '1 min' : m+' min';
+}
+function span(seconds:number) {
+  const m = Math.ceil(seconds/60), h = Math.floor(m/60);
+  return h ? h+' h '+(m%60)+' min' : m+' min';
+}
+
+// Rounding departures down and arrivals up can make a sub-minute change look impossible
+// ("arrive 05:30, bus 05:29"). Where that happens, show both exact clocks instead.
+function consistent(o:TripOption):TripOption {
+  const legs = o.legs.map(l => ({...l}));
+  for (let i = 1; i < legs.length; i++) {
+    const a = legs[i-1], b = legs[i];
+    if (a && b && a.arrive.display > b.depart.display && a.arrive.display.length === b.depart.display.length) {
+      a.arrive = freeze({...a.arrive,display:a.arrive.exact});
+      b.depart = freeze({...b.depart,display:b.depart.exact});
+    }
+  }
+  return freeze({...o,legs:legs.map(l => freeze(l))});
+}
+
+export function tripStops(tt:Timetable, query:string):readonly string[] {
+  return findStops(tt,query,8).map(c => c.name);
+}
+
+export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:string; time:string; options?:number}>):
+  Readonly<{ok:true;value:TripView}|{ok:false;code:TripError}> {
+  const from = stopsNamed(tt,q.from), to = stopsNamed(tt,q.to);
+  if (!from.length) return {ok:false,code:'unknown_from'};
+  if (!to.length) return {ok:false,code:'unknown_to'};
+  if (from.some(s => to.includes(s))) return {ok:false,code:'same_stop'};
+  const t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(q.time);
+  if (!t) return {ok:false,code:'invalid_time'};
+  const name = (i:number) => tt.stops[i]?.name.replace(/\s*-\s*Platform.*$/i,'') ?? 'Unnamed stop';
+  const options:{raw:number;rides:number;option:TripOption}[] = [];
+  const seen = new Set<string>();
+  let after = Number(t[1])*3600 + Number(t[2])*60;
+  // Successive searches: the next option must leave after the previous option's first vehicle.
+  for (let round = 0; round < 6 && options.length < (q.options ?? 4); round++) {
+    const r = search(tt,{date:q.date,from,to,departAfter:after});
+    if (!r.ok) return r.code === 'invalid_date' || r.code === 'outside_feed' || r.code === 'invalid_time' || r.code === 'no_stops'
+      ? {ok:false,code:r.code} : {ok:false,code:'no_route'};
+    if (!r.value.length) break;
+    for (const j of r.value) {
+      const key = j.legs.map(l => l.kind+':'+l.depart+':'+l.arrive).join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({raw:j.arrive,rides:j.rides,option:consistent({depart:clock(j.depart,'down'),arrive:clock(j.arrive,'up'),rides:j.rides,duration:span(j.arrive-j.depart),
+        // A walk after a vehicle starts when you get off, so it rounds up like that arrival;
+        // only the very first leg (leaving) rounds down.
+        legs:j.legs.map((l,i) => l.kind === 'walk'
+          ? freeze({kind:'walk' as const,from:name(l.from),to:name(l.to),depart:clock(l.depart,i === 0 ? 'down' : 'up'),arrive:clock(l.arrive,'up'),
+              minutes:minutes(l.arrive-l.depart)})
+          : freeze({kind:'ride' as const,mode:tt.routes[l.route]?.mode ?? 'other',route:tt.routes[l.route]?.short ?? '',headsign:l.headsign,
+              from:name(l.from),to:name(l.to),depart:clock(l.depart,'down'),arrive:clock(l.arrive,'up'),stops:l.stops}))})});
+    }
+    const firstRide = r.value.map(j => j.legs.find(l => l.kind === 'ride')?.depart ?? Infinity).reduce((a,b) => Math.min(a,b),Infinity);
+    if (!Number.isFinite(firstRide)) break;
+    after = firstRide + 1;
+  }
+  if (!options.length) return {ok:false,code:'no_route'};
+  // Earliest arrival first; fewer vehicles break ties.
+  const best = options.sort((a,b) => a.raw-b.raw || a.rides-b.rides).slice(0,q.options ?? 4).map(o => o.option);
+  return {ok:true,value:freeze({feed:freeze({name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,
+    validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}),from:q.from,to:q.to,date:q.date,after:q.time,options:best})};
+}

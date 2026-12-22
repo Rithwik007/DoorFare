@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { canvasView, confirm, decline, localRules, say, start } from '@doorfare/agent-orchestrator';
-import type { CanvasView, Conversation, Provider } from '@doorfare/agent-orchestrator';
+import { canvasView, confirm, decline, localRules, planTrip, say, start, tripStops } from '@doorfare/agent-orchestrator';
+import type { CanvasView, Conversation, Provider, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
 // conversation and canvas. It is transport-free so tests call it in process; server.mts
@@ -12,7 +12,9 @@ type Condition = Readonly<Record<string,unknown>>;
 type Entry = {conv:Conversation; conditions:readonly Condition[]; delayMinutes:number|null};
 export type Reply = Readonly<{status:number; body:unknown}>;
 export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; providerLabel:string; maxSessions?:number;
-  newId?:()=>string; timeoutMs?:number}>;
+  newId?:()=>string; timeoutMs?:number; now?:()=>Readonly<{date:string;time:string}>;
+  // Compiled public timetables by city key (decision 0024). Optional: trip planning is off without them.
+  timetables?:Readonly<Record<string,Timetable>>}>;
 
 const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   if (raw === undefined) return [];
@@ -29,6 +31,13 @@ const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   }
   return new Set(out.map(c => c.kind)).size === out.length ? out : null;
 };
+
+// Current date and minute in India, for form defaults.
+function istNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p => [p.type,p.value]));
+  return {date:`${parts.year}-${parts.month}-${parts.day}`,time:`${parts.hour}:${parts.minute}`};
+}
 
 export function createApp(options:AppOptions) {
   const sessions = new Map<string,Entry>();
@@ -53,6 +62,31 @@ export function createApp(options:AppOptions) {
   async function handle(method:string, path:string, body:unknown):Promise<Reply> {
     if (method !== 'POST') return fail(405,'method_not_allowed');
     if (path === '/api/session') return open();
+    if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
+      name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}))}};
+    if (path === '/api/trip/stops' || path === '/api/trip') {
+      const city = field(body,'city');
+      const tt = typeof city === 'string' && Object.hasOwn(options.timetables ?? {},city) ? options.timetables?.[city] : undefined;
+      if (!tt) return fail(404,'unknown_city');
+      if (path === '/api/trip/stops') {
+        const q = field(body,'q');
+        if (typeof q !== 'string' || q.length > 80) return fail(400,'invalid_query');
+        return {status:200,body:{stops:tripStops(tt,q)}};
+      }
+      const [from,to,date,time] = ['from','to','date','time'].map(k => field(body,k));
+      if (![from,to,date,time].every(v => typeof v === 'string' && v.length <= 120)) return fail(400,'invalid_trip');
+      // "Leaving later": whole minutes added on the host, never in the browser.
+      const later = field(body,'laterMinutes') ?? 0;
+      if (!(typeof later === 'number' && Number.isSafeInteger(later) && later >= 0 && later <= 180)) return fail(400,'invalid_delay');
+      const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time));
+      if (!m) return {status:422,body:{error:'invalid_time'}};
+      const total = Math.min(Number(m[1])*60+Number(m[2])+later,23*60+59);
+      const shifted = String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+      try {
+        const r = planTrip(tt,{from:String(from),to:String(to),date:String(date),time:shifted});
+        return r.ok ? {status:200,body:{trip:r.value}} : {status:422,body:{error:r.code}};
+      } catch { return fail(500,'internal_invariant'); }
+    }
     const id = field(body,'id');
     const entry = typeof id === 'string' ? sessions.get(id) : undefined;
     if (!entry) return fail(404,'unknown_session');

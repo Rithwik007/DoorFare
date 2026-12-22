@@ -88,3 +88,6 @@ storage-state*.json
 cookies.txt
 playwright-report/
 test-results/
+
+# Downloaded timetable data (contains stop coordinates; never commit, decision 0024)
+data/

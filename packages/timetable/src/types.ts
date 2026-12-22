@@ -1,0 +1,20 @@
+// A compiled timetable: compact, index-based and free of coordinates (decision 0024).
+// Times are integer seconds since service-day midnight and may exceed 86 400.
+export type Feed = Readonly<{
+  name:string; attribution:string; licence:string; validFrom:string; validTo:string; version:string;
+}>;
+export type Service = Readonly<{days:readonly number[]; start:string; end:string; added:readonly string[]; removed:readonly string[]}>;
+export type Route = Readonly<{short:string; long:string; mode:'metro'|'bus'|'rail'|'other'}>;
+// Trips that visit exactly the same stops in the same order, sorted by first departure,
+// with no overtaking (the compiler splits a pattern where a trip would overtake another).
+export type Pattern = Readonly<{
+  route:number; stops:readonly number[];
+  trips:readonly Readonly<{service:string; headsign:string; arr:readonly number[]; dep:readonly number[]}>[];
+}>;
+export type Timetable = Readonly<{
+  feed:Feed; stops:readonly Readonly<{name:string; group:number}>[]; services:Readonly<Record<string,Service>>;
+  routes:readonly Route[]; patterns:readonly Pattern[];
+  // Walking links between nearby stops: [from, to, seconds]. Distances come from coordinates
+  // at compile time only; the coordinates themselves are not kept.
+  footpaths:readonly (readonly [number,number,number])[];
+}>;

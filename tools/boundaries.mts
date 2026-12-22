@@ -10,7 +10,8 @@ const rules: Readonly<Record<string, readonly string[]>> = {
   'packages/core': [],
   'packages/reality-checker': ['core'],
   'packages/storage': ['core'],
-  'packages/agent-orchestrator': ['core', 'reality-checker'],
+  'packages/timetable': [],
+  'packages/agent-orchestrator': ['core', 'reality-checker', 'timetable'],
   'apps/api': ['agent-orchestrator'],
   'apps/web': ['agent-orchestrator']
 };

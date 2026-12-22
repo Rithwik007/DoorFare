@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { activeServices, compile, findStops, rows, search } from '../src/index.ts';
+import type { Journey, Timetable } from '../src/index.ts';
+
+// Synthetic feed. Positions are generated, not real places: an origin point plus small
+// north offsets, so stop C and stop D are about 100 m apart and nothing else is near.
+const base = [10, 20] as const;
+const at = (northMetres:number) => [base[0] + northMetres/111_195, base[1]].map(v => v.toFixed(6)).join(',');
+const stops = ['stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station',
+  `A,"Alpha Square, Gate ""1""",${at(0)},,`, `B,Bravo,${at(5000)},,`, `C,Charlie - Platform 1,${at(10000)},,`,
+  `D,Delta,${at(10100)},,`, `E,Echo,${at(20000)},,`].join('\n');
+const routes = 'route_id,route_short_name,route_long_name,route_type\nR1,1A,Alpha Charlie,3\nR2,2B,Delta Echo,3\nR3,3C,Alpha Echo slow,3\nM,Red,Metro red,1';
+const trips = ['route_id,service_id,trip_id,trip_headsign', 'R1,WK,t1,Charlie', 'R1,WK,t2,Charlie', 'R2,WK,u1,Echo', 'R2,WK,u2,Echo',
+  'R3,ALL,v1,Echo', 'M,ALL,late,Echo'].join('\n');
+const st = ['trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+  't1,08:00:00,08:00:00,A,1','t1,08:10:00,08:10:00,B,2','t1,08:20:00,08:20:00,C,3',
+  't2,08:10:00,08:10:00,A,1','t2,08:20:00,08:20:00,B,2','t2,08:30:00,08:30:00,C,3',
+  'u1,08:25:00,08:25:00,D,1','u1,08:50:00,08:50:00,E,2','u2,08:40:00,08:40:00,D,1','u2,09:05:00,09:05:00,E,2',
+  'v1,08:05:00,08:05:00,A,1','v1,09:30:00,09:30:00,E,2',
+  'late,24:30:00,24:30:00,A,1','late,25:10:00,25:10:00,E,2'].join('\n');
+// WK runs Monday to Friday; ALL runs every day. 2026-12-17 is a Thursday, 2026-12-20 a Sunday.
+const calendar = 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n'+
+  'WK,1,1,1,1,1,0,0,20261201,20271231\nALL,1,1,1,1,1,1,1,20261201,20271231';
+const feed = 'feed_publisher_name,feed_start_date,feed_end_date,feed_version\nTest,20261201,20271231,v1';
+
+function build():Timetable {
+  const r = compile({'stops.txt':stops,'routes.txt':routes,'trips.txt':trips,'stop_times.txt':st,'calendar.txt':calendar,'feed_info.txt':feed},
+    {name:'test',attribution:'synthetic',licence:'test only'});
+  if (!r.ok) assert.fail(r.code);
+  return r.value;
+}
+const id = (tt:Timetable, name:string) => tt.stops.findIndex(s => s.name.startsWith(name));
+const hms = (h:number,m:number,s = 0) => h*3600+m*60+s;
+const shape = (j:Journey) => j.legs.map(l => l.kind === 'walk' ? `walk ${l.depart}-${l.arrive}` : `ride ${l.depart}-${l.arrive}`);
+
+test('CSV reader handles BOM, quotes, escaped quotes and CRLF',()=>{
+  const out = [...rows('\ufeffa,b\r\n"x, y","say ""hi"""\r\n\r\n3,4')];
+  assert.deepEqual(out,[{a:'x, y',b:'say "hi"'},{a:'3',b:'4'}]);
+});
+
+test('compiled timetables keep names and walking seconds, never coordinates',()=>{
+  const tt = build();
+  const text = JSON.stringify(tt);
+  assert.ok(!/\d+\.\d{4,}/.test(text),'no decimal coordinates survive compilation');
+  assert.equal(tt.stops[id(tt,'Alpha')]?.name,'Alpha Square, Gate "1"');
+  // C to D is 100 m: ceil(100 × 1.3 / 1.2) = 109 s, both directions; no other pair is within 400 m.
+  const c = id(tt,'Charlie'), d = id(tt,'Delta');
+  assert.deepEqual(tt.footpaths.map(f => [...f]).sort(),[[c,d,109],[d,c,109]].sort());
+});
+
+test('calendar: weekday services run on Thursday, not on Sunday',()=>{
+  const tt = build();
+  assert.deepEqual([...activeServices(tt,'2026-12-17')].sort(),['ALL','WK']);
+  assert.deepEqual([...activeServices(tt,'2026-12-20')],['ALL']);
+  assert.deepEqual([...activeServices(tt,'2028-01-03')],[]);
+});
+
+test('search returns the Pareto set: one slow ride, or two faster rides with a walk',()=>{
+  const tt = build();
+  const r = search(tt,{date:'2026-12-17',from:[id(tt,'Alpha')],to:[id(tt,'Echo')],departAfter:hms(7,55)});
+  assert.ok(r.ok);
+  const [direct,fast] = r.value;
+  // Direct 3C: 08:05 → 09:30.
+  assert.deepEqual([direct?.rides,direct?.depart,direct?.arrive],[1,hms(8,5),hms(9,30)]);
+  // 1A 08:00 → C 08:20; walk 109 s → D 08:21:49; 2B 08:25 → E 08:50.
+  assert.deepEqual([fast?.rides,fast && shape(fast)],[2,[`ride ${hms(8,0)}-${hms(8,20)}`,`walk ${hms(8,20)}-${hms(8,21,49)}`,`ride ${hms(8,25)}-${hms(8,50)}`]]);
+});
+
+test('a later start catches the later trips; one second late misses a connection',()=>{
+  const tt = build();
+  const from = [id(tt,'Alpha')], to = [id(tt,'Echo')];
+  // Leaving 08:00:01 misses t1 (08:00); t2 08:10 → C 08:30, walk → 08:31:49, misses u1, takes u2 08:40 → 09:05.
+  const r = search(tt,{date:'2026-12-17',from,to,departAfter:hms(8,0,1)});
+  assert.ok(r.ok);
+  assert.equal(r.value.at(-1)?.arrive,hms(9,5));
+  // On Sunday only the every-day direct trip runs; it left at 08:05, so nothing until the 24:30 metro.
+  const sun = search(tt,{date:'2026-12-20',from,to,departAfter:hms(7,55)});
+  assert.ok(sun.ok);
+  assert.deepEqual(sun.value.map(j => [j.rides,j.arrive]),[[1,hms(9,30)]]);
+});
+
+test('past-midnight trips from the previous service day are found after midnight',()=>{
+  const tt = build();
+  // The 24:30 trip of 17 Dec is 00:30 on 18 Dec.
+  const r = search(tt,{date:'2026-12-18',from:[id(tt,'Alpha')],to:[id(tt,'Echo')],departAfter:hms(0,10)});
+  assert.ok(r.ok);
+  assert.deepEqual(r.value.map(j => [j.depart,j.arrive]),[[hms(0,30),hms(1,10)]]);
+});
+
+test('invalid queries fail closed with a code',()=>{
+  const tt = build();
+  assert.deepEqual(search(tt,{date:'17-12-2026',from:[0],to:[1],departAfter:0}),{ok:false,code:'invalid_date'});
+  assert.deepEqual(search(tt,{date:'2026-12-17',from:[],to:[1],departAfter:0}),{ok:false,code:'no_stops'});
+  assert.deepEqual(search(tt,{date:'2029-01-01',from:[0],to:[1],departAfter:0}),{ok:false,code:'outside_feed'});
+  assert.deepEqual(search(tt,{date:'2026-12-17',from:[0],to:[1],departAfter:-5}),{ok:false,code:'invalid_time'});
+});
+
+test('stop search groups platforms and ranks prefix matches first',()=>{
+  const tt = build();
+  assert.deepEqual(findStops(tt,'char').map(c => c.name),['Charlie']);
+  assert.deepEqual(findStops(tt,'a').length,0);
+  assert.deepEqual(findStops(tt,'ECHO')[0]?.name,'Echo');
+});

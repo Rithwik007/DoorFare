@@ -8,7 +8,7 @@ import { createApp } from '../src/app.ts';
 import { readConfig } from '../src/config.ts';
 import { chatProvider, instructions } from '../src/openai.ts';
 import type { Fetch } from '../src/openai.ts';
-import { localRules } from '@doorfare/agent-orchestrator';
+import { compileTimetable, localRules } from '@doorfare/agent-orchestrator';
 
 const root = new URL('../../../',import.meta.url);
 const parsed = parseSample(JSON.parse(readFileSync(new URL('sample/doorfare-sample.json',root),'utf8')));
@@ -162,4 +162,23 @@ test('R33 tracked files contain no secret-looking strings and .env stays untrack
   }
   // Report file and line only, never the matched text.
   assert.deepEqual(hits,[]);
+});
+
+test('R22 trip routes plan over a supplied timetable and fail closed without one',async()=>{
+  const at = (m:number) => [10 + m/111_195, 20].map(v => v.toFixed(6)).join(',');
+  const built = compileTimetable({'stops.txt':['stop_id,stop_name,stop_lat,stop_lon',`A,Alpha,${at(0)}`,`C,Charlie,${at(9000)}`].join('\n'),
+    'routes.txt':'route_id,route_short_name,route_long_name,route_type\nR,7K,x,3','trips.txt':'route_id,service_id,trip_id,trip_headsign\nR,ALL,t1,Charlie',
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nt1,04:55:00,04:55:00,A,1\nt1,05:19:08,05:19:08,C,2',
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'},
+    {name:'Test city',attribution:'synthetic',licence:'test'});
+  if (!built.ok) assert.fail(built.code);
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,timetables:{test:built.value}});
+  assert.deepEqual(((json(await app.handle('POST','/api/cities',{})).cities as Body[])[0])?.key,'test');
+  assert.deepEqual(json(await app.handle('POST','/api/trip/stops',{city:'test',q:'cha'})).stops,['Charlie']);
+  const trip = json(await app.handle('POST','/api/trip',{city:'test',from:'Alpha',to:'Charlie',date:'2026-12-17',time:'04:50'}));
+  const option = ((trip.trip as Body).options as Body[])[0];
+  assert.deepEqual([(option?.depart as Body).display,(option?.arrive as Body).display],['04:55','05:20']);
+  assert.equal((await app.handle('POST','/api/trip',{city:'test',from:'Alpha',to:'Nowhere',date:'2026-12-17',time:'04:50'})).status,422);
+  assert.equal((await app.handle('POST','/api/trip',{city:'mars',from:'a',to:'b',date:'2026-12-17',time:'04:50'})).status,404);
+  assert.equal((await app.handle('POST','/api/trip',{city:'test',from:1,to:'b',date:'2026-12-17',time:'04:50'})).status,400);
 });
