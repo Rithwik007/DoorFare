@@ -5,6 +5,8 @@ import type { City, DoorRequest, DoorView, TripLeg, TripOption } from './api.ts'
 import { Lock, Moon, Shield } from './icons.tsx';
 import { StopField, modeColor, modeIcon, sameStation } from './plan.tsx';
 import { clearSaved, loadSaved, storeSaved } from './saved.ts';
+import { AskDock } from './ask.tsx';
+import type { Message } from './ask.tsx';
 
 // Door to door around the bus the traveller booked. Every time and amount shown is either the
 // traveller's own entry (the booked bus) or a server search result formatted by core.
@@ -65,6 +67,7 @@ export function DoorToDoor() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState<string|null>(null);
   const [saved,setSaved] = useState<{plannedAt:string;offline:boolean}|null>(null);
+  const [messages,setMessages] = useState<Message[]>([]);
   const set = (k:keyof typeof f) => (v:string|boolean) => setF(x => ({...x,[k]:v}));
   useEffect(() => {
     // Show the last plan straight away; it stays useful with no network at the bus stand.
@@ -78,13 +81,26 @@ export function DoorToDoor() {
     }).catch(() => { if (kept) setSaved({plannedAt:kept.plannedAt,offline:true}); else setCities([]); });
   },[]);
 
-  async function plan(lateMinutes:number) {
-    const request:DoorRequest = {originCity:origin,destinationCity:dest,home:f.home,board:f.board,date:f.date,departTime:f.departTime,
+  const request = (lateMinutes:number):DoorRequest => ({originCity:origin,destinationCity:dest,home:f.home,board:f.board,date:f.date,departTime:f.departTime,
       reportMinutes:Number(f.reportMinutes),drop:f.drop,arriveTime:f.arriveTime,arriveNextDay:f.arriveNextDay,destination:f.destination,
-      alightMinutes:Number(f.alightMinutes),busLabel:f.busLabel,busFareRupees:f.busFare.trim() ? Number(f.busFare) : null,lateMinutes};
+      alightMinutes:Number(f.alightMinutes),busLabel:f.busLabel,busFareRupees:f.busFare.trim() ? Number(f.busFare) : null,lateMinutes});
+  // Questions about the plan: the server answers from the plan itself; "late" re-plans the last mile.
+  async function ask(question:string) {
+    const id = messages.length+1;
+    setMessages(m => [...m,{id,role:'you',text:question}]);
+    setBusy(true);
+    try {
+      const r = await api.doorAsk(request(late),question);
+      setView(r.door); setLate(r.answer.lateMinutes);
+      setMessages(m => [...m,{id:id+1,role:'doorfare',text:r.answer.text,stop:'replied'}]);
+    } catch (e) {
+      setMessages(m => [...m,{id:id+1,role:'event',text:errors[e instanceof Error ? e.message : ''] ?? 'Could not answer that.'}]);
+    } finally { setBusy(false); }
+  }
+  async function plan(lateMinutes:number) {
     setBusy(true); setError(null);
     try {
-      const r = await api.door(request); setView(r.door); setLate(lateMinutes);
+      const r = await api.door(request(lateMinutes)); setView(r.door); setLate(lateMinutes);
       storeSaved({view:r.door,form:f,plannedAt:r.plannedAt,cities:[origin,dest]}); setSaved({plannedAt:r.plannedAt,offline:false});
     }
     catch (e) { setError(errors[e instanceof Error ? e.message : ''] ?? 'Could not plan that trip.'); }
@@ -194,6 +210,8 @@ export function DoorToDoor() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {view && !saved?.offline ? <AskDock messages={messages} busy={busy} provider="answers come from your plan" onSend={q => void ask(q)}
+        suggestions={['When should I leave home?','When do I reach?','My bus is 40 min late','What if I miss the city bus?','How much will it cost?']}/> : null}
     </div>
   );
 }

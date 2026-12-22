@@ -54,7 +54,8 @@ body { background: var(--sky); color: var(--ink); font-family: var(--font-sans);
 .chip:hover { color: var(--ink); border-color: rgb(255 255 255 / .22); }
 .chip[aria-pressed="true"], .chip[aria-checked="true"] { color: #1b0f0a; background: var(--ember); border-color: var(--ember); }
 .perforation { height: 1px; background-image: linear-gradient(90deg, var(--line) 50%, transparent 0); background-size: 10px 1px; }
-:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 10px; }
+/* In the base layer so utilities such as focus-visible:outline-none can override it. */
+@layer base { :focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 10px; } }
 ::selection { background: rgb(255 122 80 / .35); }
 
 @media (prefers-reduced-motion: reduce) {

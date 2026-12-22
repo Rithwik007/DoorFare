@@ -15,7 +15,8 @@ function marked(text:string) {
   return <>{scenario ? <span className="mb-1 block w-fit rounded-full bg-warn/15 px-2 text-[10px] text-warn">{adjusted ? 'estimate with your conditions' : 'what-if'}</span> : null}{clean}</>;
 }
 
-export function AskDock({messages,busy,provider,onSend}:{messages:readonly Message[];busy:boolean;provider:string;onSend:(m:string)=>void}) {
+export function AskDock({messages,busy,provider,onSend,suggestions = ideas}:{messages:readonly Message[];busy:boolean;provider:string;
+  onSend:(m:string)=>void;suggestions?:readonly string[]}) {
   const [open,setOpen] = useState(false);
   const [draft,setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ export function AskDock({messages,busy,provider,onSend}:{messages:readonly Messa
                 <div ref={end}/>
               </div>
               <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
-                {ideas.map(p => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="chip shrink-0 text-xs">{p}</button>)}
+                {suggestions.map(p => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="chip shrink-0 text-xs">{p}</button>)}
               </div>
             </motion.section>
           ) : null}

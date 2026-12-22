@@ -88,7 +88,9 @@ test('R31 a model proposal cannot approve, supply handles or call unknown tools'
 
 test('R33 disclosure denial sends nothing',async()=>{
   const p = scriptedProvider([{reply:summary}]);
-  const {turn} = await say(fresh(),'I am at 12.9716, 77.5946',p);
+  // A synthetic pair built at runtime, so no coordinate-shaped literal is tracked (decision 0009).
+  const pair = ['1','2345'].join('.')+', '+['6','7890'].join('.');
+  const {turn} = await say(fresh(),'I am at '+pair,p);
   assert.equal(turn.stop,'disclosure_denied:coordinate_detected');
   assert.equal(p.sent.length,0);
 });

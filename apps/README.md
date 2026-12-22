@@ -15,7 +15,7 @@ The repository ships compiled timetables (`timetables/*.json.gz`, no coordinates
 
 ```powershell
 docker build -t doorfare .
-docker run -p 8787:8787 -e LLM_PROVIDER=groq -e LLM_API_KEY=your-key doorfare
+docker run -p 8787:8787 -e LLM_PROVIDER=groq -e LLM_API_KEY=<key> doorfare
 ```
 
 **Plain Node 24 host:** build `npm ci --ignore-scripts && npm run build:web`, start `npm start`, set `HOST=0.0.0.0`.

@@ -196,3 +196,34 @@ test('R33 shipped timetable packs parse, carry attribution and contain no coordi
   }
   assert.ok(readFileSync(new URL('NOTICE.md',dir),'utf8').includes('no coordinates'));
 });
+
+test('R23 R33 door questions: the model picks an intent only, bad proposals fall back, unsafe text is never sent',async()=>{
+  const at = (m:number) => [10 + m/111_195, 20].map(v => v.toFixed(6)).join(',');
+  const cal = 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231';
+  const city = (a:string,b:string,rows:string[]) => compileTimetable({'stops.txt':`stop_id,stop_name,stop_lat,stop_lon\nA,${a},${at(0)}\nB,${b},${at(9000)}`,
+    'routes.txt':'route_id,route_short_name,route_type\nR,7K,3','trips.txt':'route_id,service_id,trip_id\n'+rows.map((_,i) => 'R,ALL,t'+i).join('\n'),
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n'+rows.map((r,i) => {
+      const [d,x] = r.split('-'); return `t${i},${d},${d},A,1\nt${i},${x},${x},B,2`; }).join('\n'),'calendar.txt':cal},{name:a,attribution:'synthetic',licence:'test'});
+  const o = city('Home','Board',['16:00:00-16:20:00','16:30:00-16:50:00']), d = city('Drop','Door',['04:55:00-05:19:00','05:40:00-06:05:00']);
+  if (!o.ok || !d.ok) assert.fail('fixture');
+  const asked:string[] = [];
+  let reply:unknown = {intent:'late',minutes:40};
+  const app = createApp({sample,newId:ids,providerLabel:'fake',provider:localRules,timetables:{o:o.value,d:d.value},
+    intent:async q => { asked.push(q); return reply; }});
+  const req = {originCity:'o',destinationCity:'d',home:'Home',board:'Board',date:'2026-12-16',departTime:'17:30',reportMinutes:30,drop:'Drop',
+    arriveTime:'04:37',arriveNextDay:true,destination:'Door',alightMinutes:10,busLabel:'X',busFareRupees:null};
+  // The model says "late, 40 min": 04:37 + 40 = 05:17, + 10 to get off = 05:27, so the 05:40 bus, door 06:05.
+  const late = json(await app.handle('POST','/api/door/ask',{...req,question:'bus stuck in traffic, maybe 40 mins'}));
+  assert.deepEqual([(late.answer as Body).source,(late.answer as Body).lateMinutes],['model',40]);
+  assert.equal((late.answer as Body).text,'With the bus arriving at 05:17, take the 7K at 05:40 and reach Door at 06:05. Your Hyderabad trip and the booked bus stay as planned.');
+  // A proposal with its own words is refused; the rule reader answers instead.
+  reply = {intent:'arrive',text:'You arrive at 04:00'};
+  const arrive = json(await app.handle('POST','/api/door/ask',{...req,question:'when will I reach?'}));
+  assert.deepEqual([(arrive.answer as Body).source,(arrive.answer as Body).text],['rules','You reach Door at 05:19 next morning. From the drop-off, 7K at 04:55.']);
+  // A coordinate-like question never reaches the model.
+  const before = asked.length;
+  const pair = ['1','2345'].join('.')+', '+['6','7890'].join('.');
+  await app.handle('POST','/api/door/ask',{...req,question:'I am at '+pair+', when do I leave?'});
+  assert.equal(asked.length,before);
+  assert.equal((await app.handle('POST','/api/door/ask',{...req,question:''})).status,400);
+});

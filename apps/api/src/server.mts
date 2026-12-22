@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { localRules, parseSample } from '@doorfare/agent-orchestrator';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
-import { chatProvider } from './openai.ts';
+import { chatIntent, chatProvider } from './openai.ts';
 
 const root = resolve(import.meta.dirname, '..', '..', '..');
 const parsed = parseSample(JSON.parse(readFileSync(join(root, 'sample', 'doorfare-sample.json'), 'utf8')));
@@ -32,7 +32,10 @@ if (existsSync(compiled)) for (const f of readdirSync(compiled).filter(n => /^[a
   sources.set(f.replace(/\.json$/, ''), () => readFileSync(join(compiled, f), 'utf8'));
 const timetables = Object.fromEntries([...sources.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
   .map(k => [k, JSON.parse(sources.get(k)?.() ?? 'null')]));
-const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables});
+const intent = chosen.provider === 'local_rules' ? undefined
+  : chatIntent({baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
+const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+  ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');
 const types: Record<string, string> = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',

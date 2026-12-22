@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { canvasView, confirm, decline, localRules, planDoorToDoor, planTrip, say, start, tripStopChoices } from '@doorfare/agent-orchestrator';
+import { answerDoor, canvasView, confirm, decline, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+  tripStopChoices } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Provider, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -14,7 +15,9 @@ export type Reply = Readonly<{status:number; body:unknown}>;
 export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; providerLabel:string; maxSessions?:number;
   newId?:()=>string; timeoutMs?:number; now?:()=>Readonly<{date:string;time:string}>;
   // Compiled public timetables by city key (decision 0024). Optional: trip planning is off without them.
-  timetables?:Readonly<Record<string,Timetable>>}>;
+  timetables?:Readonly<Record<string,Timetable>>;
+  // Optional model that turns a door-to-door question into an intent object (decision 0027).
+  intent?:(question:string)=>Promise<unknown>}>;
 
 const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   if (raw === undefined) return [];
@@ -64,7 +67,7 @@ export function createApp(options:AppOptions) {
     if (path === '/api/session') return open();
     if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
       name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}))}};
-    if (path === '/api/door') {
+    if (path === '/api/door' || path === '/api/door/ask') {
       // Door to door around a booked bus. Rupees to paise happens here, on the host.
       const all = options.timetables ?? {};
       const [originCity,destinationCity] = ['originCity','destinationCity'].map(k => field(body,k));
@@ -81,8 +84,22 @@ export function createApp(options:AppOptions) {
         alightMinutes:int('alightMinutes'),busLabel:text('busLabel') ?? ''};
       if (Object.values(input).some(v => v === null) || typeof input.arriveNextDay !== 'boolean' || busFarePaise === -1)
         return fail(400,'invalid_door');
+      // A question: the intent comes from the model when one is set and the text is safe to send,
+      // otherwise from the rule reader; any model failure falls back to the rules.
+      let intent = null as ReturnType<typeof readDoorIntent>|null, intentSource = 'rules';
+      if (path === '/api/door/ask') {
+        const question = field(body,'question');
+        if (typeof question !== 'string' || !question.trim() || question.length > 500) return fail(400,'invalid_question');
+        intent = readDoorIntent(question);
+        if (options.intent && safeToSend(question)) {
+          try {
+            const proposed = doorIntentSchema.safeParse(await options.intent(question));
+            if (proposed.success) { intent = proposed.data; intentSource = 'model'; }
+          } catch { /* rules already chosen */ }
+        }
+      }
       // "Bus running late": whole minutes added to the entered arrival, on the host.
-      const late = field(body,'lateMinutes') ?? 0;
+      const late = intent?.intent === 'late' ? intent.minutes : field(body,'lateMinutes') ?? 0;
       if (!(typeof late === 'number' && Number.isSafeInteger(late) && late >= 0 && late <= 600)) return fail(400,'invalid_door');
       const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(input.arriveTime));
       if (m && late) {
@@ -93,7 +110,9 @@ export function createApp(options:AppOptions) {
       try {
         const r = planDoorToDoor(origin,destination,{...input,busFarePaise} as Parameters<typeof planDoorToDoor>[2]);
         const now = (options.now ?? istNow)();
-        return r.ok ? {status:200,body:{door:r.value,plannedAt:now.date+' '+now.time}} : {status:422,body:{error:r.code}};
+        if (!r.ok) return {status:422,body:{error:r.code}};
+        const answer = intent ? {text:answerDoor(r.value,intent),intent:intent.intent,source:intentSource,lateMinutes:late} : null;
+        return {status:200,body:{door:r.value,plannedAt:now.date+' '+now.time,answer}};
       } catch { return fail(500,'internal_invariant'); }
     }
     if (path === '/api/trip/stops' || path === '/api/trip') {

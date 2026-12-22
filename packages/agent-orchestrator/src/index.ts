@@ -206,3 +206,5 @@ export { compile as compileTimetable, compileFeeds as compileTimetables } from '
 export { planDoorToDoor } from './door.ts';
 export type { DoorError, DoorInput, DoorView } from './door.ts';
 export type { TripFare } from './trip.ts';
+export { answerDoor, doorIntentGuide, doorIntentSchema, readDoorIntent, safeToSend } from './door-ask.ts';
+export type { DoorIntent } from './door-ask.ts';

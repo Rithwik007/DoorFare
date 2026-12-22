@@ -1,4 +1,4 @@
-import { replyVocabulary } from '@doorfare/agent-orchestrator';
+import { doorIntentGuide, replyVocabulary } from '@doorfare/agent-orchestrator';
 import type { Payload, Provider } from '@doorfare/agent-orchestrator';
 
 // One non-streaming Chat Completions adapter for Ollama and OpenAI-compatible hosts
@@ -49,4 +49,22 @@ export function chatProvider(options:Readonly<{id:'ollama'|'openai'|'groq'|'gemi
       try { return JSON.parse(text) as unknown; } catch { throw new Error('provider_shape'); }
     }
   });
+}
+
+// Door-to-door questions: the model returns an intent object only; the host answers from the plan.
+export function chatIntent(options:Readonly<{baseUrl:string;model:string;apiKey:string|null;fetch:Fetch;timeoutMs?:number}>) {
+  return async (question:string):Promise<unknown> => {
+    const headers:Record<string,string> = {'content-type':'application/json'};
+    if (options.apiKey) headers.authorization = 'Bearer '+options.apiKey;
+    const body = JSON.stringify({model:options.model,temperature:0,stream:false,response_format:{type:'json_object'},
+      messages:[{role:'system',content:doorIntentGuide},{role:'user',content:question}]});
+    let response:Awaited<ReturnType<Fetch>>;
+    try { response = await options.fetch(options.baseUrl+'/chat/completions',{method:'POST',headers,body,redirect:'error',
+      signal:AbortSignal.timeout(options.timeoutMs ?? 20000)}); } catch { throw new Error('provider_unreachable'); }
+    if (!response.ok) throw new Error('provider_status');
+    const data:unknown = await response.json().catch(() => null);
+    const content = (data as {choices?:{message?:{content?:unknown}}[]} | null)?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string') throw new Error('provider_shape');
+    try { return JSON.parse(content.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'')) as unknown; } catch { throw new Error('provider_shape'); }
+  };
 }

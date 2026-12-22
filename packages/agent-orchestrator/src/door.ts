@@ -20,7 +20,7 @@ export type DoorView = Readonly<{
   first:TripOption; reportBy:string; spareAtBoarding:string;
   bus:Readonly<{label:string; from:string; to:string; date:string; depart:string; arrive:string; arriveDate:string;
     nextDay:boolean; fare:string|null}>;
-  last:TripOption; lastFrom:string;
+  last:TripOption; lastFrom:string; laterOptions:readonly TripOption[];
   fare:TripFare; feeds:readonly Readonly<{name:string; attribution:string; licence:string}>[];
 }>;
 export type DoorError = 'invalid_input'|'unknown_home'|'unknown_board'|'unknown_drop'|'unknown_destination'
@@ -89,7 +89,7 @@ export function planDoorToDoor(origin:Timetable, destination:Timetable, q:DoorIn
     first:firstOption, reportBy:clockOf(deadline), spareAtBoarding:words(Math.max(0,deadline-reachedBy)),
     bus:freeze({label:q.busLabel.trim() || 'Your booked bus',from:q.board,to:q.drop,date:q.date,depart:q.departTime,arrive:q.arriveTime,
       arriveDate,nextDay:q.arriveNextDay,fare:q.busFarePaise === null ? null : money(q.busFarePaise)}),
-    last:lastOption, lastFrom:clockOf(lastStart),
+    last:lastOption, lastFrom:clockOf(lastStart), laterOptions:last.value.options.slice(1),
     fare:freeze({text:known ? money(total) : 'Unknown',complete,paise:known ? total : null}),
     feeds:[origin.feed,destination.feed].map(f => freeze({name:f.name,attribution:f.attribution,licence:f.licence}))
   })};

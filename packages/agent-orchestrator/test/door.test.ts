@@ -78,3 +78,37 @@ test('R34 impossible or malformed plans fail closed with a code',()=>{
   assert.ok(unpriced.ok);
   assert.deepEqual([unpriced.value.fare.text,unpriced.value.fare.complete,unpriced.value.bus.fare],['₹40',false,null]);
 });
+
+test('R22 the rule reader maps common questions to intents',async()=>{
+  const { readDoorIntent } = await import('../src/index.ts');
+  const cases:[string,unknown][] = [
+    ['My bus is running 40 minutes late',{intent:'late',minutes:40}], ['bus delayed by an hour',{intent:'late',minutes:60}],
+    ['we are 2 hours behind',{intent:'late',minutes:120}], ['what if I miss the city bus?',{intent:'miss'}],
+    ['how much will it cost',{intent:'fare'}], ['when should I be at the bus station',{intent:'report'}],
+    ['when do I leave home',{intent:'leave'}], ['when will I reach?',{intent:'arrive'}], ['hello',{intent:'summary'}]];
+  for (const [q,want] of cases) assert.deepEqual(readDoorIntent(q),want,q);
+});
+
+test('R23 answers are built only from the plan; a model may choose the intent, never the words',async()=>{
+  const { answerDoor, doorIntentSchema, safeToSend } = await import('../src/index.ts');
+  const r = planDoorToDoor(origin,dest,base);
+  assert.ok(r.ok);
+  const v = r.value;
+  assert.equal(answerDoor(v,{intent:'leave'}),'Leave home by 16:36 and take the Red line at 16:40 to Board. Be at Board by 17:00.');
+  assert.equal(answerDoor(v,{intent:'arrive'}),'You reach Door at 05:19 next morning. From the drop-off, KBS-3A at 04:55.');
+  assert.equal(answerDoor(v,{intent:'report'}),'Be at Board by 17:00 for the 17:30 bus. The plan gets you there with 4 min to spare.');
+  assert.equal(answerDoor(v,{intent:'fare'}),'Known fares add up to ₹1010, plus parts with no published fare.');
+  // Missing the 04:55: the 05:05 reaches the door at 05:29.
+  assert.equal(answerDoor(v,{intent:'miss'}),'If you miss the KBS-3A at 04:55, take the KBS-3A at 05:05; you reach Door at about 05:29.');
+  const late = planDoorToDoor(origin,dest,{...base,arriveTime:'05:00'});
+  assert.ok(late.ok);
+  assert.equal(answerDoor(late.value,{intent:'late',minutes:23}),
+    'With the bus arriving at 05:00, take the KBS-3A at 05:15 and reach Door at 05:39. Your Hyderabad trip and the booked bus stay as planned.');
+  // A model's proposal is only an intent: extra text, made-up fields or out-of-range minutes are refused.
+  for (const bad of [{intent:'leave',text:'Leave at 16:00'},{intent:'late',minutes:0},{intent:'late',minutes:9999},{intent:'book'},'leave'])
+    assert.equal(doorIntentSchema.safeParse(bad).success,false,JSON.stringify(bad));
+  // Built at runtime so no coordinate-shaped literal sits in a tracked file (decision 0009).
+  const pair = ['1','2345'].join('.')+', '+['6','7890'].join('.');
+  assert.equal(safeToSend('I am near '+pair+' and late'),false);
+  assert.equal(safeToSend('bus is 40 min late'),true);
+});
