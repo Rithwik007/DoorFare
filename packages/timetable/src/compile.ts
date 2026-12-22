@@ -12,6 +12,18 @@ function metres(a:readonly [number,number], b:readonly [number,number]) {
   const h = Math.sin(dLat/2)**2 + Math.cos(a[0]*toRad)*Math.cos(b[0]*toRad)*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
 }
+// Whole-currency or two-decimal price string to integer minor units, without floating point.
+export function minorUnits(price:string):number|null {
+  const m = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(price.trim());
+  if (!m) return null;
+  return Number(m[1])*100 + Number((m[2] ?? '').padEnd(2,'0') || '0');
+}
+// A friendlier line name when the feed's short name is a code such as C1_RED.
+function lineName(short:string, long:string, mode:Route['mode']) {
+  const colour = mode === 'metro' || mode === 'rail' ? /(red|green|blue|yellow|purple|pink|orange|grey|gray|aqua|magenta)/i.exec(short) : null;
+  if (colour?.[1]) return colour[1].charAt(0).toUpperCase()+colour[1].slice(1).toLowerCase()+' line';
+  return short || long;
+}
 const modeOf = (type:string):Route['mode'] => type === '1' || type === '0' ? 'metro' : type === '2' ? 'rail' : type === '3' || type === '700' ? 'bus' : 'other';
 
 // Pure GTFS compiler. Coordinates are read only to derive walking links and are dropped.
@@ -23,7 +35,7 @@ export function compile(files:FeedFiles, options:CompileOptions):
 
   // Stops. Platforms of one station share a group so the UI can offer one choice.
   const stopIndex = new Map<string,number>();
-  const stops:{name:string;group:number}[] = [];
+  const stops:{name:string;group:number;zone?:string}[] = [];
   const coords:([number,number]|null)[] = [];
   const parentOf:(string|null)[] = [];
   const stations = new Map<string,string>();
@@ -33,7 +45,7 @@ export function compile(files:FeedFiles, options:CompileOptions):
     if (s.location_type === '1') { stations.set(id,s.stop_name ?? id); continue; }
     if (s.location_type && s.location_type !== '0') continue;
     stopIndex.set(id,stops.length);
-    stops.push({name:(s.stop_name ?? id).trim(),group:-1});
+    stops.push(s.zone_id ? {name:(s.stop_name ?? id).trim(),group:-1,zone:s.zone_id} : {name:(s.stop_name ?? id).trim(),group:-1});
     const lat = Number(s.stop_lat), lon = Number(s.stop_lon);
     coords.push(Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? [lat,lon] : null);
     parentOf.push(s.parent_station || null);
@@ -64,7 +76,7 @@ export function compile(files:FeedFiles, options:CompileOptions):
   const routes:Route[] = [];
   for (const r of rows(files['routes.txt'] ?? '')) {
     routeIndex.set(r.route_id ?? '',routes.length);
-    routes.push({short:r.route_short_name || r.route_long_name || '',long:r.route_long_name ?? '',mode:modeOf(r.route_type ?? '')});
+    routes.push({short:lineName(r.route_short_name ?? '',r.route_long_name ?? '',modeOf(r.route_type ?? '')),long:r.route_long_name ?? '',mode:modeOf(r.route_type ?? '')});
   }
   const tripInfo = new Map<string,{route:number;service:string;headsign:string}>();
   for (const t of rows(files['trips.txt'] ?? '')) {
@@ -124,9 +136,27 @@ export function compile(files:FeedFiles, options:CompileOptions):
       }
     }
   });
+  // Zone-pair fares (fare_rules with origin_id and destination_id only).
+  const prices = new Map<string,{paise:number;currency:string}>();
+  for (const f of rows(files['fare_attributes.txt'] ?? '')) {
+    const paise = minorUnits(f.price ?? '');
+    if (paise !== null) prices.set(f.fare_id ?? '',{paise,currency:f.currency_type ?? ''});
+  }
+  const fares:Record<string,number> = {};
+  const currencies = new Set<string>();
+  for (const r of rows(files['fare_rules.txt'] ?? '')) {
+    const price = prices.get(r.fare_id ?? '');
+    if (!price || !r.origin_id || !r.destination_id || r.route_id || r.contains_id) continue;
+    const key = r.origin_id+'|'+r.destination_id;
+    // Conflicting rules for one pair make that pair unknown rather than guessed.
+    fares[key] = key in fares && fares[key] !== price.paise ? -1 : price.paise;
+    currencies.add(price.currency);
+  }
+  for (const k of Object.keys(fares)) if (fares[k] === -1) delete fares[k];
   const feedInfo = [...rows(files['feed_info.txt'] ?? '')][0];
   return {ok:true,value:{
     feed:{name:options.name,attribution:options.attribution,licence:options.licence,
       validFrom:feedInfo?.feed_start_date ?? '',validTo:feedInfo?.feed_end_date ?? '',version:feedInfo?.feed_version ?? ''},
-    stops,services,routes,patterns,footpaths}};
+    stops,services,routes,patterns,footpaths,
+    ...(Object.keys(fares).length && currencies.size === 1 ? {fares,currency:[...currencies][0] ?? ''} : {})}};
 }

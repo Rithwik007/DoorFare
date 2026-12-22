@@ -67,3 +67,30 @@ test('R23 a sub-minute change shows exact clocks instead of an impossible rounde
   assert.deepEqual(legs.map(l => [l.kind,l.depart.display,l.arrive.display]),
     [['ride','05:10','05:29'],['walk','05:29','05:29:13'],['ride','05:29:30','05:50']]);
 });
+
+test('R10 one metro fare per entry and exit; an unpriced bus makes the total a subtotal, never zero',()=>{
+  const net = compile({
+    'stops.txt':['stop_id,stop_name,stop_lat,stop_lon,zone_id',`P,Park,${at(0)},Z1`,`I1,Interchange,${at(5000)},Z2`,`I2,Interchange,${at(5040)},Z2`,
+      `Q,Quay,${at(9000)},Z3`,`S,Stand,${at(9030)},`,`T,Town,${at(15000)},`].join('\n'),
+    'routes.txt':'route_id,route_short_name,route_type\nRED,C1_RED,1\nBLUE,C3_BLUE,1\nBUS,9X,3',
+    'trips.txt':'route_id,service_id,trip_id\nRED,ALL,r\nBLUE,ALL,b\nBUS,ALL,u',
+    'stop_times.txt':['trip_id,arrival_time,departure_time,stop_id,stop_sequence','r,06:00:00,06:00:00,P,1','r,06:10:00,06:10:00,I1,2',
+      'b,06:13:00,06:13:00,I2,1','b,06:25:00,06:25:00,Q,2','u,06:30:00,06:30:00,S,1','u,06:50:00,06:50:00,T,2'].join('\n'),
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231',
+    'fare_attributes.txt':'fare_id,price,currency_type\nF40,40,INR\nF12,12,INR','fare_rules.txt':'fare_id,origin_id,destination_id\nF40,Z1,Z3\nF12,Z1,Z2'
+  },{name:'m',attribution:'synthetic',licence:'test'});
+  if (!net.ok) assert.fail(net.code);
+  // Park → Quay changes lines inside "Interchange": one fare Z1→Z3 = ₹40, not ₹12 + something.
+  const metro = planTrip(net.value,{from:'Park',to:'Quay',date:'2026-12-17',time:'05:55'});
+  assert.ok(metro.ok);
+  assert.deepEqual(metro.value.options[0]?.fare,{text:'₹40',complete:true,paise:4000});
+  assert.deepEqual(metro.value.options[0]?.legs.filter(l => l.kind === 'ride').map(l => l.kind === 'ride' && l.route),['Red line','Blue line']);
+  // Continuing by bus: the bus has no published fare, so ₹40 is a subtotal.
+  const both = planTrip(net.value,{from:'Park',to:'Town',date:'2026-12-17',time:'05:55'});
+  assert.ok(both.ok);
+  assert.deepEqual(both.value.options[0]?.fare,{text:'₹40',complete:false,paise:4000});
+  // A bus-only trip has nothing priced: Unknown, not ₹0.
+  const bus = planTrip(net.value,{from:'Stand',to:'Town',date:'2026-12-17',time:'06:00'});
+  assert.ok(bus.ok);
+  assert.deepEqual(bus.value.options[0]?.fare,{text:'Unknown',complete:false,paise:null});
+});

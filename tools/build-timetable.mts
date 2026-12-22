@@ -34,7 +34,7 @@ if (import.meta.main) {
   if (!name || !zip || !title || !attribution || !licence || !/^[a-z0-9_-]+$/.test(name)) {
     process.stderr.write('usage: node tools/build-timetable.mts <key> <zip> "<title>" "<attribution>" "<licence>"\n'); process.exit(2);
   }
-  const files = unzip(readFileSync(resolve(zip)),['stops.txt','routes.txt','trips.txt','stop_times.txt','calendar.txt','calendar_dates.txt','feed_info.txt']);
+  const files = unzip(readFileSync(resolve(zip)),['stops.txt','routes.txt','trips.txt','stop_times.txt','calendar.txt','calendar_dates.txt','feed_info.txt','fare_attributes.txt','fare_rules.txt']);
   const result = compile(files,{name:title,attribution,licence});
   if (!result.ok) { process.stderr.write('compile failed: '+result.code+'\n'); process.exit(1); }
   const dir = join(import.meta.dirname,'..','data','compiled');

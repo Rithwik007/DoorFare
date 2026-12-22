@@ -1,0 +1,28 @@
+# Timetable data
+
+Raw feeds go in `data/raw/`, compiled feeds in `data/compiled/`. Both are git-ignored (decision 0024). Restart the server after compiling; each feed appears in "Plan a trip".
+
+## Hyderabad · HMRL metro (official)
+
+1. Fill the form at https://hmrl.co.in/open-data/; the download link arrives by email.
+2. Save the zip as `data/raw/hmrl.zip`, then:
+
+```powershell
+node --max-old-space-size=6144 tools/build-timetable.mts hmrl data/raw/hmrl.zip "Hyderabad · Metro" "Contains data provided by Hyderabad Metro Rail Ltd." "Open Government Licence - India"
+```
+
+## Hyderabad · TGSRTC buses (official, optional)
+
+Form at https://www.tgsrtc.telangana.gov.in/open-data. Save as `data/raw/tgsrtc.zip`:
+
+```powershell
+node --max-old-space-size=6144 tools/build-timetable.mts tgsrtc data/raw/tgsrtc.zip "Hyderabad · TGSRTC buses" "Contains data provided by TGSRTC" "Government Open Data Licence - India"
+```
+
+## Bengaluru · BMTC (unofficial, ODbL-1.0)
+
+```powershell
+New-Item -ItemType Directory -Force data/raw
+Invoke-WebRequest https://raw.githubusercontent.com/Vonter/bmtc-gtfs/main/gtfs/bmtc.zip -OutFile data/raw/bmtc.zip
+node --max-old-space-size=6144 tools/build-timetable.mts bmtc data/raw/bmtc.zip "Bengaluru · BMTC buses" "Contains BMTC timetable data from the unofficial bmtc-gtfs dataset by Vonter, sourced from the Namma BMTC app" "ODbL-1.0"
+```

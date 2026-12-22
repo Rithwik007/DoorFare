@@ -1,6 +1,6 @@
-import { formatElapsed, parseSeconds } from '@doorfare/core';
+import { addPaise, formatAmount, formatElapsed, parseAmount, parseSeconds } from '@doorfare/core';
 import { findStops, search, stopsNamed } from '@doorfare/timetable';
-import type { Timetable } from '@doorfare/timetable';
+import type { Journey, Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
 
 // Trip planning over a compiled public timetable (decision 0024). The timetable package
@@ -13,8 +13,11 @@ export type TripLeg = Readonly<
   | {kind:'walk'; from:string; to:string; depart:TripTime; arrive:TripTime; minutes:string}
   | {kind:'ride'; mode:'metro'|'bus'|'rail'|'other'; route:string; headsign:string; from:string; to:string;
       depart:TripTime; arrive:TripTime; stops:number}>;
-export type TripOption = Readonly<{depart:TripTime; arrive:TripTime; rides:number; legs:readonly TripLeg[]; duration:string}>;
-export type TripView = Readonly<{feed:Readonly<{name:string; attribution:string; licence:string; validFrom:string; validTo:string}>;
+// Fare: published zone-pair fares only. `complete` is false when any vehicle has no known fare;
+// then `text` is a subtotal of the known part, or Unknown when nothing is known. Never zero for unknown.
+export type TripFare = Readonly<{text:string; complete:boolean; paise:number|null}>;
+export type TripOption = Readonly<{depart:TripTime; arrive:TripTime; rides:number; legs:readonly TripLeg[]; duration:string; fare:TripFare}>;
+export type TripView = Readonly<{feed:Readonly<{name:string; attribution:string; licence:string; validFrom:string; validTo:string; fares:boolean}>;
   from:string; to:string; date:string; after:string; options:readonly TripOption[]}>;
 export type TripError = 'unknown_from'|'unknown_to'|'same_stop'|'invalid_date'|'invalid_time'|'outside_feed'|'no_stops'|'no_route';
 
@@ -33,6 +36,31 @@ function minutes(seconds:number) {
 function span(seconds:number) {
   const m = Math.ceil(seconds/60), h = Math.floor(m/60);
   return h ? h+' h '+(m%60)+' min' : m+' min';
+}
+
+// One metro fare per entry and exit: consecutive metro rides joined by a change inside the
+// same-named station share a fare (origin zone of the first ride → destination zone of the last).
+function fareFor(tt:Timetable, j:Journey):TripFare {
+  let total = 0, known = false, complete = true;
+  let seg:{from:number;to:number}|null = null;
+  const flush = () => {
+    if (!seg) return;
+    const a = tt.stops[seg.from]?.zone, b = tt.stops[seg.to]?.zone;
+    const p = a && b ? tt.fares?.[a+'|'+b] : undefined;
+    if (p === undefined) complete = false;
+    else { const sum = addPaise(total,p); if (!sum.ok) throw new Error('fare'); total = sum.value as unknown as number; known = true; }
+    seg = null;
+  };
+  for (const l of j.legs) {
+    if (l.kind === 'walk') { if (tt.stops[l.from]?.name !== tt.stops[l.to]?.name) flush(); continue; }
+    if (tt.routes[l.route]?.mode === 'metro' && tt.fares) { if (seg) seg.to = l.to; else seg = {from:l.from,to:l.to}; continue; }
+    flush(); complete = false;
+  }
+  flush();
+  if (!known) return freeze({text:'Unknown',complete:false,paise:null});
+  const amount = parseAmount({kind:'exact',paise:total});
+  if (!amount.ok) throw new Error('fare');
+  return freeze({text:formatAmount(amount.value),complete,paise:total});
 }
 
 // Rounding departures down and arrivals up can make a sub-minute change look impossible
@@ -75,7 +103,7 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
       const key = j.legs.map(l => l.kind+':'+l.depart+':'+l.arrive).join('|');
       if (seen.has(key)) continue;
       seen.add(key);
-      options.push({raw:j.arrive,rides:j.rides,option:consistent({depart:clock(j.depart,'down'),arrive:clock(j.arrive,'up'),rides:j.rides,duration:span(j.arrive-j.depart),
+      options.push({raw:j.arrive,rides:j.rides,option:consistent({fare:fareFor(tt,j),depart:clock(j.depart,'down'),arrive:clock(j.arrive,'up'),rides:j.rides,duration:span(j.arrive-j.depart),
         // A walk after a vehicle starts when you get off, so it rounds up like that arrival;
         // only the very first leg (leaving) rounds down.
         legs:j.legs.map((l,i) => l.kind === 'walk'
@@ -92,5 +120,5 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
   // Earliest arrival first; fewer vehicles break ties.
   const best = options.sort((a,b) => a.raw-b.raw || a.rides-b.rides).slice(0,q.options ?? 4).map(o => o.option);
   return {ok:true,value:freeze({feed:freeze({name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,
-    validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}),from:q.from,to:q.to,date:q.date,after:q.time,options:best})};
+    validFrom:tt.feed.validFrom,validTo:tt.feed.validTo,fares:!!tt.fares}),from:q.from,to:q.to,date:q.date,after:q.time,options:best})};
 }

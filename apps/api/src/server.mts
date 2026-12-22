@@ -19,7 +19,11 @@ const provider = chosen.provider === 'local_rules' ? localRules
 const label = chosen.provider === 'local_rules' ? 'local rule interpreter (no model)' : chosen.provider + ' · ' + chosen.model;
 // Compiled public timetables (npm run build:timetable). Missing folder = trip planning off.
 const compiled = join(root, 'data', 'compiled');
+// Journey order: Hyderabad feeds first, then Bengaluru, then anything else alphabetically.
+const order = ['hmrl', 'tgsrtc', 'bmtc'];
+const rank = (f: string) => { const i = order.indexOf(f.replace(/\.json$/, '')); return i < 0 ? order.length : i; };
 const timetables = Object.fromEntries(existsSync(compiled) ? readdirSync(compiled).filter(f => /^[a-z0-9_-]+\.json$/.test(f))
+  .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
   .map(f => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(join(compiled, f), 'utf8'))]) : []);
 const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables});
 

@@ -61,7 +61,10 @@ function StopField({label,city,value,onChange}:{label:string;city:string;value:s
 }
 
 const modeIcon = (l:TripLeg) => l.kind === 'walk' ? Walk : l.mode === 'metro' ? Metro : Bus;
-const modeColor = (l:TripLeg) => l.kind === 'walk' ? 'var(--walk)' : l.mode === 'metro' ? 'var(--metro)' : 'var(--local)';
+// Metro lines in their own colours; buses sky blue; walking muted.
+const lineColours:Record<string,string> = {'Red line':'#ff6b6b','Green line':'#5fd38d','Blue line':'#5aa9ff','Yellow line':'#ffd166','Purple line':'#b18cff','Pink line':'#ff8fc7'};
+const modeColor = (l:TripLeg) => l.kind === 'walk' ? 'var(--walk)' : lineColours[l.route] ?? (l.mode === 'metro' ? 'var(--metro)' : 'var(--local)');
+const sameStation = (l:TripLeg) => l.kind === 'walk' && l.from === l.to;
 
 function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;onToggle:()=>void}) {
   const rides = o.legs.filter(l => l.kind === 'ride');
@@ -74,7 +77,8 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
             <span className={index === 0 ? 'text-dawn' : ''} title={o.arrive.exact}>{o.arrive.display}</span>
             {o.arrive.nextDay ? <span className="ml-1 align-top text-xs text-faint">+1 day</span> : null}
           </p>
-          <p className="text-sm text-mute">{o.duration}</p>
+          <p className="text-right text-sm text-mute">{o.duration}
+            <span className="block text-xs">{o.fare.text === 'Unknown' ? 'fare unknown' : <>{o.fare.text}{o.fare.complete ? '' : ' + bus fare'}</>}</span></p>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {o.legs.map((l,i) => {
@@ -84,7 +88,7 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
                 {i ? <span className="text-faint">›</span> : null}
                 <span className={'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs '+(l.kind === 'walk' ? 'text-mute' : 'bg-white/[.07] font-semibold')}
                   style={{color:modeColor(l)}}>
-                  <Icon/>{l.kind === 'walk' ? l.minutes : l.route}
+                  <Icon/>{l.kind === 'walk' ? (sameStation(l) ? 'change' : l.minutes) : l.route}
                 </span>
               </span>
             );
@@ -102,7 +106,7 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
                 <span className="flex justify-center"><span className="mt-1 h-full w-[3px] rounded-full" style={{background:modeColor(l)}}/></span>
                 <span className="text-sm">
                   {l.kind === 'walk'
-                    ? <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
+                    ? sameStation(l) ? <>Change platforms at <b className="font-medium">{l.to}</b> ({l.minutes})</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
                     : <><b className="font-semibold" style={{color:modeColor(l)}}>{l.route}</b> towards {l.headsign || l.to}<br/>
                       <span className="text-mute">{l.from} → <b className="font-medium text-ink">{l.to}</b> · {l.stops} stop{l.stops === 1 ? '' : 's'} · arrive {l.arrive.display}</span></>}
                 </span>
@@ -118,8 +122,8 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
 export function PlanTrip() {
   const [cities,setCities] = useState<City[]|null>(null);
   const [city,setCity] = useState('');
-  const [from,setFrom] = useState('Kempegowda Bus Station(Majestic/KBS)');
-  const [to,setTo] = useState('Muneshwara Devasthana');
+  const [from,setFrom] = useState('');
+  const [to,setTo] = useState('');
   const [date,setDate] = useState('');
   const [time,setTime] = useState('04:50');
   const [later,setLater] = useState(0);
@@ -128,9 +132,17 @@ export function PlanTrip() {
   const [busy,setBusy] = useState(false);
   const [open,setOpen] = useState(0);
   useEffect(() => {
-    api.cities().then(r => { setCities(r.cities); setCity(r.cities[0]?.key ?? ''); setDate(r.now.date); })
+    api.cities().then(r => { setCities(r.cities); choose(r.cities[0]?.key ?? ''); setDate(r.now.date); })
       .catch(() => setCities([]));
   },[]);
+  // Starting suggestions per feed: the recorded trip's metro and last-mile legs.
+  const examples:Record<string,[string,string,string]> = {hmrl:['Panjagutta','Mahatma Gandhi Bus Station','16:00'],
+    bmtc:['Kempegowda Bus Station(Majestic/KBS)','Muneshwara Devasthana','04:50']};
+  function choose(key:string) {
+    setCity(key); setTrip(null); setError(null);
+    const e = examples[key];
+    setFrom(e?.[0] ?? ''); setTo(e?.[1] ?? ''); if (e) setTime(e[2]);
+  }
   async function plan(extra = later) {
     if (!city || !from || !to || !date || !time) { setError('Choose both stops, a date and a time.'); return; }
     setBusy(true); setError(null);
@@ -148,12 +160,19 @@ export function PlanTrip() {
       <section className="glass p-6 sm:p-8" aria-labelledby="plan-title">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="plan-title" className="serif text-[2.4rem] leading-none">Plan a trip</h2>
-          <span className="text-xs text-mute">{info ? info.name : '…'}</span>
+          {cities && cities.length > 1 ? (
+            <div role="radiogroup" aria-label="Timetable" className="flex flex-wrap gap-1 rounded-full border border-line p-1 text-xs">
+              {cities.map(c => (
+                <button key={c.key} type="button" role="radio" aria-checked={c.key === city} onClick={() => choose(c.key)}
+                  className={'rounded-full px-3 py-1 transition '+(c.key === city ? 'bg-ink text-sky' : 'text-mute hover:text-ink')}>{c.name}</button>
+              ))}
+            </div>
+          ) : <span className="text-xs text-mute">{info ? info.name : '…'}</span>}
         </div>
-        <p className="mt-2 text-sm text-mute">Your overnight bus drops you somewhere. Tell us where, and where you're going next.</p>
+        <p className="mt-2 text-sm text-mute">{city === 'hmrl' ? 'Get to your bus: plan the metro from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
         <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void plan(0); }}>
-          <StopField label="From" city={city} value={from} onChange={setFrom}/>
-          <StopField label="To" city={city} value={to} onChange={setTo}/>
+          <StopField key={city+'f'} label="From" city={city} value={from} onChange={setFrom}/>
+          <StopField key={city+'t'} label="To" city={city} value={to} onChange={setTo}/>
           <div>
             <label htmlFor="trip-date" className="mb-1 block text-[11px] tracking-[.16em] text-faint uppercase">Date</label>
             <input id="trip-date" type="date" value={date} onChange={e => setDate(e.target.value)}
@@ -167,7 +186,7 @@ export function PlanTrip() {
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button type="submit" disabled={busy}
               className="rounded-full bg-ember px-6 py-3 text-sm font-semibold text-[#1b0f0a] transition hover:brightness-110 disabled:opacity-50">
-              {busy ? 'Searching…' : 'Find buses'}</button>
+              {busy ? 'Searching…' : city === 'hmrl' ? 'Find trains' : 'Find buses'}</button>
             <button type="button" className="chip" onClick={() => { const f = from; setFrom(to); setTo(f); }}>Swap</button>
           </div>
         </form>
@@ -186,8 +205,8 @@ export function PlanTrip() {
             {trip.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} onToggle={() => setOpen(open === i ? -1 : i)}/>)}
           </ul>
           <p className="px-1 text-[11px] leading-relaxed text-faint">
-            {trip.feed.attribution} · {trip.feed.licence} · timetable valid {trip.feed.validFrom}–{trip.feed.validTo}. Scheduled times, not live;
-            the source warns some timetables are wrong. Arrival times round up, departures down.
+            {trip.feed.attribution} · {trip.feed.licence} · timetable valid {trip.feed.validFrom}–{trip.feed.validTo}. Scheduled times, not live.
+            {trip.feed.fares ? ' Fares are the published single-journey fares.' : ' Fares are not published in this timetable.'}{/unofficial/i.test(trip.feed.attribution) ? ' Unofficial data: some timetables may be wrong.' : ''} Arrival times round up, departures down.
           </p>
         </section>
       ) : null}

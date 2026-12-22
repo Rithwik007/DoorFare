@@ -102,3 +102,18 @@ test('stop search groups platforms and ranks prefix matches first',()=>{
   assert.deepEqual(findStops(tt,'a').length,0);
   assert.deepEqual(findStops(tt,'ECHO')[0]?.name,'Echo');
 });
+
+test('fares: prices become integer paise without floating point; conflicting pairs are dropped',async()=>{
+  const { minorUnits } = await import('../src/index.ts');
+  assert.deepEqual(['12','12.5','12.05','0','1.234','-3','abc'].map(minorUnits),[1200,1250,1205,0,null,null,null]);
+  const r = compile({'stops.txt':'stop_id,stop_name,stop_lat,stop_lon,zone_id\nX,Xa,,,ZX\nY,Ya,,,ZY',
+    'routes.txt':'route_id,route_short_name,route_type\nM,C1_RED,1\nB,C1_RED,3','trips.txt':'route_id,service_id,trip_id\nM,ALL,m',
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nm,06:00:00,06:00:00,X,1\nm,06:10:00,06:10:00,Y,2',
+    'fare_attributes.txt':'fare_id,price,currency_type\nF1,30,INR\nF2,40,INR\nF3,12,INR',
+    'fare_rules.txt':'fare_id,origin_id,destination_id,route_id\nF1,ZX,ZY,\nF3,ZY,ZX,\nF2,ZY,ZX,\nF1,ZX,ZX,M'},{name:'f',attribution:'a',licence:'l'});
+  assert.ok(r.ok);
+  // ZX→ZY = ₹30; ZY→ZX has two different prices → unknown; route-specific rules are not compiled.
+  assert.deepEqual([r.value.fares,r.value.currency],[{'ZX|ZY':3000},'INR']);
+  // Metro colour codes get readable names; buses keep their route number.
+  assert.deepEqual(r.value.routes.map(x => x.short),['Red line','C1_RED']);
+});
