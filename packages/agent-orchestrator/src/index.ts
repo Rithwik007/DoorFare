@@ -42,9 +42,9 @@ const reasons = z.array(z.union([
   sets.explanation,sets.reason,sets.verdict,sets.kind,sets.continuation,
   z.enum(['draft_ready','itinerary_present','itinerary_absent'])
 ])).min(1);
-export type ToolResult<N extends ToolName> = Failure | Readonly<{
-  ok:true;tool:N;data:z.output<(typeof outputSchemas)[N]>;reasonCodes:z.output<typeof reasons>;
-}>;
+export type ToolResult<N extends ToolName> = Failure | { [K in N]: Readonly<{
+  ok:true;tool:K;data:z.output<(typeof outputSchemas)[K]>;reasonCodes:z.output<typeof reasons>;
+}> }[N];
 
 function option(item:Candidate|null) {
   return item && {route:item.route,departure:item.departure,gate:item.gate};
@@ -59,7 +59,10 @@ export function callTool<N extends ToolName>(ctx:ToolContext, name:N, input:unkn
   Readonly<{context:ToolContext;result:ToolResult<N>}>;
 export function callTool(ctx:ToolContext, name:unknown, input:unknown):
   Readonly<{context:ToolContext;result:ToolResult<ToolName>}>;
-export function callTool(ctx:ToolContext, name:unknown, input:unknown) {
+export function callTool(ctx:ToolContext, name:unknown, input:unknown): Readonly<{
+  context:ToolContext;result:Failure|Readonly<{ok:true;tool:ToolName;
+    data:z.output<(typeof outputSchemas)[ToolName]>;reasonCodes:z.output<typeof reasons>}>
+}> {
   const tool = isTool(name) ? name : pending.find(n => n === name) ?? 'unknown';
   function fail(code:Failure['code'],field:string) {
     return Object.freeze({context:ctx,result:freeze(failure.parse({ok:false,tool,code,field}))});
@@ -147,5 +150,41 @@ export function callTool(ctx:ToolContext, name:unknown, input:unknown) {
     }
   } catch {
     return fail('internal_invariant','tool');
+  }
+}
+
+import { register, original } from './ledger.ts';
+import type { Ledger } from './ledger.ts';
+export { registry, makeAlias, resolveAlias } from './ledger.ts';
+export type { Fact, Ledger } from './ledger.ts';
+export { renderReply, replyCodes } from './reply.ts';
+export { buildPayload, disclosureCodes } from './disclosure.ts';
+
+// One local call. A plan always gets its own checked explanation before the
+// ledger advances. Failed calls cannot partially update the previous ledger.
+export function recordTool(last:Ledger|null,ctx:ToolContext,turn:number,name:ToolName,args:unknown) {
+  const reject=(code:string)=>Object.freeze({ok:false as const,code});
+  try {
+    if (!Number.isSafeInteger(turn) || turn<1 || (last && (original(last)!==last || last.turn>turn ||
+      last.scope!==ctx.scope))) return reject('invalid_scope');
+    const ref=args && typeof args==='object' && 'planHandle' in args ? args.planHandle : null;
+    if (name!=='planJourney' && (!last || last.planHandle!==ref || last.revision!==revision(ctx)))
+      return reject('stale_revision');
+    const {context,result}=callTool(ctx,name,args);
+    if (!result.ok) return reject(result.code);
+    const adjusted=!!(args && typeof args==='object' && 'conditions' in args &&
+      Array.isArray(args.conditions) && args.conditions.length);
+    if (result.tool==='planJourney') {
+      const planHandle=result.data.planHandle;
+      const why=callTool(context,'explain',{planHandle}).result;
+      if (!why.ok) return reject(why.code);
+      const ledger=register(last,context,turn,planHandle,result,false,why);
+      return Object.freeze({ok:true as const,context,ledger});
+    }
+    if (!last) return reject('invalid_scope');
+    const ledger=register(last,context,turn,last.planHandle,result,adjusted);
+    return Object.freeze({ok:true as const,context,ledger});
+  } catch {
+    return reject('internal_invariant');
   }
 }

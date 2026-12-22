@@ -52,3 +52,41 @@ A draft includes its handle, exact command, base revision and preview of changed
 ## Review
 
 The public core unions generated in `src/core-sets.ts` are checked for exact equality at compile time. The checker supplies its enums at runtime. Review changes to the emitted catalogue before updating its digest. Run `npm.cmd --offline test` and `npm.cmd --offline run coverage` from the root. [Boundary rules](../../docs/blueprint/02-layout.md) apply to every package.
+
+## Grounding a local reply
+
+Start one ledger per conversation. Pass the last successful ledger and its returned context to the next call. A new plan always records its own explanation. Keep both objects local. Bind the active ledger to the current host session before rendering. On a revision change record the new plan first. Retain no turn text in the ledger.
+
+```ts
+const step = recordTool(null, ctx, 1, 'planJourney', {arrival: null});
+if (step.ok) {
+  const { ledger } = step;
+  const departure = ledger.facts.find(f => !f.stale && f.field === 'primary.departure.value');
+  if (departure) {
+    const reply = renderReply(ledger, 'Departure at {{' + departure.id + '}}.');
+    // Success carries text and traceable bindings. On rejection display
+    // fallbackLabel alongside the unchanged local fallback.
+  }
+}
+```
+
+Slots have the form `{{f12}}`. Never use a literal number, place or service name. No escaping is supported. Use only the restricted linking vocabulary in [reply.ts](src/reply.ts). The renderer marks what-if and adjusted values. Unknown, stale and malformed slots reject the entire response. See [0021](../../docs/decisions/0021-fact-slots-and-disclosure.md) for limits and the remaining risk of a model choosing the wrong valid slot.
+
+### Registry and disclosure
+
+| Tool | Quotable fields and meaning | Kinds |
+|---|---|---|
+| planJourney | arrival.planning.value, ready.value, earliest.departure.value, primary.route, primary.departure.value, primary.gate.value, backup.route, backup.departure.value, fare.indicativeTotalPaise | Planning, ready, earliest, recommended, gate and backup instants, service names and complete indicative amount |
+| explain | connection.facts.allowance.value, connection.facts.primary.slack, connection.facts.missed.shortBy.value, sources.facts.disagreement.difference.value | Transfer allowance, spare time, shortfall and recorded disagreement as durations |
+| checkFeasibility | score, verdict, counts.run, counts.passed, counts.failed, counts.unknown | Feasibility score, verdict and check counts |
+| simulateDelays | Each original.firstBreakSeconds and adjusted.firstBreakSeconds | First breaking delay per transfer as a duration |
+| listAlternatives | best.route, best.departure, best.gateArrival, allowanceSeconds, alternatives.length | Best service, continuation instants, allowance duration and count of other eligible departures |
+| readItinerary | journey.legs first from, last to and each mode, lockedLegIds.length | Endpoint and mode names, lock count |
+| createJourney | command.legs first from, last to and each mode, plus the preview fields below | Endpoint and mode names, preview facts |
+| Both drafts | preview.screening.score, preview.screening.verdict, preview.lockedAfter.length | Proposed score, verdict and lock count |
+| Every success | reasonCodes entries | Closed tool reasons |
+| Everything else | All other [reviewed fields](test/reviewed-fields.json), including missing amounts, raw explanations, internal references, evidence and command metadata | Local only, never quotable |
+
+Task 16b must call `buildPayload(ledger, request)` immediately before each potential send. Only a successful `payload` can be used. Never merge in caller fields, tool arguments, private references, transcript, prompt history, raw catalogue schemas or alias maps. Bind arguments on device. Never log the payload or user input. A refusal means zero sends. For `coordinate_detected`, ask the traveller to remove the coordinate pair. Keep local replay available.
+
+The [golden payload](test/recorded-payload.json) shows the entire proposed field set. The caller supplies the current message, policy `slots_v1`, provider, enabled flag, provider approval, field-set approval and current permission. All four flags must be true. The test sink is local. Decision 0010 currently excludes raw user text and exact trip values, so no live provider may use this proposal without a policy change. There is no adapter, environment access or model call here.

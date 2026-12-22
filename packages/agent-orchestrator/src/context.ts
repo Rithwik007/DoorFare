@@ -12,7 +12,7 @@ type Entry = Readonly<{
 type Recording = Extract<ReturnType<typeof assembleSample>,{ok:true}>['value'];
 export type ToolContext = Readonly<{
   sample:Sample; recording:Recording; baseline:PlanResult; session:Session; journeyId:JourneyId;
-  ownerTag:string; scope:string; counter:number; plans:readonly Entry[]; draft:Draft | null;
+  ownerTag:string; scope:string; containsHostKey:(text:string)=>boolean; counter:number; plans:readonly Entry[]; draft:Draft | null;
 }>;
 
 function hash(value:unknown) {
@@ -32,9 +32,11 @@ export function createContext(sample:Sample, host:Host): ToolContext {
   const baseline = plan(sample);
   if (!recording.ok || !baseline.ok) throw new TypeError('invalid_sample');
   const ownerTag = hash(host.owner).slice(0,32);
+  const keys=[host.owner,host.sessionId].map(s=>s.normalize('NFKC').toLowerCase());
+  const containsHostKey=Object.freeze((text:string)=>keys.some(key=>text.includes(key)));
   return Object.freeze({
     sample,recording:recording.value,baseline:baseline.value,session:host.session ?? newSession(),
-    journeyId:id.value,ownerTag,scope:hash([ownerTag,host.sessionId,id.value,sample]),
+    journeyId:id.value,ownerTag,containsHostKey,scope:hash([ownerTag,host.sessionId,id.value,sample]),
     plans:Object.freeze([]),draft:null,counter:0
   });
 }
