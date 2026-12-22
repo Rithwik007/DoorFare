@@ -1,40 +1,62 @@
 @import "tailwindcss";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/geist";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* Design tokens. One accent (teal), one neutral for planned/unknown, semantic states
-   always paired with icons and words. Dark is first-class; light mirrors it. */
+/* "Dusk to dawn": the trip leaves in late afternoon and ends before sunrise, so the page is
+   a night sky with a dusk glow above and a dawn glow below. One warm accent (ember). */
 :root {
-  --bg: #f5f6f8; --panel: #ffffff; --panel-2: #eef1f5; --line: #d6dbe3; --ink: #0b1220; --ink-2: #44506a;
-  --muted: #6b7590; --accent: #0d9488; --accent-soft: #ccfbf1; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
-  --unknown: #64748b; --night-a: #1e1b4b; --night-b: #0f172a; --metro: #7c3aed; --intercity: #0d9488;
-  --local: #2563eb; --walk: #64748b; --shadow: 0 1px 2px rgb(15 23 42 / .06), 0 8px 24px rgb(15 23 42 / .06);
-}
-.dark {
-  --bg: #070b14; --panel: #0d1424; --panel-2: #121c31; --line: #1f2a44; --ink: #e7ecf5; --ink-2: #b3bdd3;
-  --muted: #8592ad; --accent: #2dd4bf; --accent-soft: #0f3b38; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
-  --unknown: #94a3b8; --night-a: #312e81; --night-b: #0b1022; --metro: #a78bfa; --intercity: #2dd4bf;
-  --local: #60a5fa; --walk: #94a3b8; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .35);
+  --sky: #0d0b20; --ink: #f6efe6; --mute: #b4abc8; --faint: #776f92; --line: rgb(255 255 255 / .10);
+  --ember: #ff7a50; --dawn: #ffc28a; --dusk: #ff8f6b; --violet: #7b6cff;
+  --ok: #86dbb0; --warn: #ffd27a; --bad: #ff9a9a;
+  --metro: #c2b2ff; --intercity: #ff9b73; --local: #9ad7ff; --walk: #a59dbb;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-bg: var(--bg); --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-line: var(--line);
-  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-muted: var(--muted); --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft); --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad);
-  --color-unknown: var(--unknown); --color-metro: var(--metro); --color-intercity: var(--intercity);
-  --color-local: var(--local); --color-walk: var(--walk);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --color-sky: var(--sky); --color-ink: var(--ink); --color-mute: var(--mute); --color-faint: var(--faint);
+  --color-line: var(--line); --color-ember: var(--ember); --color-dawn: var(--dawn); --color-violet: var(--violet);
+  --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad);
+  --color-metro: var(--metro); --color-intercity: var(--intercity); --color-local: var(--local); --color-walk: var(--walk);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
 }
 
-html, body, #root { height: 100%; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.night { background: linear-gradient(90deg, var(--night-a), var(--night-b)); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.grain { background-image: radial-gradient(circle at 1px 1px, rgb(148 163 184 / .08) 1px, transparent 0); background-size: 22px 22px; }
+html, body, #root { min-height: 100%; }
+body { background: var(--sky); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "tnum"; }
+
+/* Sky: three slow glows and a fine grain. Decorative only. */
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; background:
+  radial-gradient(120% 80% at 50% 120%, #2a1e3f 0%, transparent 60%), var(--sky); }
+.sky::before, .sky::after, .sky > i { content: ""; position: absolute; border-radius: 9999px; filter: blur(80px); opacity: .55; }
+.sky::before { width: 52vmax; height: 52vmax; left: -14vmax; top: -22vmax; background: radial-gradient(circle, var(--dusk), transparent 65%);
+  animation: drift 38s ease-in-out infinite alternate; }
+.sky::after { width: 46vmax; height: 46vmax; right: -16vmax; bottom: -20vmax; background: radial-gradient(circle, var(--dawn), transparent 65%);
+  opacity: .38; animation: drift 46s ease-in-out infinite alternate-reverse; }
+.sky > i { width: 40vmax; height: 40vmax; right: 10vmax; top: 18vh; background: radial-gradient(circle, var(--violet), transparent 65%); opacity: .22;
+  animation: drift 54s ease-in-out infinite alternate; }
+.grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+@keyframes drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(4vmax,3vmax,0) scale(1.08); } }
+
+/* Glass. A near-solid fallback first, frosted where supported. */
+.glass { background: rgb(28 24 52 / .82); border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 24px 60px -28px rgb(0 0 0 / .7); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(255 255 255 / .055); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
+}
+@media (prefers-reduced-transparency: reduce) { .glass { background: rgb(28 24 52 / .96); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+.serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.01em; }
+.chip { border: 1px solid var(--line); border-radius: 9999px; padding: .38rem .8rem; font-size: .8rem; color: var(--mute);
+  transition: color .2s, border-color .2s, background .2s; }
+.chip:hover { color: var(--ink); border-color: rgb(255 255 255 / .22); }
+.chip[aria-pressed="true"], .chip[aria-checked="true"] { color: #1b0f0a; background: var(--ember); border-color: var(--ember); }
+.perforation { height: 1px; background-image: linear-gradient(90deg, var(--line) 50%, transparent 0); background-size: 10px 1px; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 10px; }
+::selection { background: rgb(255 122 80 / .35); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }

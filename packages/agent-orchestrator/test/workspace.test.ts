@@ -143,3 +143,20 @@ test('R35 a reported delay is previewed by the checker without writing anything'
   assert.equal(ctx.session.journeys.length,0);
   for (const bad of [0,241,1.5,-3]) assert.throws(() => canvasView(ctx,{arrival:null,reportedDelayMinutes:bad}),/reported_delay/);
 });
+
+test('VALIDATION #3 people see whole minutes, rounded the safe way',()=>{
+  const view = canvasView(createContext(sample,host),{arrival:null});
+  const metro = view.legs.find(l => l.mode === 'metro');
+  const firstWalk = view.legs[0];
+  // Departure 16:15:17 shows 16:15 (leave no later than). Arrival 16:00:17 shows 16:01 (not before).
+  assert.deepEqual([metro?.depart?.clock,metro?.depart?.display],['16:15:17','16:15']);
+  assert.deepEqual([firstWalk?.arrive?.clock,firstWalk?.arrive?.display],['16:00:17','16:01']);
+  const onward = view.transfers[1]?.original;
+  assert.equal(onward?.slackShort,'3 minutes');
+  const five = onward?.rows.find(r => r.delaySeconds === 300);
+  // 05:26:17 rounds up to 05:27; 257 s later rounds up to 5 minutes; -120 s is short by 2 minutes.
+  assert.deepEqual([five?.gateShort,five?.gateDelayShort,five?.slackShort],['05:27','5 minutes','short by 2 minutes']);
+  const one = onward?.rows.find(r => r.delaySeconds === 1);
+  // 179 s spare rounds down to 2 minutes.
+  assert.equal(one?.slackShort,'2 minutes');
+});

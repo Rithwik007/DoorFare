@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { canvasView, confirm, decline, say, start } from '@doorfare/agent-orchestrator';
+import { canvasView, confirm, decline, localRules, say, start } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Provider } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -77,6 +77,26 @@ export function createApp(options:AppOptions) {
           const t = r.turn, p = t.pending;
           return {status:200,body:{turn:{stop:t.stop,text:t.text,label:t.label,iterations:t.iterations,
             tools:t.calls.map(c => c.tool),
+            pending:p && {approval:p.approval,operation:p.operation,score:p.score,verdict:p.verdict,
+              lockedBefore:p.lockedBefore,lockedAfter:p.lockedAfter}},view:view(entry)}};
+        }
+        case '/api/arrival': {
+          // A control, not chat: always the deterministic interpreter through the same checked loop.
+          const time = field(body,'time') ?? null;
+          if (time !== null && (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) return fail(400,'invalid_time');
+          const r = await say(entry.conv,time === null ? 'Back to the recorded plan' : 'What if I arrive at '+time,localRules());
+          entry.conv = r.conversation;
+          return {status:200,body:{turn:{stop:r.turn.stop,text:r.turn.text,label:r.turn.label},view:view(entry)}};
+        }
+        case '/api/book': {
+          // "I've booked this": deterministic request for a save or lock draft; the traveller still confirms.
+          const mode = field(body,'mode');
+          const words:Record<string,string> = {metro:'metro',intercity_bus:'intercity bus',local_bus:'local bus'};
+          if (typeof mode !== 'string' || !Object.hasOwn(words,mode)) return fail(400,'invalid_mode');
+          const r = await say(entry.conv,'I booked the '+words[mode]+', lock it',localRules());
+          entry.conv = r.conversation;
+          const p = r.turn.pending;
+          return {status:200,body:{turn:{stop:r.turn.stop,text:r.turn.text,label:r.turn.label,iterations:r.turn.iterations,tools:[],
             pending:p && {approval:p.approval,operation:p.operation,score:p.score,verdict:p.verdict,
               lockedBefore:p.lockedBefore,lockedAfter:p.lockedAfter}},view:view(entry)}};
         }

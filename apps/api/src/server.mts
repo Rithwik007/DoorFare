@@ -23,6 +23,8 @@ const dist = join(root, 'apps', 'web', 'dist');
 const types: Record<string, string> = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.svg':'image/svg+xml', '.json':'application/json', '.woff2':'font/woff2'};
 const port = Number(process.env.PORT ?? 8787);
+// Loopback by default. A deployment sets HOST=0.0.0.0 behind its HTTPS proxy.
+const host = process.env.HOST ?? '127.0.0.1';
 
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -44,4 +46,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, '127.0.0.1', () => process.stdout.write('DoorFare workspace on http://127.0.0.1:' + port + ' · provider: ' + label + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + '\n'));

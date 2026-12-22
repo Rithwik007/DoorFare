@@ -24,5 +24,7 @@ export const api = {
   say:(id:string,message:string) => post<{turn:Turn;view:CanvasView}>('/api/say',{id,message}),
   confirm:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/confirm',{id,approval}),
   decline:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/decline',{id,approval}),
+  arrival:(id:string,time:string|null) => post<{turn:Pick<Turn,'stop'|'text'|'label'>;view:CanvasView}>('/api/arrival',{id,time}),
+  book:(id:string,mode:'metro'|'intercity_bus'|'local_bus') => post<{turn:Turn;view:CanvasView}>('/api/book',{id,mode}),
   lab:(id:string,conditions:readonly Condition[],delayMinutes:number|null) => post<{view:CanvasView}>('/api/lab',{id,conditions,delayMinutes})
 };

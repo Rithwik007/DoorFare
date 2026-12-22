@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseSample } from '@doorfare/agent-orchestrator';
 import type { Payload, Provider } from '@doorfare/agent-orchestrator';
@@ -33,12 +33,13 @@ test('R33 provider configuration: unset is local, cloud needs opt-in, key and HT
   assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'http://example.test:11434/v1'}),{ok:false,code:'insecure_url'});
   assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'https://example.test/v1'}),{ok:false,code:'insecure_url'});
   assert.deepEqual(readConfig({LLM_PROVIDER:'mystery',LLM_MODEL:'m'}),{ok:false,code:'unknown_provider'});
-  assert.deepEqual(readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k'}),{ok:false,code:'cloud_not_enabled'});
-  assert.deepEqual(readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',DOORFARE_ALLOW_CLOUD:'yes'}),{ok:false,code:'missing_key'});
-  assert.deepEqual(readConfig({LLM_PROVIDER:'openai',LLM_MODEL:'m',LLM_API_KEY:'k',DOORFARE_ALLOW_CLOUD:'yes',
+  assert.deepEqual(readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m'}),{ok:false,code:'missing_key'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'openai',LLM_MODEL:'m',LLM_API_KEY:'k',
     LLM_BASE_URL:'http://api.example.test/v1'}),{ok:false,code:'insecure_url'});
+  const gemini = readConfig({LLM_PROVIDER:'gemini',LLM_API_KEY:'k'});
+  assert.ok(gemini.ok && gemini.value.provider === 'gemini' && gemini.value.model === 'gemini-2.0-flash');
   assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'http://u:p@127.0.0.1:1/v1'}),{ok:false,code:'invalid_url'});
-  const groq = readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k',DOORFARE_ALLOW_CLOUD:'yes'});
+  const groq = readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k'});
   assert.ok(groq.ok && groq.value.provider === 'groq' && groq.value.baseUrl.startsWith('https://'));
 });
 
@@ -112,6 +113,14 @@ test('R31 R34 the API isolates sessions and requires the traveller to confirm',a
   assert.equal((await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'pace',multiplier:[1,2]}]})).status,400);
   const lab = json(await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'weather',label:'rain'}]}));
   assert.deepEqual((lab.view as Body).conditions,['weather']);
+  const early = json(await app.handle('POST','/api/arrival',{id:a.id,time:'04:30'}));
+  assert.deepEqual([((early.view as Body).plan as Body).departure,((early.view as Body).plan as Body).gate],['04:45','05:12']);
+  const back = json(await app.handle('POST','/api/arrival',{id:a.id,time:null}));
+  assert.equal(((back.view as Body).plan as Body).gate,'05:22');
+  assert.equal((await app.handle('POST','/api/arrival',{id:a.id,time:'4:30'})).status,400);
+  const book = json(await app.handle('POST','/api/book',{id:a.id,mode:'intercity_bus'}));
+  assert.equal(((book.turn as Body).pending as Body).operation,'lockLeg');
+  assert.equal((await app.handle('POST','/api/book',{id:a.id,mode:'walk'})).status,400);
   assert.equal((await app.handle('POST','/api/lab',{id:a.id,delayMinutes:0})).status,400);
   assert.equal((await app.handle('POST','/api/lab',{id:a.id,delayMinutes:'7'})).status,400);
   const late = json(await app.handle('POST','/api/lab',{id:a.id,delayMinutes:7}));
@@ -140,7 +149,7 @@ test('R33 sessions are bounded and evict the oldest',async()=>{
 });
 
 test('R33 tracked files contain no secret-looking strings and .env stays untracked',()=>{
-  const files = execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
+  const files = execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(f => f && existsSync(new URL(f,root)));
   assert.ok(!files.some(f => /(^|\/)\.env$/.test(f) || /\.env\.(?!example$)/.test(f)),'an .env file is tracked');
   assert.ok(files.includes('.env.example'));
   const patterns = [/sk-[A-Za-z0-9]{20,}/,/gsk_[A-Za-z0-9]{20,}/,/AIza[0-9A-Za-z_-]{35}/,/ghp_[A-Za-z0-9]{30,}/,

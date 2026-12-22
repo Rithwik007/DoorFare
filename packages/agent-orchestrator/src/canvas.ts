@@ -1,4 +1,4 @@
-import { durationText, formatAmount, parseAmount, parseSeconds, parseService, renderService, replayView,
+import { addSeconds, durationText, formatAmount, parseAmount, parseSeconds, parseService, renderService, replayView,
   sourceName } from '@doorfare/core';
 import { saved } from './context.ts';
 import type { ToolContext } from './context.ts';
@@ -11,18 +11,21 @@ import { callTool } from './index.ts';
 // (bar lengths), never to print. Nothing here writes to the session.
 
 type Basis = 'scheduled'|'published'|'observed'|'estimated'|'missing';
-export type Stamp = Readonly<{clock:string;nextDay:boolean;basis:Basis|null;source:string|null;whatIf:boolean}>;
+// `clock` is exact. `display` is minute-level and conservative: departures round down,
+// arrivals round up (VALIDATION.md #3), both through core time arithmetic.
+export type Stamp = Readonly<{clock:string;display:string;nextDay:boolean;basis:Basis|null;source:string|null;whatIf:boolean}>;
 export type CanvasLeg = Readonly<{
   key:string; mode:'walk'|'metro'|'intercity_bus'|'local_bus'|'personal_lift'; service:string|null;
   from:string; to:string; depart:Stamp|null; arrive:Stamp|null;
   fare:Readonly<{text:string;basis:string|null;source:string|null;classification:string}>|null; locked:boolean;
 }>;
 export type DelayRow = Readonly<{
-  delay:string; delaySeconds:number; kind:'holds'|'breaks'; slack:string; slackSeconds:number;
-  continuation:Readonly<{route:string;departure:string}>|null; continuationCode:string; gate:string|null; gateDelay:string|null;
+  delay:string; delaySeconds:number; kind:'holds'|'breaks'; slack:string; slackShort:string; slackSeconds:number;
+  continuation:Readonly<{route:string;departure:string}>|null; continuationCode:string; gate:string|null; gateShort:string|null;
+  gateDelay:string|null; gateDelayShort:string|null;
 }>;
 export type Gauge = Readonly<{
-  status:string; allowance:string; slack:string; slackSeconds:number; firstBreak:string|null; fragile:boolean; rows:readonly DelayRow[];
+  status:string; allowance:string; slack:string; slackShort:string; slackSeconds:number; firstBreak:string|null; fragile:boolean; rows:readonly DelayRow[];
 }>;
 export type CanvasTransfer = Readonly<{key:string; label:string; original:Gauge|null; adjusted:Gauge|null}>;
 export type CanvasView = Readonly<{
@@ -68,14 +71,43 @@ function duration(raw:string) {
   if (!s.ok) throw Error('duration');
   return (negative ? 'short by ' : '')+durationText(s.value);
 }
+// Minute-level clock: 'down' floors, 'up' ceils to the next whole minute via core addSeconds.
+function minuteClock(w:Wire, _startDay:string, way:'down'|'up') {
+  const t = parseService({day:w.day,seconds:w.seconds});
+  if (!t.ok) throw Error('instant');
+  const r = renderService(t.value);
+  if (!r.ok) throw Error('render');
+  let value = t.value;
+  if (way === 'up' && r.value.second) {
+    const by = parseSeconds(String(60 - r.value.second));
+    if (!by.ok) throw Error('round');
+    value = addSeconds(value,by.value);
+  }
+  const m = renderService(value);
+  if (!m.ok) throw Error('render');
+  return [m.value.hour,m.value.minute].map(n => String(n).padStart(2,'0')).join(':');
+}
+// Whole minutes for people: spare time rounds down, lateness rounds up.
+function wholeMinutes(raw:string, way:'down'|'up') {
+  const negative = raw.startsWith('-');
+  const n = parseSeconds(negative ? raw.slice(1) : raw);
+  if (!n.ok) throw Error('duration');
+  const total = Number(raw.replace('-',''));
+  const whole = (negative ? way === 'down' : way === 'up') ? Math.ceil(total/60) : Math.floor(total/60);
+  if (whole === 0) return negative ? 'short by under a minute' : total === 0 ? 'no time' : 'under a minute';
+  const m = parseSeconds(String(whole*60));
+  if (!m.ok) throw Error('duration');
+  return (negative ? 'short by ' : '') + durationText(m.value);
+}
 const source = (key:string|null|undefined) => key ? sourceName(key) ?? 'unnamed source' : null;
 
 // Core values serialise to the wire shape through their own toJSON.
 const toWire = (v:unknown):Ev|null => v ? JSON.parse(JSON.stringify(v)) as Ev : null;
 type Ev = Readonly<{value:Wire;evidence:Readonly<{basis:Basis;source:string}>}>;
-function stamp(e:Ev|null|undefined, startDay:string, whatIf = false):Stamp|null {
+function stamp(e:Ev|null|undefined, startDay:string, whatIf = false, way:'down'|'up' = 'down'):Stamp|null {
   if (!e) return null;
-  return freeze({...clock(e.value,startDay),basis:e.evidence.basis,source:source(e.evidence.source),whatIf});
+  return freeze({...clock(e.value,startDay),display:minuteClock(e.value,startDay,way),basis:e.evidence.basis,
+    source:source(e.evidence.source),whatIf});
 }
 
 export type CanvasOptions = Readonly<{arrival:string|null;
@@ -115,13 +147,13 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
   const legs = journey.legs.map((leg,i):CanvasLeg => {
     const key = String.fromCharCode(97+i);
     const later = whatIf && ['leg:walk_transfer','leg:onward','leg:walk_end'].includes(leg.id);
-    let depart = stamp(toWire(leg.departure),startDay), arrive = stamp(toWire(leg.arrival),startDay);
+    let depart = stamp(toWire(leg.departure),startDay), arrive = stamp(toWire(leg.arrival),startDay,false,'up');
     let service:string|null = leg.mode === 'walk' ? null : routes[leg.id.slice(4)] ?? null;
-    if (leg.id === 'leg:intercity' && whatIf) arrive = stamp(planning,startDay,true);
+    if (leg.id === 'leg:intercity' && whatIf) arrive = stamp(planning,startDay,true,'up');
     if (later) {
       if (leg.id === 'leg:walk_transfer') { depart = stamp(planning,startDay,true); arrive = null; }
       if (leg.id === 'leg:onward') { depart = stamp(primary?.departure,startDay,true); arrive = null; }
-      if (leg.id === 'leg:walk_end') { depart = null; arrive = stamp(primary?.gate,startDay,true); }
+      if (leg.id === 'leg:walk_end') { depart = null; arrive = stamp(primary?.gate,startDay,true,'up'); }
     }
     if (leg.id === 'leg:onward') service = primary?.route ?? null;
     const f = fareRows.find(r => r.legId === leg.id);
@@ -139,13 +171,17 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
     results:readonly {delaySeconds:number;slackSeconds:string|null;kind:'holds'|'breaks';code:string;
       continuation:{route:string;departure:{day:string;seconds:string}}|null;gateArrival:{day:string;seconds:string}|null;
       gateDelaySeconds:string|null}[]}|null):Gauge|null => g && freeze({
-    status:g.status, allowance:duration(g.allowanceSeconds), slack:g.slackSeconds === null ? 'Unknown' : duration(g.slackSeconds), slackSeconds:g.slackSeconds === null ? 0 : Number(g.slackSeconds),
+    status:g.status, allowance:duration(g.allowanceSeconds), slack:g.slackSeconds === null ? 'Unknown' : duration(g.slackSeconds),
+    slackShort:g.slackSeconds === null ? 'Unknown' : wholeMinutes(g.slackSeconds,'down'), slackSeconds:g.slackSeconds === null ? 0 : Number(g.slackSeconds),
     firstBreak:g.firstBreakSeconds === null ? null : duration(g.firstBreakSeconds), fragile:g.fragile,
     rows:g.results.map(r => freeze({delay:duration(String(r.delaySeconds)),delaySeconds:r.delaySeconds,kind:r.kind,
-      slack:r.slackSeconds === null ? 'Unknown' : duration(r.slackSeconds),slackSeconds:r.slackSeconds === null ? 0 : Number(r.slackSeconds),continuationCode:r.code,
+      slack:r.slackSeconds === null ? 'Unknown' : duration(r.slackSeconds),
+      slackShort:r.slackSeconds === null ? 'Unknown' : wholeMinutes(r.slackSeconds,'down'),slackSeconds:r.slackSeconds === null ? 0 : Number(r.slackSeconds),continuationCode:r.code,
       continuation:r.continuation && {route:r.continuation.route,departure:clock(r.continuation.departure,startDay).clock},
       gate:r.gateArrival ? clock(r.gateArrival,startDay,true).clock : null,
-      gateDelay:r.gateDelaySeconds === null ? null : duration(r.gateDelaySeconds)}))
+      gateShort:r.gateArrival ? minuteClock(r.gateArrival,startDay,'up') : null,
+      gateDelay:r.gateDelaySeconds === null ? null : duration(r.gateDelaySeconds),
+      gateDelayShort:r.gateDelaySeconds === null ? null : wholeMinutes(r.gateDelaySeconds,'up')}))
   });
   const transferNames:Readonly<Record<string,string>> = {'leg:metro>leg:intercity':'Metro to intercity bus',
     'leg:intercity>leg:onward':'Intercity bus to local bus'};

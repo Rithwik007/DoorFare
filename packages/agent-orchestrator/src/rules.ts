@@ -89,21 +89,25 @@ function legAlias(p:Payload, text:string) {
 }
 
 // Decide once per turn from the first payload, then run the steps in order.
-function decide(p:Payload):Readonly<{steps:(p:Payload)=>Step[];reply:Reply}> {
+function decide(p:Payload):Readonly<{steps:(p:Payload)=>Step[];reply:Reply;next?:(p:Payload)=>Step|null}> {
   const text = p.message.toLowerCase();
   const conditions = conditionsIn(text);
   const extra = conditions.length ? {conditions} : {};
   const time = typedTime(text);
-  const saved = p.facts.some(f => f.label.startsWith('travel mode · '));
   const scenario = p.facts.some(f => f.label === 'planning arrival' && f.provenance === 'scenario');
   if (time) return {steps:() => [{kind:'call',tool:'planJourney',arrival:time}],reply:withBackup};
   if (/\b(recorded|original|reset|back|normal|undo)\b/.test(text) && scenario)
     return {steps:() => [{kind:'call',tool:'planJourney',arrival:null}],reply:summary};
   if (/\b(lock|booked|freeze|bought)\b/.test(text)) {
-    if (!saved) return {steps:() => [{kind:'call',tool:'createJourney'}],reply:summary};
-    return {steps:q => {
+    // Read the itinerary first when its legs are not in view (a what-if plan retires them).
+    let read = false, asked = false;
+    return {steps:() => [],next:q => {
+      if (asked) return null;
       const leg = legAlias(q,text);
-      return leg ? [{kind:'call',tool:'lockLeg',leg}] : [];
+      if (leg) { asked = true; return {kind:'call',tool:'lockLeg',leg}; }
+      if (!read) { read = true; return {kind:'call',tool:'readItinerary'}; }
+      asked = true;
+      return q.facts.some(f => f.label.startsWith('travel mode · ')) ? null : {kind:'call',tool:'createJourney'};
     },reply:summary};
   }
   if (/\b(save|keep|commit)\b/.test(text)) return {steps:() => [{kind:'call',tool:'createJourney'}],reply:summary};
@@ -128,7 +132,7 @@ export function localRules(): Provider {
     propose:(payload:Payload) => {
       plan ??= decide(payload);
       queue ??= plan.steps(payload);
-      const next = queue.shift();
+      const next = plan.next ? plan.next(payload) : queue.shift();
       return Promise.resolve(next ?? {kind:'reply',template:plan.reply(payload)});
     }
   });

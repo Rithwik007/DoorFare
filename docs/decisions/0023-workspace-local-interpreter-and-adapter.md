@@ -28,3 +28,10 @@ Task 16b needs a real provider adapter and a local model trial. Ollama is not in
 ## Blocks
 
 Real-model grounding quality evaluation (roadmap §5) waits on a local model.
+
+## Amendment · 22 December 2026 (owner's instruction)
+
+- **Cloud opt-in flag removed.** The owner wants to use API keys locally and in deployment. Setting `LLM_PROVIDER` to `groq`, `gemini` or `openai` together with `LLM_API_KEY` now selects that provider directly; default models are filled in (`llama-3.3-70b-versatile`, `gemini-2.0-flash`, `gpt-4o-mini`; verify current names with the provider). What leaves the machine is unchanged: only `buildPayload`'s projection (typed message, rendered facts with aliases, codes, tool names). Handles, place names, coordinates and receipts never leave.
+- **Deploy settings.** `HOST` (default `127.0.0.1`; `0.0.0.0` on a host) and `PORT`. `npm run serve` loads `.env` when present; `npm start` reads the platform's environment.
+- **UI rebuilt after the feature audit** (`docs/VALIDATION.md`): single-column "dusk to dawn" design, glass surfaces with a solid fallback and `prefers-reduced-transparency`, fonts bundled locally (Instrument Serif and Geist, both OFL-1.1, `@fontsource` 5.3.1 exact). Feasibility score, delay lab, revision numbers and reason codes removed from the traveller view. Times shown to the minute, rounded conservatively by the orchestrator through core arithmetic (departures down, arrivals and lateness up); exact clocks on hover.
+- **New API routes** `/api/arrival` (arrival what-if) and `/api/book` ("I've booked this"). Both are controls, so they always use the deterministic interpreter through the same checked conversation loop, whatever model is configured.
