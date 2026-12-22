@@ -1,0 +1,10 @@
+{
+  "name": "DoorFare",
+  "short_name": "DoorFare",
+  "description": "Door-to-door overnight trips between Hyderabad and Bengaluru, planned around the bus you booked.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d0b20",
+  "theme_color": "#0d0b20",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

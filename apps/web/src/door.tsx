@@ -4,6 +4,7 @@ import { api } from './api.ts';
 import type { City, DoorRequest, DoorView, TripLeg, TripOption } from './api.ts';
 import { Lock, Moon, Shield } from './icons.tsx';
 import { StopField, modeColor, modeIcon, sameStation } from './plan.tsx';
+import { clearSaved, loadSaved, storeSaved } from './saved.ts';
 
 // Door to door around the bus the traveller booked. Every time and amount shown is either the
 // traveller's own entry (the booked bus) or a server search result formatted by core.
@@ -63,14 +64,18 @@ export function DoorToDoor() {
   const [late,setLate] = useState(0);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState<string|null>(null);
+  const [saved,setSaved] = useState<{plannedAt:string;offline:boolean}|null>(null);
   const set = (k:keyof typeof f) => (v:string|boolean) => setF(x => ({...x,[k]:v}));
   useEffect(() => {
+    // Show the last plan straight away; it stays useful with no network at the bus stand.
+    const kept = loadSaved();
+    if (kept) { setView(kept.view); setF(x => ({...x,...kept.form} as typeof x)); setSaved({plannedAt:kept.plannedAt,offline:false}); }
     api.cities().then(r => {
       setCities(r.cities);
       setOrigin(r.cities.find(c => c.key === 'hyderabad')?.key ?? r.cities.find(c => /hyderabad/i.test(c.name))?.key ?? r.cities[0]?.key ?? '');
       setDest(r.cities.find(c => c.key === 'bmtc')?.key ?? r.cities.find(c => /bengaluru/i.test(c.name))?.key ?? r.cities.at(-1)?.key ?? '');
-      setF(x => ({...x,date:r.now.date}));
-    }).catch(() => setCities([]));
+      if (!kept) setF(x => ({...x,date:r.now.date}));
+    }).catch(() => { if (kept) setSaved({plannedAt:kept.plannedAt,offline:true}); else setCities([]); });
   },[]);
 
   async function plan(lateMinutes:number) {
@@ -78,11 +83,14 @@ export function DoorToDoor() {
       reportMinutes:Number(f.reportMinutes),drop:f.drop,arriveTime:f.arriveTime,arriveNextDay:f.arriveNextDay,destination:f.destination,
       alightMinutes:Number(f.alightMinutes),busLabel:f.busLabel,busFareRupees:f.busFare.trim() ? Number(f.busFare) : null,lateMinutes};
     setBusy(true); setError(null);
-    try { const r = await api.door(request); setView(r.door); setLate(lateMinutes); }
+    try {
+      const r = await api.door(request); setView(r.door); setLate(lateMinutes);
+      storeSaved({view:r.door,form:f,plannedAt:r.plannedAt,cities:[origin,dest]}); setSaved({plannedAt:r.plannedAt,offline:false});
+    }
     catch (e) { setError(errors[e instanceof Error ? e.message : ''] ?? 'Could not plan that trip.'); }
     finally { setBusy(false); }
   }
-  if (cities && cities.length < 2) return (
+  if (cities && cities.length < 2 && !view) return (
     <section className="glass p-7"><h2 className="serif text-3xl">Door to door</h2>
       <p className="mt-2 text-sm text-mute">Door-to-door planning needs a Hyderabad and a Bengaluru timetable on this server. See docs/timetables.md.</p></section>
   );
@@ -128,6 +136,12 @@ export function DoorToDoor() {
       <AnimatePresence mode="wait">
         {view && first && last ? (
           <motion.div key={last.arrive.exact+first.depart.exact} initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.5,ease}} className="space-y-5">
+            {saved ? (
+              <p className={'glass flex flex-wrap items-center gap-2 !rounded-full px-4 py-2 text-xs '+(saved.offline ? 'text-warn' : 'text-mute')}>
+                {saved.offline ? 'Offline · showing your saved plan' : 'Saved on this device'} · planned {saved.plannedAt}
+                <button type="button" className="ml-auto text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => { clearSaved(); setSaved(null); setView(null); }}>forget</button>
+              </p>
+            ) : null}
             <section className="glass relative overflow-hidden px-6 py-6 sm:px-9" aria-label="Summary">
               <div className="grid grid-cols-2 items-end gap-3">
                 <div><p className="text-xs tracking-[.18em] text-faint uppercase">Leave home by</p>
@@ -148,7 +162,7 @@ export function DoorToDoor() {
             <section className="glass px-4 py-6 sm:px-8" aria-label="Your night, stop by stop">
               <h3 className="mb-2 pl-1 text-[11px] tracking-[.18em] text-faint uppercase">Hyderabad · get to your bus</h3>
               <Legs o={first}/>
-              <Node time={first.arrive.display} title={view.bus.from} note={<>Report by {view.reportBy} · {view.spareAtBoarding} to spare</>}/>
+              <Node time={first.arrive.display} title={view.bus.from} note={<>Report by {view.reportBy} · {view.spareAtBoarding === 'just in time' ? 'just in time' : view.spareAtBoarding+' to spare'}</>}/>
               <div className="grid grid-cols-[3.6rem_1.25rem_1fr] gap-3">
                 <span/>
                 <span className="flex justify-center"><span className="min-h-44 w-[3px] rounded-full" style={{background:'linear-gradient(var(--dusk), var(--violet) 35%, #1d1840 60%, var(--dawn))'}}/></span>

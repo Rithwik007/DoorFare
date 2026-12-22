@@ -156,7 +156,7 @@ test('R33 tracked files contain no secret-looking strings and .env stays untrack
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,/LLM_API_KEY\s*=\s*\S{8,}/];
   const hits:string[] = [];
   for (const f of files) {
-    if (/\.(png|pdf|pptx|docx|zip|ico|woff2?)$/i.test(f)) continue;
+    if (/\.(png|pdf|pptx|docx|zip|ico|woff2?|gz|jpe?g)$/i.test(f)) continue;
     const lines = readFileSync(new URL(f,root),'utf8').split('\n');
     lines.forEach((line,i) => { if (patterns.some(p => p.test(line))) hits.push(f+':'+(i+1)); });
   }
@@ -181,4 +181,18 @@ test('R22 trip routes plan over a supplied timetable and fail closed without one
   assert.equal((await app.handle('POST','/api/trip',{city:'test',from:'Alpha',to:'Nowhere',date:'2026-12-17',time:'04:50'})).status,422);
   assert.equal((await app.handle('POST','/api/trip',{city:'mars',from:'a',to:'b',date:'2026-12-17',time:'04:50'})).status,404);
   assert.equal((await app.handle('POST','/api/trip',{city:'test',from:1,to:'b',date:'2026-12-17',time:'04:50'})).status,400);
+});
+
+test('R33 shipped timetable packs parse, carry attribution and contain no coordinate-like values',async()=>{
+  const { readdirSync } = await import('node:fs');
+  const { gunzipSync } = await import('node:zlib');
+  const dir = new URL('timetables/',root);
+  const packs = readdirSync(dir).filter(f => f.endsWith('.json.gz'));
+  for (const f of packs) {
+    const text = gunzipSync(readFileSync(new URL(f,dir))).toString('utf8');
+    assert.ok(!/\d+\.\d{4,}/.test(text),f+' contains a coordinate-like value');
+    const tt = JSON.parse(text) as {feed:{attribution:string;licence:string};stops:unknown[]};
+    assert.ok(tt.feed.attribution.length > 10 && tt.feed.licence.length > 2 && tt.stops.length > 0,f);
+  }
+  assert.ok(readFileSync(new URL('NOTICE.md',dir),'utf8').includes('no coordinates'));
 });

@@ -12,7 +12,9 @@ test('N02 R33 the web app requests only its own /api origin and loads no remote 
     const urls = [...text.matchAll(/https?:\/\/[^\s'"`)]+/g)].map(m => m[0]).filter(u => !u.startsWith('http://www.w3.org/'));
     assert.deepEqual(urls,[],f);
     for (const m of text.matchAll(/fetch\(([^,)]+)/g)) assert.equal(m[1],'path',f+' fetch target');
-    assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.geolocation|localStorage/.test(text),f);
+    assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.geolocation/.test(text),f);
+    // Device storage only in saved.ts, under one key.
+    if (f !== 'saved.ts') assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text),f+' uses device storage');
   }
   const html = readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/connect-src 'self'/);
@@ -35,4 +37,14 @@ test('R23 no client-side money or time formatting',()=>{
   for (const {f,text} of files) {
     assert.ok(!/toLocale(Time|Date)?String|Intl\.|new Date\(|Date\.now|toFixed\(|padStart\(|₹/.test(text),f);
   }
+});
+
+test('N02 the offline worker caches only same-origin app files, never API answers',()=>{
+  const sw = readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+  assert.match(sw,/url\.origin !== self\.location\.origin/);
+  assert.match(sw,/url\.pathname\.startsWith\('\/api\/'\)\) return;/);
+  assert.ok(!/https?:\/\//.test(sw),'no remote URLs in the worker');
+  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest',import.meta.url),'utf8')) as {start_url:string;icons:{src:string}[]};
+  assert.equal(manifest.start_url,'./');
+  assert.ok(manifest.icons.every(i => !/^https?:/.test(i.src)));
 });

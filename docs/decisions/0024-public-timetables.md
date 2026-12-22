@@ -15,7 +15,7 @@
 
 ## Decisions
 
-1. **Raw and compiled data are never committed.** `data/` is git-ignored: GTFS `stops.txt` contains coordinates (decision 0009) and the repository is public. Download and compile steps are in `docs/timetables.md`.
+1. **Raw data is never committed** (compiled, coordinate-free packs are, since decision 0026). `data/` is git-ignored: GTFS `stops.txt` contains coordinates (decision 0009) and the repository is public. Download and compile steps are in `docs/timetables.md`.
 2. **Coordinates are used only at compile time** to derive walking links (straight-line distance × 1.3 detour ÷ 1.2 m/s, links up to 400 m, minimum 30 s). The compiled JSON keeps stop names, groups, zones and walking seconds only (tested).
 3. **Pure package `packages/timetable`** (no dependencies, no host APIs): CSV reader, GTFS compiler (patterns split on overtaking; stops without times are dropped rather than invented), RAPTOR search with calendars, previous-day trips after midnight, Pareto options by number of vehicles, 120 s same-stop change time (assumed placeholder). Dependency rule: orchestrator → timetable; timetable depends on nothing.
 4. **Fares.** Zone-pair `fare_rules` (no route or contains id) compile to integer paise without floating point (`minorUnits`); a pair with conflicting prices is dropped. One fare covers consecutive metro rides joined by a change inside the same-named station (Miyapur → Ameerpet → Raidurg = ₹70, one fare). A vehicle without a published fare makes the total a subtotal; nothing priced shows Unknown, never ₹0. Route-specific fares (BMTC's 144 MB table) are not compiled.

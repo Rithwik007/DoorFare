@@ -7,10 +7,17 @@ Run: `npm.cmd run workspace` (builds the web app, starts the server). Dev mode: 
 
 ## Deploy
 
-Any Node 24 host (Render, Railway, Fly.io, a VM):
+The repository ships compiled timetables (`timetables/*.json.gz`, no coordinates; see `timetables/NOTICE.md`), so a deployment needs no data setup (decision 0026).
 
-1. Build command: `npm ci --ignore-scripts && npm run build:web`
-2. Start command: `npm start`
-3. Environment: `HOST=0.0.0.0`, `PORT` (usually set by the platform), and optionally `LLM_PROVIDER` + `LLM_API_KEY`.
+**Render (simplest):** push to GitHub, then on render.com choose *New + → Blueprint*, pick this repository; `render.yaml` creates the service. Add `LLM_PROVIDER` and `LLM_API_KEY` in the dashboard if you want an AI copilot.
 
-Sessions live in memory, so run a single instance. Note that the repository includes the private research evidence; review what you publish (decision 0009).
+**Any Docker host:**
+
+```powershell
+docker build -t doorfare .
+docker run -p 8787:8787 -e LLM_PROVIDER=groq -e LLM_API_KEY=your-key doorfare
+```
+
+**Plain Node 24 host:** build `npm ci --ignore-scripts && npm run build:web`, start `npm start`, set `HOST=0.0.0.0`.
+
+Health check: `GET /api/health`. Sessions live in memory: run one instance. Update timetables by recompiling (docs/timetables.md), running `node tools/pack-timetables.mts` and committing the packs.

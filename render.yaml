@@ -1,0 +1,13 @@
+# One-click deploy on Render (render.com): New + > Blueprint > this repository.
+services:
+  - type: web
+    name: doorfare
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      # Optional AI copilot. Leave unset for the built-in rule interpreter.
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_API_KEY
+        sync: false

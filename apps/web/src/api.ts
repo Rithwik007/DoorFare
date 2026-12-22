@@ -24,7 +24,7 @@ export type DoorRequest = Readonly<{originCity:string;destinationCity:string;hom
   busFareRupees:number|null;lateMinutes:number}>;
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
 export const api = {
-  door:(r:DoorRequest) => post<{door:DoorView}>('/api/door',r),
+  door:(r:DoorRequest) => post<{door:DoorView;plannedAt:string}>('/api/door',r),
   cities:() => post<{now:{date:string;time:string};cities:City[]}>('/api/cities',{}),
   stops:(city:string,q:string) => post<{stops:{name:string;modes:string[]}[]}>('/api/trip/stops',{city,q}),
   trip:(city:string,from:string,to:string,date:string,time:string,laterMinutes:number) =>

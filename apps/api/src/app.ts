@@ -92,7 +92,8 @@ export function createApp(options:AppOptions) {
       }
       try {
         const r = planDoorToDoor(origin,destination,{...input,busFarePaise} as Parameters<typeof planDoorToDoor>[2]);
-        return r.ok ? {status:200,body:{door:r.value}} : {status:422,body:{error:r.code}};
+        const now = (options.now ?? istNow)();
+        return r.ok ? {status:200,body:{door:r.value,plannedAt:now.date+' '+now.time}} : {status:422,body:{error:r.code}};
       } catch { return fail(500,'internal_invariant'); }
     }
     if (path === '/api/trip/stops' || path === '/api/trip') {
