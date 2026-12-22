@@ -1,6 +1,6 @@
 # DoorFare handover at Task 15
 
-Sections A–I describe the tagged snapshot. The post-freeze note at the end records a separate commit made during preparation.
+Sections A–I describe the tagged snapshot. The post-freeze note at the end records two separate commits made during preparation.
 
 The frozen tree contains the standalone replay, the reality checker, local tool contracts, a conversation fact ledger and offline disclosure checks. No provider is enabled. The tag predates Task 16. Keep the backup private. It includes the original research history.
 
@@ -377,7 +377,7 @@ At the tagged revision Git tracked 207 files. These are the root entries includi
 
 ### Local files excluded from the bundle
 
-The eight files already present in `docs/handoff/` were untracked at freeze. They were excluded from the handover commit and bundle by request. See the post-freeze note for a subsequent change in the shared checkout. Only `docs/handoff/codex-state-report.md` is added by the report commit. The ZIP and text file are local artifacts alongside the six notes.
+The eight files already present in `docs/handoff/` were untracked at freeze. The freeze excluded them from the bundle. See the post-freeze note for a subsequent change in the shared checkout. The final report commit touches only `docs/handoff/codex-state-report.md`. The ZIP and text file are local artifacts alongside the six notes.
 
 - `docs/handoff/00-HANDOFF-READ-FIRST.md`
 - `docs/handoff/01-PROJECT-STATE.md`
@@ -455,7 +455,7 @@ After the tag and backup, a separate edit to `packages/agent-orchestrator/src/in
 
 ## Post-freeze note · shared master
 
-During verification another commit landed on master after the tag. It is outside the 68-commit bundle. This extends the history above through the parent observed during report preparation.
+During verification another commit landed on master after the tag. It is outside the 68-commit bundle. This and the additional commit at the end extend the history above through the parent of the final report commit.
 
 ```text
 62181ee94eb8c78344e2df25eb02151d823ecbcf Add bounded conversation loop with scripted provider and traveller confirmation
@@ -471,3 +471,39 @@ During verification another commit landed on master after the tag. It is outside
 ### Restore check on Windows
 
 The temporary bundle checkout inherited `core.autocrlf=true` and materialised 199 files with CRLF, including the sample and evidence. The first restored `npm.cmd --offline test` exited 1 with “Privacy check failed. Test output withheld.” A diagnostic run limited to test names, categories and counts reported 274 passes and one failure in the deterministic sample regeneration test. The source checkout uses LF. For a byte-preserving restore use `git clone -c core.autocrlf=false C:\Rithwik\Projects\DoorFare-handoff.bundle DoorFare-restored` in an empty destination context. The tests and evidence require no edits.
+
+The LF restore matched the SHA-256 digests of both original evidence JSON files and the sample. The following are the final results of `npm.cmd --offline test` with the report present, before recording these results. No tests or source files were edited for verification.
+
+**Frozen bundle, restored with LF** (same 275 tests as section B).
+
+```text
+ℹ tests 275
+ℹ suites 0
+ℹ pass 275
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72440.3906
+```
+
+**Shared checkout at `62181ee`** (18 additional conversation tests from the separate commit).
+
+```text
+ℹ tests 293
+ℹ suites 0
+ℹ pass 293
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 122599.6136
+```
+
+### Additional concurrent commit before finalisation
+
+```text
+6c17e949adce3bfa5ae547f1036403407977c36b Add Codex state report and Task 15 handoff bundle
+```
+
+This second external commit picked up the draft of this file and the remaining Task 15 ZIP and text file while verification was in progress. All eight files listed in F are now tracked on master through those two separate commits. None is in the frozen bundle. The final report-only commit records the test results and this history without undoing either commit. There were no source or test changes in this second commit.
