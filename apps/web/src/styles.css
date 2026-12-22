@@ -23,6 +23,7 @@
 }
 
 html, body, #root { min-height: 100%; }
+body { overflow-x: hidden; }
 body { background: var(--sky); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
   font-feature-settings: "ss01", "tnum"; }
 

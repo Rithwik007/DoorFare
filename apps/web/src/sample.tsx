@@ -1,0 +1,116 @@
+import { motion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from './api.ts';
+import type { CanvasLeg, CanvasView, Condition, Pending } from './api.ts';
+import { AskDock, ConfirmSheet } from './ask.tsx';
+import type { Message } from './ask.tsx';
+import { Hero, Ribbon } from './journey.tsx';
+import { ArrivalWhatIf, RunningLate } from './late.tsx';
+import { Checks, Fare } from './trust.tsx';
+
+type Mode = 'metro'|'intercity_bus'|'local_bus';
+const conditionValues:Readonly<Record<string,Condition>> = {luggage:{kind:'luggage',label:'carried'},weather:{kind:'weather',label:'rain'}};
+
+// The original recorded replay (Sample night): the grounded conversation over the pinned sample.
+export function SampleNight() {
+  const [session,setSession] = useState<string|null>(null);
+  const [provider,setProvider] = useState('');
+  const [view,setView] = useState<CanvasView|null>(null);
+  const [messages,setMessages] = useState<Message[]>([]);
+  const [pending,setPending] = useState<{p:Pending;text:string;mode?:Mode}|null>(null);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState<string|null>(null);
+  const [conditions,setConditions] = useState<string[]>([]);
+  const [delay,setDelay] = useState<number|null>(null);
+  const next = useRef(1);
+  const push = useCallback((m:Omit<Message,'id'>) => setMessages(ms => [...ms,{...m,id:next.current++}]),[]);
+
+  useEffect(() => {
+    api.open().then(r => {
+      setSession(r.id); setProvider(r.provider); setView(r.view);
+      push({role:'doorfare',text:'Ask me anything about tonight: when to leave, what if the bus is early or late, what if you miss a connection. I only quote checked times and fares.',stop:'replied'});
+    }).catch(() => setError('The DoorFare server is not running. Start it with npm.cmd run workspace.'));
+  },[push]);
+
+  async function run<T>(f:() => Promise<T>) {
+    setBusy(true); setError(null);
+    try { return await f(); } catch (e) { setError(e instanceof Error ? e.message.replaceAll('_',' ') : 'Something went wrong'); return null; }
+    finally { setBusy(false); }
+  }
+  const values = (ids:readonly string[]) => ids.flatMap(id => conditionValues[id] ? [conditionValues[id]] : []);
+
+  async function send(text:string) {
+    if (!session) return;
+    push({role:'you',text});
+    const r = await run(() => api.say(session,text));
+    if (!r) return;
+    setView(r.view);
+    push({role:'doorfare',text:r.turn.text,label:r.turn.label,stop:r.turn.stop});
+    if (r.turn.pending) setPending({p:r.turn.pending,text:r.turn.text});
+  }
+  async function book(leg:CanvasLeg) {
+    if (!session || leg.mode === 'walk' || leg.mode === 'personal_lift') return;
+    const mode = leg.mode;
+    const r = await run(() => api.book(session,mode));
+    if (!r) return;
+    setView(r.view);
+    if (r.turn.pending) setPending({p:r.turn.pending,text:r.turn.text,mode});
+    else push({role:'event',text:'That leg could not be marked booked right now'});
+  }
+  async function decide(yes:boolean) {
+    if (!session || !pending) return;
+    const held = pending; setPending(null);
+    const r = await run(() => (yes ? api.confirm : api.decline)(session,held.p.approval));
+    if (!r) return;
+    setView(r.view);
+    // Saving was a step towards marking a booking: continue to the lock the traveller asked for.
+    if (yes && r.outcome.status === 'applied' && held.p.operation === 'create' && held.mode) {
+      const again = await run(() => api.book(session,held.mode as Mode));
+      if (again) { setView(again.view); if (again.turn.pending) setPending({p:again.turn.pending,text:again.turn.text,mode:held.mode}); }
+    }
+  }
+  async function arrival(t:string|null) {
+    if (!session) return;
+    const r = await run(() => api.arrival(session,t));
+    if (r) setView(r.view);
+  }
+  async function lab(ids:readonly string[], minutes:number|null) {
+    if (!session) return;
+    const r = await run(() => api.lab(session,values(ids),minutes));
+    if (r) { setView(r.view); setConditions([...ids]); setDelay(minutes); }
+  }
+  const jump = (id:string) => document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
+
+  return (
+    <div className="mx-auto w-full max-w-[44rem] pb-40">
+      <div className="mb-6 text-center">
+        <p className="text-xs tracking-[.2em] text-faint uppercase">Sample night</p>
+        <h1 className="serif mt-2 text-4xl">The recorded trip, replayed</h1>
+        <p className="mt-2 text-sm text-mute">One real overnight journey from the research data. Try what-ifs, delays and the grounded copilot.</p>
+      </div>
+      {error ? <p role="alert" className="glass mb-4 px-5 py-3 text-sm text-bad">{error}</p> : null}
+      {view ? (
+        <motion.main className="space-y-5" initial="hidden" animate="show" variants={{hidden:{},show:{transition:{staggerChildren:.08}}}}>
+          {[
+            <Hero key="hero" view={view} onReset={() => void arrival(null)} actions={<>
+              <button type="button" className="chip" onClick={() => jump('late')}>Running late?</button>
+              <button type="button" className="chip" onClick={() => jump('arrival')}>Bus early or late?</button>
+              <button type="button" className="chip" onClick={() => document.getElementById('ask')?.focus()}>Ask a question</button>
+            </>}/>,
+            <Ribbon key="ribbon" view={view} onBook={l => void book(l)}/>,
+            <RunningLate key="late" view={view} busy={busy} conditions={conditions}
+              onReport={m => void lab(conditions,m)}
+              onCondition={id => void lab(conditions.includes(id) ? conditions.filter(c => c !== id) : [...conditions,id],delay)}/>,
+            <ArrivalWhatIf key="arrival" view={view} busy={busy} onArrival={t => void arrival(t)}/>,
+            <div key="pair" className="grid gap-5 md:grid-cols-[1.25fr_1fr]"><Checks view={view}/><Fare view={view}/></div>
+          ].map(node => (
+            <motion.div key={node.key} variants={{hidden:{opacity:0,y:18},show:{opacity:1,y:0,transition:{duration:.6,ease:[0.22,1,0.36,1]}}}}>{node}</motion.div>
+          ))}
+          <p className="pt-2 text-center text-[11px] text-faint">{view.banner}. No live tracking, bookings or seat availability.</p>
+        </motion.main>
+      ) : !error ? <div className="grid h-[50vh] place-items-center"><span className="serif animate-pulse text-3xl text-mute">Loading the sample…</span></div> : null}
+      <AskDock messages={messages} busy={busy} provider={provider} onSend={m => void send(m)}/>
+      <ConfirmSheet pending={pending} onConfirm={() => void decide(true)} onDecline={() => void decide(false)}/>
+    </div>
+  );
+}
