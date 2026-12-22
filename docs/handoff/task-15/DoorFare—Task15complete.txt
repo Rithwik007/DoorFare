@@ -1,0 +1,107 @@
+DoorFare — Task 15 complete ✅
+275 tests passed. Zero denied sends. Working tree clean.
+
+[Download Task 15 ZIP — 12 changed files + 8 text outputs](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/DoorFare-Task-15.zip)
+
+All 20 archive entries verified.
+
+Commit: ba9b296 — Ground replies in current tool facts and gate provider disclosure.
+1. Fact registry and disclosure
+Tool	Quotable facts
+planJourney	Arrival, readiness, departure, gate, service, backup, indicative fare
+explain	Allowance, slack, shortfall, disagreement
+checkFeasibility	Score, verdict, check counts
+simulateDelays	Original and adjusted breaking delays
+listAlternatives	Best continuation, timing, allowance, remaining count
+readItinerary	Endpoint aliases, travel modes, lock count
+createJourney	Proposed journey and screening facts
+lockLeg	Proposed lock count and screening facts
+Every other reviewed field remains local. Adding an unclassified output field fails the registry test.
+
+The provider allowlist contains six top-level fields.
+Field	Permitted content
+system	Fixed instructions
+message	Approved, scanned traveller input
+facts	Current fact slots and provenance
+reasonCodes	Closed reason codes
+verdictCodes	Closed verdict codes
+tools	Tool names and descriptions
+2. Golden provider payload
+The recorded payload contains 19 facts, four distinct reason codes and eight tools.
+Slot	Meaning	Provider receives
+f1	Arrival	04:37
+f2	Ready	04:52
+f4	Recommended service	option_a
+f5	Departure	04:55
+f6	Gate arrival	05:22
+f7	Backup service	option_b
+f8	Backup departure	05:00
+f9	Indicative fare	₹1045
+f12	Transfer allowance	15 minutes
+f13	Spare time	3 minutes
+[Complete golden payload, field by field](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-06-Golden-payload.txt)
+3. Rejection tests
+Injected reply	Rejection	Correct fallback
+Arrive 05:12	ungrounded_literal	✓
+Fare ₹999	ungrounded_literal	✓
+₹1,045	ungrounded_literal	✓
+ten minutes	ungrounded_literal	✓
+bus7stop	ungrounded_literal	✓
+{{f999999}}	unknown_slot	✓
+{{f01}}	malformed_slot	✓
+Previous plan's slot	stale_slot	✓
+Empty reply	empty_reply	✓
+Scenario label removal	scenario_slot_without_label	✓
+Every rejection returned the matching core explanation.
+4. Two-turn demonstration
+Turn 1 — Recorded journey
+
+Model template:
+Arrive at {{f1}}, take {{f4}} at {{f5}}, gate at {{f6}}.
+Locally rendered:
+Arrive at 04:37, take KBS-3A at 04:55, gate at 05:22.
+
+Turn 2 — What if I arrive at 04:30?
+Arrive at what-if · 04:30, take what-if · KBS-3A at what-if · 04:45, gate at what-if · 05:12.
+
+Previous slots remained valid before the edit and became stale afterward.
+- Identical replay confirmed twice.
+- Three denied attempts, zero sink calls.
+- 3,000 generated aliases, zero collisions.
+The tests caught a real bug where two KBS-3A departures shared an alias. Fixed by binding aliases to individual trip references.
+5. Verification
+npm.cmd --offline test
+
+ℹ tests 275
+ℹ pass 275
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+Exit 0
+All 261 previous tests retained, with 14 additions.
+npm.cmd --offline run coverage
+
+Lines       99.87%
+Branches    94.66%
+Functions   99.78%
+Exit 0
+Core, research, previous tests, dependencies and earlier decisions remain unchanged.
+
+Decision 0021 — Proposed. Decision 0010 currently prohibits raw traveller messages and exact travel values. The expanded Task 15 payload is tested offline and awaits policy approval before live use.
+
+Remaining limitations
+- A model can still select the wrong valid slot. Task 24 must display the deterministic journey card beside chat.
+- The restricted English vocabulary can reject harmless sentences.
+- The existing privacy scanner lives under tools/. Its patterns were reproduced and extended locally. A shared pure scanner is worth considering later.
+Traceability has 52 IDs — 2 complete, 23 in progress, 26 unstarted and 1 superseded.
+Output files
+- [Complete report](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-08-Report.txt)
+- [Baseline tests](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-01-Baseline.txt)
+- [Full test output](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-02-Full-tests.txt)
+- [Coverage](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-03-Coverage.txt)
+- [Development checks](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-04-Development-checks.txt)
+- [Two-turn replay and rejections](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-05-Two-turn-and-rejections.txt)
+- [Golden payload](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-06-Golden-payload.txt)
+- [Changed files and commit](C:/Users/rithw/.codex/visualizations/2026/12/08/01a2553f-c4de-7200-ae34-b6a4cc347da7/DoorFare-Task-15/15-07-Changed-files-and-commit.txt)
+Task 16 has not started. Waiting for your review.
