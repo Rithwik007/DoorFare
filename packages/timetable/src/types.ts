@@ -20,4 +20,6 @@ export type Timetable = Readonly<{
   // Published origin→destination fares in integer paise, keyed "originZone|destinationZone".
   // Only simple zone-pair fare rules are compiled; anything else is left out (fare unknown).
   fares?:Readonly<Record<string,number>>; currency?:string;
+  // Seconds to get from the street onto a metro platform and back out (compile options).
+  access?:Readonly<{entry:number; exit:number}>;
 }>;

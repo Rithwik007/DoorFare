@@ -1,9 +1,9 @@
-import type { CanvasView, TripView } from '@doorfare/agent-orchestrator';
+import type { CanvasView, DoorView, TripView } from '@doorfare/agent-orchestrator';
 
 // The browser talks only to the local workspace server on its own origin. It never
 // calls a model, a provider or any other host, and it never computes a value it shows.
 
-export type { TripLeg, TripOption, TripView } from '@doorfare/agent-orchestrator';
+export type { DoorView, TripLeg, TripOption, TripView } from '@doorfare/agent-orchestrator';
 export type { CanvasView, CanvasLeg, CanvasTransfer, Gauge, DelayRow, Stamp } from '@doorfare/agent-orchestrator';
 export type Pending = Readonly<{approval:string;operation:'create'|'lockLeg';score:number;verdict:string;
   lockedBefore:number;lockedAfter:number}>;
@@ -19,8 +19,12 @@ async function post<T>(path:string, body:object):Promise<T> {
   return data;
 }
 
+export type DoorRequest = Readonly<{originCity:string;destinationCity:string;home:string;board:string;date:string;departTime:string;
+  reportMinutes:number;drop:string;arriveTime:string;arriveNextDay:boolean;destination:string;alightMinutes:number;busLabel:string;
+  busFareRupees:number|null;lateMinutes:number}>;
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
 export const api = {
+  door:(r:DoorRequest) => post<{door:DoorView}>('/api/door',r),
   cities:() => post<{now:{date:string;time:string};cities:City[]}>('/api/cities',{}),
   stops:(city:string,q:string) => post<{stops:{name:string;modes:string[]}[]}>('/api/trip/stops',{city,q}),
   trip:(city:string,from:string,to:string,date:string,time:string,laterMinutes:number) =>

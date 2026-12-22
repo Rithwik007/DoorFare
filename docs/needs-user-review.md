@@ -10,3 +10,4 @@
 - Cloud model use: setting `LLM_PROVIDER` + `LLM_API_KEY` sends the typed message and rendered times/fares to that provider (your decision, 2026-12-22). Verify the default model names before deploying.
 - Real timetables (0024): HMRL metro, TGSRTC city buses and BMTC installed locally (data/ is git-ignored).
 - 0024 assumed numbers: 120 s change time, 1.2 m/s walking, 1.3 detour, 400 m walking links, 240 s metro entry, 120 s exit.
+- 0025 (Proposed): door to door around a booked bus; defaults 30 min early at boarding, 10 min to get off; station entry 4 min / exit 2 min.

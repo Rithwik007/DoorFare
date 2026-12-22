@@ -1,5 +1,14 @@
 # DoorFare · demo script
 
+## Door to door (main flow)
+
+1. Open the app: "Door to door" is pre-filled with the recorded trip (Panjagutta → bus 8207 17:30 from MGBS → Kempegowda 04:37 → Muneshwara Devasthana).
+2. Press **Plan door to door**: leave home 16:39, Red line to MGBS, out by 17:00; booked bus kept fixed; KBS-3A 04:55; at the door 05:20; ₹1010 + unpriced city bus.
+3. **Bus running late? +30 min**: only the Bengaluru part changes (352-B 05:20 → 05:41); the original arrival is struck through.
+4. **City trips**: Hyderabad metro + buses in one search (Mehdipatnam → MGBS via 65M and the Red line).
+
+## Sample night (recorded replay)
+
 ```powershell
 npm.cmd run workspace
 ```

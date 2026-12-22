@@ -10,7 +10,7 @@ import { freeze } from './inputs.ts';
 
 export type TripTime = Readonly<{exact:string; display:string; nextDay:boolean}>;
 export type TripLeg = Readonly<
-  | {kind:'walk'; from:string; to:string; depart:TripTime; arrive:TripTime; minutes:string}
+  | {kind:'walk'; from:string; to:string; depart:TripTime; arrive:TripTime; minutes:string; note?:'enter'|'exit'}
   | {kind:'ride'; mode:'metro'|'bus'|'rail'|'other'; route:string; headsign:string; from:string; to:string;
       depart:TripTime; arrive:TripTime; stops:number}>;
 // Fare: published zone-pair fares only. `complete` is false when any vehicle has no known fare;
@@ -63,6 +63,12 @@ function fareFor(tt:Timetable, j:Journey):TripFare {
   return freeze({text:formatAmount(amount.value),complete,paise:total});
 }
 
+// A synthetic station walk carries its note; any other leg carries none.
+function noteOf(notes:ReadonlyMap<object,'enter'|'exit'>, l:object):{note:'enter'|'exit'}|Record<never,never> {
+  const n = notes.get(l);
+  return n ? {note:n} : {};
+}
+
 // Consecutive walking links read as one walk from the first stop to the last.
 function mergeWalks(j:Journey):Journey {
   const legs:Journey['legs'][number][] = [];
@@ -107,15 +113,23 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
   const name = (i:number) => tt.stops[i]?.name.replace(/\s*-\s*Platform.*$/i,'').replace(/\s+(twd|towards)\s+.*$/i,'') ?? 'Unnamed stop';
   const options:{raw:number;start:number;rides:number;option:TripOption}[] = [];
   const seen = new Set<string>();
-  let after = Number(t[1])*3600 + Number(t[2])*60;
+  // Starting or ending at a metro station includes getting onto the platform or back to the street.
+  const metroOnly = (ids:readonly number[]) => ids.every(i => tt.stops[i]?.mode === 'metro');
+  const entry = metroOnly(from) ? tt.access?.entry ?? 0 : 0, exit = metroOnly(to) ? tt.access?.exit ?? 0 : 0;
+  let after = Number(t[1])*3600 + Number(t[2])*60 + entry;
   // Successive searches: the next option must leave after the previous option's first vehicle.
   for (let round = 0; round < 6 && options.length < (q.options ?? 4); round++) {
     const r = search(tt,{date:q.date,from,to,departAfter:after});
     if (!r.ok) return r.code === 'invalid_date' || r.code === 'outside_feed' || r.code === 'invalid_time' || r.code === 'no_stops'
       ? {ok:false,code:r.code} : {ok:false,code:'no_route'};
     if (!r.value.length) break;
-    for (const raw of r.value) {
-      const j = mergeWalks(raw);
+    for (const found of r.value) {
+      const notes = new Map<object,'enter'|'exit'>();
+      const legs = [...mergeWalks(found).legs];
+      const head = legs[0], tail = legs.at(-1);
+      if (entry && head) { const w = {kind:'walk' as const,from:head.from,to:head.from,depart:head.depart-entry,arrive:head.depart}; notes.set(w,'enter'); legs.unshift(w); }
+      if (exit && tail) { const w = {kind:'walk' as const,from:tail.to,to:tail.to,depart:tail.arrive,arrive:tail.arrive+exit}; notes.set(w,'exit'); legs.push(w); }
+      const j = {...found,legs,depart:found.depart-(head ? entry : 0),arrive:found.arrive+(tail ? exit : 0)};
       const key = j.legs.map(l => l.kind+':'+l.depart+':'+l.arrive).join('|');
       if (seen.has(key)) continue;
       seen.add(key);
@@ -124,7 +138,7 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
         // only the very first leg (leaving) rounds down.
         legs:j.legs.map((l,i) => l.kind === 'walk'
           ? freeze({kind:'walk' as const,from:name(l.from),to:name(l.to),depart:clock(l.depart,i === 0 ? 'down' : 'up'),arrive:clock(l.arrive,'up'),
-              minutes:minutes(l.arrive-l.depart)})
+              minutes:minutes(l.arrive-l.depart),...noteOf(notes,l)})
           : freeze({kind:'ride' as const,mode:tt.routes[l.route]?.mode ?? 'other',route:tt.routes[l.route]?.short ?? '',headsign:l.headsign,
               from:name(l.from),to:name(l.to),depart:clock(l.depart,'down'),arrive:clock(l.arrive,'up'),stops:l.stops}))})});
     }

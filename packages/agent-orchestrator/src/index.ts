@@ -203,3 +203,6 @@ export { planTrip, tripStopChoices, tripStops } from './trip.ts';
 export type { TripError, TripLeg, TripOption, TripTime, TripView } from './trip.ts';
 export type { Timetable } from '@doorfare/timetable';
 export { compile as compileTimetable, compileFeeds as compileTimetables } from '@doorfare/timetable';
+export { planDoorToDoor } from './door.ts';
+export type { DoorError, DoorInput, DoorView } from './door.ts';
+export type { TripFare } from './trip.ts';

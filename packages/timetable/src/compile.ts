@@ -192,6 +192,6 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   });
   return {ok:true,value:{
     feed:{name:options.name,attribution:options.attribution,licence:options.licence,validFrom,validTo,version:versions.join('+')},
-    stops,services,routes,patterns,footpaths,
+    stops,services,routes,patterns,footpaths,access:{entry,exit},
     ...(Object.keys(fares).length && currencies.size === 1 ? {fares,currency:[...currencies][0] ?? ''} : {})}};
 }

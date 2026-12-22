@@ -14,7 +14,7 @@ const errors:Record<string,string> = {
   outside_feed:'That date is outside the timetable we have.', invalid_time:'Enter a time like 04:50.', invalid_date:'Enter a valid date.'
 };
 
-function StopField({label,city,value,onChange}:{label:string;city:string;value:string;onChange:(v:string)=>void}) {
+export function StopField({label,city,value,onChange}:{label:string;city:string;value:string;onChange:(v:string)=>void}) {
   const [text,setText] = useState(value);
   const [items,setItems] = useState<{name:string;modes:string[]}[]>([]);
   const [open,setOpen] = useState(false);
@@ -64,11 +64,11 @@ function StopField({label,city,value,onChange}:{label:string;city:string;value:s
   );
 }
 
-const modeIcon = (l:TripLeg) => l.kind === 'walk' ? Walk : l.mode === 'metro' ? Metro : Bus;
+export const modeIcon = (l:TripLeg) => l.kind === 'walk' ? Walk : l.mode === 'metro' ? Metro : Bus;
 // Metro lines in their own colours; buses sky blue; walking muted.
 const lineColours:Record<string,string> = {'Red line':'#ff6b6b','Green line':'#5fd38d','Blue line':'#5aa9ff','Yellow line':'#ffd166','Purple line':'#b18cff','Pink line':'#ff8fc7'};
-const modeColor = (l:TripLeg) => l.kind === 'walk' ? 'var(--walk)' : lineColours[l.route] ?? (l.mode === 'metro' ? 'var(--metro)' : 'var(--local)');
-const sameStation = (l:TripLeg) => l.kind === 'walk' && l.from === l.to;
+export const modeColor = (l:TripLeg) => l.kind === 'walk' ? 'var(--walk)' : lineColours[l.route] ?? (l.mode === 'metro' ? 'var(--metro)' : 'var(--local)');
+export const sameStation = (l:TripLeg) => l.kind === 'walk' && l.from === l.to;
 
 function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;onToggle:()=>void}) {
   const rides = o.legs.filter(l => l.kind === 'ride');
@@ -92,7 +92,7 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
                 {i ? <span className="text-faint">›</span> : null}
                 <span className={'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs '+(l.kind === 'walk' ? 'text-mute' : 'bg-white/[.07] font-semibold')}
                   style={{color:modeColor(l)}}>
-                  <Icon/>{l.kind === 'walk' ? (sameStation(l) ? 'change' : l.minutes) : l.route}
+                  <Icon/>{l.kind === 'walk' ? (l.note ? l.note : sameStation(l) ? 'change' : l.minutes) : l.route}
                 </span>
               </span>
             );
@@ -110,7 +110,7 @@ function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;
                 <span className="flex justify-center"><span className="mt-1 h-full w-[3px] rounded-full" style={{background:modeColor(l)}}/></span>
                 <span className="text-sm">
                   {l.kind === 'walk'
-                    ? sameStation(l) ? <>Change at <b className="font-medium">{l.to}</b> ({l.minutes} walk)</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
+                    ? l.note === 'enter' ? <>Enter {l.from} station ({l.minutes})</> : l.note === 'exit' ? <>Exit to the street ({l.minutes})</> : sameStation(l) ? <>Change at <b className="font-medium">{l.to}</b> ({l.minutes} walk)</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
                     : <><b className="font-semibold" style={{color:modeColor(l)}}>{l.route}</b> towards {l.headsign || l.to}<br/>
                       <span className="text-mute">{l.from} → <b className="font-medium text-ink">{l.to}</b> · {l.stops} stop{l.stops === 1 ? '' : 's'} · arrive {l.arrive.display}</span></>}
                 </span>

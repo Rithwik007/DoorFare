@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { canvasView, confirm, decline, localRules, planTrip, say, start, tripStopChoices } from '@doorfare/agent-orchestrator';
+import { canvasView, confirm, decline, localRules, planDoorToDoor, planTrip, say, start, tripStopChoices } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Provider, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -64,6 +64,37 @@ export function createApp(options:AppOptions) {
     if (path === '/api/session') return open();
     if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
       name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}))}};
+    if (path === '/api/door') {
+      // Door to door around a booked bus. Rupees to paise happens here, on the host.
+      const all = options.timetables ?? {};
+      const [originCity,destinationCity] = ['originCity','destinationCity'].map(k => field(body,k));
+      const origin = typeof originCity === 'string' && Object.hasOwn(all,originCity) ? all[originCity] : undefined;
+      const destination = typeof destinationCity === 'string' && Object.hasOwn(all,destinationCity) ? all[destinationCity] : undefined;
+      if (!origin || !destination) return fail(404,'unknown_city');
+      const text = (k:string) => { const v = field(body,k); return typeof v === 'string' && v.length <= 120 ? v : null; };
+      const int = (k:string) => { const v = field(body,k); return typeof v === 'number' && Number.isSafeInteger(v) ? v : null; };
+      const fare = field(body,'busFareRupees');
+      const busFarePaise = fare === null || fare === undefined || fare === '' ? null
+        : typeof fare === 'number' && Number.isSafeInteger(fare) && fare >= 0 && fare <= 100_000 ? fare*100 : -1;
+      const input = {home:text('home'),board:text('board'),date:text('date'),departTime:text('departTime'),reportMinutes:int('reportMinutes'),
+        drop:text('drop'),arriveTime:text('arriveTime'),arriveNextDay:field(body,'arriveNextDay'),destination:text('destination'),
+        alightMinutes:int('alightMinutes'),busLabel:text('busLabel') ?? ''};
+      if (Object.values(input).some(v => v === null) || typeof input.arriveNextDay !== 'boolean' || busFarePaise === -1)
+        return fail(400,'invalid_door');
+      // "Bus running late": whole minutes added to the entered arrival, on the host.
+      const late = field(body,'lateMinutes') ?? 0;
+      if (!(typeof late === 'number' && Number.isSafeInteger(late) && late >= 0 && late <= 600)) return fail(400,'invalid_door');
+      const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(input.arriveTime));
+      if (m && late) {
+        let total = Number(m[1])*60+Number(m[2])+late;
+        if (total >= 1440) { if (input.arriveNextDay) return {status:422,body:{error:'no_last_mile'}}; total -= 1440; input.arriveNextDay = true; }
+        input.arriveTime = String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+      }
+      try {
+        const r = planDoorToDoor(origin,destination,{...input,busFarePaise} as Parameters<typeof planDoorToDoor>[2]);
+        return r.ok ? {status:200,body:{door:r.value}} : {status:422,body:{error:r.code}};
+      } catch { return fail(500,'internal_invariant'); }
+    }
     if (path === '/api/trip/stops' || path === '/api/trip') {
       const city = field(body,'city');
       const tt = typeof city === 'string' && Object.hasOwn(options.timetables ?? {},city) ? options.timetables?.[city] : undefined;

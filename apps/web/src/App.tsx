@@ -7,6 +7,7 @@ import type { Message } from './ask.tsx';
 import { Shield } from './icons.tsx';
 import { Hero, Ribbon } from './journey.tsx';
 import { ArrivalWhatIf, RunningLate } from './late.tsx';
+import { DoorToDoor } from './door.tsx';
 import { PlanTrip } from './plan.tsx';
 import { Checks, Fare } from './trust.tsx';
 
@@ -23,7 +24,7 @@ export function App() {
   const [error,setError] = useState<string|null>(null);
   const [conditions,setConditions] = useState<string[]>([]);
   const [delay,setDelay] = useState<number|null>(null);
-  const [page,setPage] = useState<'tonight'|'plan'>('tonight');
+  const [page,setPage] = useState<'door'|'plan'|'tonight'>('door');
   const next = useRef(1);
   const push = useCallback((m:Omit<Message,'id'>) => setMessages(ms => [...ms,{...m,id:next.current++}]),[]);
 
@@ -99,15 +100,15 @@ export function App() {
           </span>
         </header>
         <nav aria-label="Mode" className="glass relative mx-auto mb-5 flex w-fit gap-1 !rounded-full p-1">
-          {([['tonight','Tonight\'s trip'],['plan','Plan a trip']] as const).map(([key,label]) => (
+          {([['door','Door to door'],['plan','City trips'],['tonight','Sample night']] as const).map(([key,label]) => (
             <button key={key} type="button" onClick={() => setPage(key)} aria-pressed={page === key}
-              className={'relative rounded-full px-5 py-2 text-sm transition '+(page === key ? 'text-[#1b0f0a]' : 'text-mute hover:text-ink')}>
+              className={'relative rounded-full px-4 py-2 text-sm transition sm:px-5 '+(page === key ? 'text-[#1b0f0a]' : 'text-mute hover:text-ink')}>
               {page === key ? <motion.span layoutId="mode-pill" className="absolute inset-0 rounded-full bg-ember" transition={{type:'spring',stiffness:420,damping:34}}/> : null}
               <span className="relative">{label}</span>
             </button>
           ))}
         </nav>
-        {page === 'plan' ? <PlanTrip/> : <>
+        {page === 'door' ? <DoorToDoor/> : page === 'plan' ? <PlanTrip/> : <>
         {error ? <p role="alert" className="glass mb-4 px-5 py-3 text-sm text-bad">{error}</p> : null}
         {view ? (
           <motion.main className="space-y-5" initial="hidden" animate="show"

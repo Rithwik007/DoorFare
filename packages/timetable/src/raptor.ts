@@ -31,7 +31,7 @@ function weekday(y:number,m:number,d:number) {
   if (m < 3) y -= 1;
   return ((y + Math.floor(y/4) - Math.floor(y/100) + Math.floor(y/400) + t + d) % 7 + 6) % 7;
 }
-function shiftDate(date:string, by:number) {
+export function shiftDate(date:string, by:number) {
   let [y,m,d] = date.split('-').map(Number) as [number,number,number];
   const len = (yy:number,mm:number) => [31,(yy%4 === 0 && yy%100 !== 0) || yy%400 === 0 ? 29 : 28,31,30,31,30,31,31,30,31,30,31][mm-1] ?? 30;
   d += by;
@@ -176,4 +176,27 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
     bar = time;
   }
   return {ok:true,value:out};
+}
+
+// Latest departure (whole minutes) from `from` that still reaches `to` by `deadline`, searched
+// over the `windowSeconds` before it. Earliest arrival never decreases as the start moves later,
+// so a binary search over minutes is exact at minute resolution. Null when nothing makes it.
+export function latestStart(tt:Timetable, q:Readonly<{date:string; from:readonly number[]; to:readonly number[];
+  deadline:number; windowSeconds?:number}>):Readonly<{ok:true;value:number|null}|{ok:false;code:SearchError}> {
+  const arrives = (t:number) => {
+    const r = search(tt,{date:q.date,from:q.from,to:q.to,departAfter:t});
+    if (!r.ok) return r;
+    return {ok:true as const,value:r.value.reduce((m,j) => Math.min(m,j.arrive),Number.MAX_SAFE_INTEGER)};
+  };
+  let lo = Math.max(0,Math.floor((q.deadline-(q.windowSeconds ?? 14_400))/60)), hi = Math.floor(q.deadline/60);
+  const first = arrives(lo*60);
+  if (!first.ok) return first;
+  if (first.value > q.deadline) return {ok:true,value:null};
+  while (lo < hi) {
+    const mid = Math.ceil((lo+hi)/2);
+    const r = arrives(mid*60);
+    if (!r.ok) return r;
+    if (r.value <= q.deadline) lo = mid; else hi = mid-1;
+  }
+  return {ok:true,value:lo*60};
 }
