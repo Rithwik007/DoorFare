@@ -37,7 +37,7 @@ export type CanvasView = Readonly<{
     checks:readonly Readonly<{constraint:string;status:string;severity:string;reason:string;legs:readonly string[]}>[]}>|null;
   fare:Readonly<{total:string|null;status:string;quality:string;unpriced:number}>;
   alternatives:readonly Readonly<{route:string;departure:string;gate:string}>[];
-  conditions:readonly string[];
+  conditions:readonly string[]; reportedDelaySeconds:number|null;
 }>;
 
 // Reviewed local display names for the pinned sample's places. Shown on this machine only;
@@ -79,7 +79,10 @@ function stamp(e:Ev|null|undefined, startDay:string, whatIf = false):Stamp|null 
 }
 
 export type CanvasOptions = Readonly<{arrival:string|null;
-  conditions?:readonly Readonly<Record<string,unknown>>[]}>;
+  conditions?:readonly Readonly<Record<string,unknown>>[];
+  // A traveller-reported delay before each transfer, in whole minutes (1-240). Preview only: nothing is written.
+  reportedDelayMinutes?:number|null}>;
+const standardOffsets = [1,300,900,1800] as const;
 
 export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
   const arrival = options.arrival;
@@ -91,7 +94,12 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
     name:N, args:Record<string,unknown>) => callTool(c,name,{planHandle:handle,...args}).result;
   const explained = run('explain',{});
   const feas = run('checkFeasibility',conditions);
-  const sims = run('simulateDelays',{fragilityThresholdSeconds:300,...conditions});
+  const minutes = options.reportedDelayMinutes ?? null;
+  if (minutes !== null && !(Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 240)) throw Error('reported_delay');
+  const reported = minutes === null ? null : minutes*60;
+  const offsets = reported === null || (standardOffsets as readonly number[]).includes(reported) ? [...standardOffsets]
+    : [...standardOffsets,reported].sort((a,b) => a-b);
+  const sims = run('simulateDelays',{fragilityThresholdSeconds:300,offsets,...conditions});
   const alts = run('listAlternatives',conditions);
   const itin = run('readItinerary',{});
   const replay = replayView(ctx.sample,arrival);
@@ -168,6 +176,6 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
     comparison:whatIf ? view.comparison : null, journeyText:view.journey, feasibility,
     fare:freeze({total:total && total.ok ? formatAmount(total.value) : null,status:d.fare?.status ?? 'nothing_priced',
       quality:d.fare?.evidenceQuality ?? 'indicative_only',unpriced:d.fare?.unpricedCount ?? 0}),
-    alternatives, conditions:(options.conditions ?? []).map(x => String(x.kind))
+    alternatives, conditions:(options.conditions ?? []).map(x => String(x.kind)), reportedDelaySeconds:reported
   });
 }

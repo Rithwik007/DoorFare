@@ -126,3 +126,20 @@ test('R27 conditions produce adjusted gauges and keep the original beside them',
   assert.notEqual(onward.adjusted.slack,onward.original?.slack);
   assert.deepEqual(view.conditions,['luggage','weather','late_night']);
 });
+
+test('R35 a reported delay is previewed by the checker without writing anything',()=>{
+  const ctx = createContext(sample,host);
+  // Onward slack 180 s. Two minutes late: 180 - 120 = 60 s to spare, holds.
+  const two = canvasView(ctx,{arrival:null,reportedDelayMinutes:2});
+  const holds = two.transfers[1]?.original?.rows.find(r => r.delaySeconds === 120);
+  assert.deepEqual([two.reportedDelaySeconds,holds?.kind,holds?.slack,holds?.gate],[120,'holds','1 minute','05:22:00']);
+  // Seven minutes late: ready 04:59, the 04:55 is gone; 356-M 05:00 reaches the gate 05:26:17.
+  const seven = canvasView(ctx,{arrival:null,reportedDelayMinutes:7});
+  const breaks = seven.transfers[1]?.original?.rows.find(r => r.delaySeconds === 420);
+  assert.deepEqual([breaks?.kind,breaks?.slack,breaks?.continuation?.route,breaks?.gate],['breaks','short by 4 minutes','356-M','05:26:17']);
+  assert.equal(seven.transfers[1]?.original?.rows.length,5);
+  // A standard offset is not duplicated, and nothing in the session changed.
+  assert.equal(canvasView(ctx,{arrival:null,reportedDelayMinutes:5}).transfers[1]?.original?.rows.length,4);
+  assert.equal(ctx.session.journeys.length,0);
+  for (const bad of [0,241,1.5,-3]) assert.throws(() => canvasView(ctx,{arrival:null,reportedDelayMinutes:bad}),/reported_delay/);
+});

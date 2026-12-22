@@ -112,6 +112,11 @@ test('R31 R34 the API isolates sessions and requires the traveller to confirm',a
   assert.equal((await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'pace',multiplier:[1,2]}]})).status,400);
   const lab = json(await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'weather',label:'rain'}]}));
   assert.deepEqual((lab.view as Body).conditions,['weather']);
+  assert.equal((await app.handle('POST','/api/lab',{id:a.id,delayMinutes:0})).status,400);
+  assert.equal((await app.handle('POST','/api/lab',{id:a.id,delayMinutes:'7'})).status,400);
+  const late = json(await app.handle('POST','/api/lab',{id:a.id,delayMinutes:7}));
+  assert.equal((late.view as Body).reportedDelaySeconds,420);
+  assert.equal((late.view as Body).revision,1);
 });
 
 test('R34 responses never carry handles, commands, receipts or owner tags',async()=>{

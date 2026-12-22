@@ -23,6 +23,7 @@ export function App() {
   const [error,setError] = useState<string|null>(null);
   const [delay,setDelay] = useState<number|null>(null);
   const [conditions,setConditions] = useState<string[]>([]);
+  const [reported,setReported] = useState('');
   const [dark,setDark] = useState(true);
   const [tab,setTab] = useState<'journey'|'copilot'>('journey');
   const next = useRef(1);
@@ -63,8 +64,18 @@ export function App() {
   async function toggle(id:string) {
     if (!session) return;
     const on = conditions.includes(id) ? conditions.filter(c => c !== id) : [...conditions,id];
-    const r = await run(() => api.lab(session,conditionChoices.filter(c => on.includes(c.id)).map(c => c.value)));
+    const r = await run(() => api.lab(session,conditionChoices.filter(c => on.includes(c.id)).map(c => c.value),view?.reportedDelaySeconds != null ? Number(reported) : null));
     if (r) { setConditions(on); setView(r.view); }
+  }
+  // Preview only: the server simulates the reported delay; nothing is written to the itinerary.
+  async function report(clear:boolean) {
+    if (!session) return;
+    const minutes = clear ? null : Number(reported);
+    if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 240)) { setError('Enter whole minutes from 1 to 240'); return; }
+    const r = await run(() => api.lab(session,conditionChoices.filter(c => conditions.includes(c.id)).map(c => c.value),minutes));
+    if (!r) return;
+    setView(r.view);
+    if (clear) { setReported(''); setDelay(null); } else setDelay(r.view.reportedDelaySeconds);
   }
   function lock(leg:CanvasLeg) {
     void send(view?.saved ? 'I booked the '+modeName[leg.mode].toLowerCase()+', lock it' : 'Save this journey');
@@ -112,6 +123,15 @@ export function App() {
                   <div className="space-y-4">
                     <div className="card space-y-3 p-4">
                       <DelayLab view={view} delay={delay} setDelay={setDelay} adjusted={conditions.length > 0}/>
+                      <form className="flex flex-wrap items-center gap-2 border-t border-line pt-3" onSubmit={e => { e.preventDefault(); void report(false); }}>
+                        <label htmlFor="reported" className="text-xs font-semibold">Running late? Report a delay</label>
+                        <input id="reported" inputMode="numeric" value={reported} onChange={e => setReported(e.target.value.replace(/[^0-9]/g,''))}
+                          maxLength={3} placeholder="min" aria-describedby="reported-note"
+                          className="num w-16 rounded-lg border border-line bg-panel-2 px-2 py-1 text-sm focus:border-accent focus:outline-none"/>
+                        <button type="submit" disabled={busy || !reported} className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-[#04201d] disabled:opacity-40">Preview</button>
+                        {view.reportedDelaySeconds !== null ? <button type="button" onClick={() => void report(true)} className="rounded-lg border border-line px-3 py-1 text-xs">Clear</button> : null}
+                        <span id="reported-note" className="text-[10px] text-muted">simulated by the checker · preview only, nothing changes</span>
+                      </form>
                       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
                         <span className="text-xs font-semibold">Conditions</span>
                         {conditionChoices.map(c => (

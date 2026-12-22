@@ -24,5 +24,5 @@ export const api = {
   say:(id:string,message:string) => post<{turn:Turn;view:CanvasView}>('/api/say',{id,message}),
   confirm:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/confirm',{id,approval}),
   decline:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/decline',{id,approval}),
-  lab:(id:string,conditions:readonly Condition[]) => post<{view:CanvasView}>('/api/lab',{id,conditions})
+  lab:(id:string,conditions:readonly Condition[],delayMinutes:number|null) => post<{view:CanvasView}>('/api/lab',{id,conditions,delayMinutes})
 };

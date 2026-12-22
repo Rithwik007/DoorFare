@@ -9,7 +9,7 @@ import type { CanvasView, Conversation, Provider } from '@doorfare/agent-orchest
 
 type Sample = Parameters<typeof start>[0];
 type Condition = Readonly<Record<string,unknown>>;
-type Entry = {conv:Conversation; conditions:readonly Condition[]};
+type Entry = {conv:Conversation; conditions:readonly Condition[]; delayMinutes:number|null};
 export type Reply = Readonly<{status:number; body:unknown}>;
 export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; providerLabel:string; maxSessions?:number;
   newId?:()=>string; timeoutMs?:number}>;
@@ -34,7 +34,7 @@ export function createApp(options:AppOptions) {
   const sessions = new Map<string,Entry>();
   const limit = options.maxSessions ?? 32;
   const newId = options.newId ?? (() => randomUUID().replaceAll('-',''));
-  const view = (e:Entry):CanvasView => canvasView(e.conv.ctx,{arrival:e.conv.arrival,conditions:e.conditions});
+  const view = (e:Entry):CanvasView => canvasView(e.conv.ctx,{arrival:e.conv.arrival,conditions:e.conditions,reportedDelayMinutes:e.delayMinutes});
   const fail = (status:number,code:string):Reply => ({status,body:{error:code}});
   const field = (body:unknown,key:string) => body && typeof body === 'object' ? (body as Record<string,unknown>)[key] : undefined;
 
@@ -45,7 +45,7 @@ export function createApp(options:AppOptions) {
       const oldest = sessions.keys().next().value;
       if (oldest !== undefined) sessions.delete(oldest);
     }
-    const entry:Entry = {conv:start(options.sample,{owner:'owner_'+id,sessionId:'session_'+id,journeyId:'journey:recorded'}),conditions:[]};
+    const entry:Entry = {conv:start(options.sample,{owner:'owner_'+id,sessionId:'session_'+id,journeyId:'journey:recorded'}),conditions:[],delayMinutes:null};
     sessions.set(id,entry);
     return {status:200,body:{id,provider:options.providerLabel,view:view(entry)}};
   }
@@ -62,7 +62,11 @@ export function createApp(options:AppOptions) {
         case '/api/lab': {
           const conditions = allowedConditions(field(body,'conditions'));
           if (!conditions) return fail(400,'invalid_conditions');
+          const delay = field(body,'delayMinutes') ?? null;
+          if (delay !== null && !(typeof delay === 'number' && Number.isSafeInteger(delay) && delay >= 1 && delay <= 240))
+            return fail(400,'invalid_delay');
           entry.conditions = conditions;
+          entry.delayMinutes = delay;
           return {status:200,body:{view:view(entry)}};
         }
         case '/api/say': {
