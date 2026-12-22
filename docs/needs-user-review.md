@@ -4,4 +4,6 @@
 - 0021 (Proposed): expanded provider payload sends raw typed message and exact times/fares; 0010 currently forbids this. No live provider is enabled. Needs your explicit approval before Task 16b can use a real model.
 - 0022 (Proposed): conversation loop, confirmation binding, 8-iteration bound, 30 s provider timeout, typed-time guard.
 - Lock reservation source `policy:traveller_declared` is a chosen label.
-- Dependencies added so far in this phase: none.
+- 0023 (Proposed): local rule interpreter as default provider, extended reply vocabulary, cloud opt-in flag `DOORFARE_ALLOW_CLOUD=yes`, web dependencies (React 19.2.6, Vite 7.3.2, Tailwind 4.1.18, Motion 15.0.3, all MIT).
+- Real-model trial: install Ollama and pull a tool-capable model (suggest `qwen2.5:7b`, ~4.7 GB; this PC has 16 GB RAM and no NVIDIA GPU, so expect slow CPU replies). Not done by the agent: it is a download you should choose.
+- Dependencies added: see 0023 §8.

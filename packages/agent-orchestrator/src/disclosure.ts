@@ -11,7 +11,7 @@ const deny=(code:Denial)=>Object.freeze({ok:false as const,code});
 // Local contract for a trusted host. No implicit permission, provider selection or I/O.
 const request=z.strictObject({
   message:z.string().min(1).max(4096), policy:z.literal('slots_v1'),
-  provider:z.enum(['scripted','ollama','openai','groq','gemini']),
+  provider:z.enum(['scripted','local_rules','ollama','openai','groq','gemini']),
   enabled:z.literal(true),providerApproved:z.literal(true),fieldsApproved:z.literal(true),permission:z.literal(true)
 });
 const system='Use only current fact slots in double braces for all quantities, places and services. '+

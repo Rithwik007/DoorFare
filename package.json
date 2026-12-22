@@ -7,14 +7,20 @@
   "workspaces": [
     "packages/core",
     "packages/reality-checker",
-    "packages/agent-orchestrator"
+    "packages/agent-orchestrator",
+    "apps/api",
+    "apps/web"
   ],
   "scripts": {
     "build:demo": "tsc --project tools/demo/tsconfig.json && node tools/demo/build.mts",
     "replay": "node tools/replay.mts",
-    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/reality-checker/tsconfig.json && tsc --project packages/agent-orchestrator/tsconfig.json && tsc --project packages/core/tsconfig.test.json && tsc --project packages/reality-checker/tsconfig.test.json && tsc --project packages/agent-orchestrator/tsconfig.test.json && tsc --project tools/demo/tsconfig.json && node --test --test-reporter=./tools/private-reporter.mjs",
+    "test": "tsc --project packages/core/tsconfig.json && tsc --project packages/reality-checker/tsconfig.json && tsc --project packages/agent-orchestrator/tsconfig.json && tsc --project packages/core/tsconfig.test.json && tsc --project packages/reality-checker/tsconfig.test.json && tsc --project packages/agent-orchestrator/tsconfig.test.json && tsc --project apps/api/tsconfig.json && tsc --project apps/api/tsconfig.test.json && tsc --project apps/web/tsconfig.json && tsc --project tools/demo/tsconfig.json && node --test --test-reporter=./tools/private-reporter.mjs",
     "coverage": "node --experimental-test-coverage --test-coverage-include=\"packages/*/src/*.ts\" --test --test-reporter=./tools/private-reporter.mjs",
-    "converse": "node tools/converse.mts"
+    "converse": "node tools/converse.mts",
+    "serve": "node apps/api/src/server.mts",
+    "build:web": "vite build apps/web",
+    "dev:web": "vite apps/web",
+    "workspace": "npm run build:web && npm run serve"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

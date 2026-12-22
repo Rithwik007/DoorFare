@@ -193,3 +193,9 @@ export { start, say, confirm, decline, stopPrefixes } from './conversation.ts';
 export type { Conversation, Pending, TurnResult, TurnRecord, Outcome } from './conversation.ts';
 export { scriptedProvider, proposalSchema } from './provider.ts';
 export type { Payload, Provider, Proposal, ScriptStep } from './provider.ts';
+export { localRules } from './rules.ts';
+export { canvasView } from './canvas.ts';
+export type { CanvasView, CanvasLeg, CanvasTransfer, CanvasOptions, Gauge, DelayRow, Stamp } from './canvas.ts';
+export { replyVocabulary } from './reply.ts';
+// Hosts load the pinned sample through the orchestrator so apps never import core.
+export { parseSample } from '@doorfare/core';

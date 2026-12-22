@@ -7,7 +7,7 @@ export type Payload = Extract<ReturnType<typeof buildPayload>,{ok:true}>['payloa
 // A provider sees only the filtered payload. It answers with one proposal. The host
 // binds every handle, request ID, revision and numeric threshold itself.
 export type Provider = Readonly<{
-  id:'scripted'|'ollama'|'openai'|'groq'|'gemini';
+  id:'scripted'|'local_rules'|'ollama'|'openai'|'groq'|'gemini';
   propose:(payload:Payload)=>Promise<unknown>;
 }>;
 

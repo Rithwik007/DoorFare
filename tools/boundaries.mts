@@ -11,8 +11,11 @@ const rules: Readonly<Record<string, readonly string[]>> = {
   'packages/reality-checker': ['core'],
   'packages/storage': ['core'],
   'packages/agent-orchestrator': ['core', 'reality-checker'],
+  'apps/api': ['agent-orchestrator'],
   'apps/web': ['agent-orchestrator']
 };
+// The Node API may use prefixed builtins (http, crypto) like the orchestrator.
+const nodeHosts = new Set([agent, 'apps/api']);
 
 function owner(file: string) {
   return file.split('/').slice(0, 2).join('/');
@@ -56,9 +59,9 @@ function resolveWithConfig(file: string): Resolve {
 
 function permitted(file: string, name: string, resolveImport: Resolve) {
   const from = owner(file);
-  if (name.startsWith('node:')) return (testing(file) || from === agent) && isBuiltin(name);
+  if (name.startsWith('node:')) return (testing(file) || nodeHosts.has(from)) && isBuiltin(name);
   const target = resolveImport(name, file);
-  if (!target || target.startsWith('apps/')) return false;
+  if (!target || (target.startsWith('apps/') && owner(target) !== from)) return false;
   if (from === agent && name === 'zod')
     return target === 'node_modules/zod/index.d.cts' || target === agent + '/node_modules/zod/index.d.cts';
   if (testing(file) && name === 'typescript') return target === 'node_modules/typescript/lib/typescript.d.ts';
@@ -110,6 +113,7 @@ function walk(dir: string, files: string[]) {
 export function auditPackages() {
   const files: string[] = [], errors: string[] = [];
   walk('packages', files);
+  if (existsSync(join(root, 'apps', 'api'))) walk('apps/api', files);
   const configs = new Map<string, Resolve>();
   for (const file of files) {
     const from = owner(file);
@@ -123,5 +127,7 @@ export function auditPackages() {
     const path = join(root, from, 'package.json');
     if (existsSync(path)) errors.push(...manifestErrors(from, JSON.parse(readFileSync(path, 'utf8'))));
   }
+  const api = join(root, 'apps', 'api', 'package.json');
+  if (existsSync(api)) errors.push(...manifestErrors('apps/api', JSON.parse(readFileSync(api, 'utf8'))));
   return { files, errors };
 }

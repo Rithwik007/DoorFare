@@ -1,0 +1,6 @@
+{
+  "name": "@doorfare/api",
+  "private": true,
+  "type": "module",
+  "exports": "./src/app.ts"
+}

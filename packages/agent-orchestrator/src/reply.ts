@@ -9,10 +9,14 @@ type Span=Readonly<{start:number;end:number}>;
 const glue='a an the your you can should would will may if it is are be to from for at on in by with and or then '+
   'arrive arriving arrival depart departure take catch leaves ready wait walk bus metro service route gate '+
   'recommended backup estimated scheduled onward fare indicative total score checks passed failed unknown '+
-  'transfer allowance time spare later earlier about next option change destination start reach';
+  'transfer allowance time spare later earlier about next option change destination start reach '+
+  // Decision 0023: non-quantity words for delay, lock and save replies.
+  'delay delays breaks holds miss missed connection save saved lock locked booked nothing not no this that of here';
 const words='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen '+
   'sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand '+
   'million billion lakh crore dozen half quarter double triple first second third fourth fifth';
+// The exact words a reply template may use besides slots. Adapters show this list to a model.
+export const replyVocabulary=Object.freeze(glue.split(' '));
 function forbidden(word:string) {
   const lower=word.toLowerCase();
   return words.split(' ').includes(lower) || !glue.split(' ').includes(lower);

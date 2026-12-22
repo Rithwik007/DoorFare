@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { parseSample } from '@doorfare/agent-orchestrator';
+import type { Payload, Provider } from '@doorfare/agent-orchestrator';
+import { createApp } from '../src/app.ts';
+import { readConfig } from '../src/config.ts';
+import { chatProvider, instructions } from '../src/openai.ts';
+import type { Fetch } from '../src/openai.ts';
+import { localRules } from '@doorfare/agent-orchestrator';
+
+const root = new URL('../../../',import.meta.url);
+const parsed = parseSample(JSON.parse(readFileSync(new URL('sample/doorfare-sample.json',root),'utf8')));
+if (!parsed.ok) throw new Error('sample');
+const sample = parsed.value;
+let n = 0;
+const ids = () => 'testsession'+String(++n).padStart(8,'0');
+type Body = Record<string,unknown>;
+const json = (r:{body:unknown}) => r.body as Body;
+
+test('R33 the test entry refuses a cloud selector and never builds a real provider',()=>{
+  // Decision 0010: fail the gate on a cloud selector before any fake is forced.
+  const selected = (process.env.LLM_PROVIDER ?? '').toLowerCase();
+  assert.ok(!['openai','groq','gemini'].includes(selected),'unset LLM_PROVIDER before running tests');
+});
+
+test('R33 provider configuration: unset is local, cloud needs opt-in, key and HTTPS',()=>{
+  assert.deepEqual(readConfig({}),{ok:true,value:{provider:'local_rules'}});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'qwen2.5:7b'}),
+    {ok:true,value:{provider:'ollama',baseUrl:'http://127.0.0.1:11434/v1',model:'qwen2.5:7b',apiKey:null}});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'ollama'}),{ok:false,code:'missing_model'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'http://example.test:11434/v1'}),{ok:false,code:'insecure_url'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'https://example.test/v1'}),{ok:false,code:'insecure_url'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'mystery',LLM_MODEL:'m'}),{ok:false,code:'unknown_provider'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k'}),{ok:false,code:'cloud_not_enabled'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',DOORFARE_ALLOW_CLOUD:'yes'}),{ok:false,code:'missing_key'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'openai',LLM_MODEL:'m',LLM_API_KEY:'k',DOORFARE_ALLOW_CLOUD:'yes',
+    LLM_BASE_URL:'http://api.example.test/v1'}),{ok:false,code:'insecure_url'});
+  assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'http://u:p@127.0.0.1:1/v1'}),{ok:false,code:'invalid_url'});
+  const groq = readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k',DOORFARE_ALLOW_CLOUD:'yes'});
+  assert.ok(groq.ok && groq.value.provider === 'groq' && groq.value.baseUrl.startsWith('https://'));
+});
+
+// A recording fake stands in for fetch. Nothing reaches a network.
+function fakeFetch(answer:(body:Body)=>unknown) {
+  const calls:{url:string;headers:Record<string,string>;body:Body;redirect:string}[] = [];
+  const fetch:Fetch = async (url,init) => {
+    const body = JSON.parse(init.body) as Body;
+    calls.push({url,headers:init.headers,body,redirect:init.redirect});
+    const content = answer(body);
+    return {ok:true,status:200,json:async () => ({choices:[{message:{content:typeof content === 'string' ? content : JSON.stringify(content)}}]})};
+  };
+  return {fetch,calls};
+}
+
+test('R22 R33 the chat adapter sends only the filtered payload and returns the parsed proposal',async()=>{
+  const {fetch,calls} = fakeFetch(() => '```json\n{"kind":"reply","template":"Arrive at {{f1}}."}\n```');
+  const p = chatProvider({id:'ollama',baseUrl:'http://127.0.0.1:11434/v1',model:'m',apiKey:null,fetch});
+  const payload = {system:'s',message:'When do I leave?',facts:[{id:'f1',kind:'instant',label:'planning arrival',
+    rendered:'04:37',provenance:'recorded'}],reasonCodes:[],verdictCodes:[],tools:[]} as unknown as Payload;
+  assert.deepEqual(await p.propose(payload),{kind:'reply',template:'Arrive at {{f1}}.'});
+  const [call] = calls;
+  assert.ok(call);
+  assert.equal(call.url,'http://127.0.0.1:11434/v1/chat/completions');
+  assert.equal(call.redirect,'error');
+  assert.equal(call.headers.authorization,undefined);
+  const messages = call.body.messages as {role:string;content:string}[];
+  assert.equal(messages[0]?.content.startsWith(instructions),true);
+  assert.deepEqual(Object.keys(JSON.parse(messages[1]?.content ?? '{}')).sort(),['facts','message','reasonCodes','tools','verdictCodes']);
+  const bad = chatProvider({id:'ollama',baseUrl:'http://127.0.0.1:1/v1',model:'m',apiKey:'k',
+    fetch:async () => ({ok:true,status:200,json:async () => ({choices:[{message:{content:'not json'}}]})})});
+  await assert.rejects(bad.propose(payload),/provider_shape/);
+  const down = chatProvider({id:'ollama',baseUrl:'http://127.0.0.1:1/v1',model:'m',apiKey:null,fetch:async () => { throw new Error('ECONNREFUSED'); }});
+  await assert.rejects(down.propose(payload),/provider_unreachable/);
+});
+
+test('R23 a model that writes its own numbers is rejected and the checked explanation is shown',async()=>{
+  // The model "knows" the answer and types it. The host refuses it.
+  const {fetch} = fakeFetch(() => ({kind:'reply',template:'Take the 04:50 bus, it is ₹900.'}));
+  const app = createApp({sample,newId:ids,providerLabel:'fake',
+    provider:() => chatProvider({id:'ollama',baseUrl:'http://127.0.0.1:1/v1',model:'m',apiKey:null,fetch})});
+  const {id} = json(await app.handle('POST','/api/session',{}));
+  const said = json(await app.handle('POST','/api/say',{id,message:'When do I leave?'}));
+  const turn = said.turn as Body;
+  assert.equal(turn.stop,'reply_rejected:ungrounded_literal');
+  assert.match(String(turn.text),/04:55 bus gets you to the gate soonest/);
+});
+
+test('R31 R34 the API isolates sessions and requires the traveller to confirm',async()=>{
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules});
+  const a = json(await app.handle('POST','/api/session',{}));
+  const b = json(await app.handle('POST','/api/session',{}));
+  assert.notEqual(a.id,b.id);
+  assert.equal((a.view as Body).banner,'Private schedule replay · boarding unverified');
+  const saidA = json(await app.handle('POST','/api/say',{id:a.id,message:'Save this journey'}));
+  const pending = (saidA.turn as Body).pending as Body;
+  assert.equal(pending.operation,'create');
+  // Another session cannot use the approval.
+  const cross = json(await app.handle('POST','/api/confirm',{id:b.id,approval:pending.approval}));
+  assert.equal((cross.outcome as Body).code,'no_pending_approval');
+  const ok = json(await app.handle('POST','/api/confirm',{id:a.id,approval:pending.approval}));
+  assert.equal((ok.outcome as Body).code,'applied');
+  assert.equal((ok.view as Body).revision,1);
+  const again = json(await app.handle('POST','/api/confirm',{id:a.id,approval:pending.approval}));
+  assert.equal((again.outcome as Body).code,'replayed');
+  assert.equal((again.view as Body).revision,1);
+  assert.equal((json(await app.handle('POST','/api/view',{id:b.id})).view as Body).revision,0);
+  assert.equal((await app.handle('POST','/api/view',{id:'nope'})).status,404);
+  assert.equal((await app.handle('GET','/api/view',{id:a.id})).status,405);
+  assert.equal((await app.handle('POST','/api/say',{id:a.id,message:''})).status,400);
+  assert.equal((await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'pace',multiplier:[1,2]}]})).status,400);
+  const lab = json(await app.handle('POST','/api/lab',{id:a.id,conditions:[{kind:'weather',label:'rain'}]}));
+  assert.deepEqual((lab.view as Body).conditions,['weather']);
+});
+
+test('R34 responses never carry handles, commands, receipts or owner tags',async()=>{
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules});
+  const s = json(await app.handle('POST','/api/session',{}));
+  const outputs = [s];
+  for (const message of ['What if I arrive at 04:30?','Save this journey','Delay with luggage'])
+    outputs.push(json(await app.handle('POST','/api/say',{id:s.id,message})));
+  const text = JSON.stringify(outputs);
+  for (const leak of ['p_','planHandle','draftHandle','owner_','session_','receipt','request:','sample:','policy:','"command"'])
+    assert.ok(!text.includes(leak),leak);
+});
+
+test('R33 sessions are bounded and evict the oldest',async()=>{
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,maxSessions:2});
+  const first = json(await app.handle('POST','/api/session',{}));
+  await app.handle('POST','/api/session',{});
+  await app.handle('POST','/api/session',{});
+  assert.equal(app.sessions(),2);
+  assert.equal((await app.handle('POST','/api/view',{id:first.id})).status,404);
+});
+
+test('R33 tracked files contain no secret-looking strings and .env stays untracked',()=>{
+  const files = execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
+  assert.ok(!files.some(f => /(^|\/)\.env$/.test(f) || /\.env\.(?!example$)/.test(f)),'an .env file is tracked');
+  assert.ok(files.includes('.env.example'));
+  const patterns = [/sk-[A-Za-z0-9]{20,}/,/gsk_[A-Za-z0-9]{20,}/,/AIza[0-9A-Za-z_-]{35}/,/ghp_[A-Za-z0-9]{30,}/,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,/LLM_API_KEY\s*=\s*\S{8,}/];
+  const hits:string[] = [];
+  for (const f of files) {
+    if (/\.(png|pdf|pptx|docx|zip|ico|woff2?)$/i.test(f)) continue;
+    const lines = readFileSync(new URL(f,root),'utf8').split('\n');
+    lines.forEach((line,i) => { if (patterns.some(p => p.test(line))) hits.push(f+':'+(i+1)); });
+  }
+  // Report file and line only, never the matched text.
+  assert.deepEqual(hits,[]);
+});

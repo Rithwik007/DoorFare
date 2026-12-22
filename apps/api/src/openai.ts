@@ -1,0 +1,52 @@
+import { replyVocabulary } from '@doorfare/agent-orchestrator';
+import type { Payload, Provider } from '@doorfare/agent-orchestrator';
+
+// One non-streaming Chat Completions adapter for Ollama and OpenAI-compatible hosts
+// (decision 0010). It sends only the disclosure-filtered payload, asks for a single JSON
+// proposal and returns it unvalidated: the conversation loop validates, binds and grounds
+// it. It never logs, retries, follows redirects or falls back to another provider.
+
+export type Fetch = (url:string, init:{method:'POST';headers:Record<string,string>;body:string;
+  redirect:'error';signal:AbortSignal}) => Promise<{ok:boolean;status:number;json:()=>Promise<unknown>}>;
+
+export const instructions = [
+  'You are the planning copilot of DoorFare. You never compute or state a time, fare, duration, count or place yourself.',
+  'Answer with exactly one JSON object and nothing else. Choose one of:',
+  '{"kind":"call","tool":"planJourney","arrival":"HH:MM" or "HH:MM:SS" or null}  (only a time the traveller typed; null returns to the recorded plan)',
+  '{"kind":"call","tool":"explain"} or {"kind":"call","tool":"readItinerary"} or {"kind":"call","tool":"createJourney"}',
+  '{"kind":"call","tool":"checkFeasibility" | "simulateDelays" | "listAlternatives","conditions":[...]}  (conditions optional:',
+  ' {"kind":"luggage","label":"carried"}, {"kind":"weather","label":"rain"|"heat"|"dry"}, {"kind":"late_night","enabled":true})',
+  '{"kind":"call","tool":"lockLeg","leg":"leg_x"}  (leg alias from a fact labelled "travel mode · ...")',
+  '{"kind":"reply","template":"..."}',
+  'Call a tool when the facts you need are missing. Then reply. In a reply template write every value as a slot {{fN}}',
+  'using the fact id whose label matches; separate slots with spaces or punctuation. Use only these words: '+
+    replyVocabulary.join(' ')+'.',
+  'Any other word or any digit makes the host reject your reply and show its checked explanation instead.'
+].join('\n');
+
+export function chatProvider(options:Readonly<{id:'ollama'|'openai'|'groq'|'gemini';baseUrl:string;model:string;
+  apiKey:string|null;fetch:Fetch;timeoutMs?:number}>):Provider {
+  const {id,baseUrl,model,apiKey,fetch} = options;
+  return Object.freeze({
+    id,
+    propose:async (payload:Payload) => {
+      const body = JSON.stringify({model,temperature:0,stream:false,response_format:{type:'json_object'},
+        messages:[{role:'system',content:instructions+'\n'+payload.system},
+          {role:'user',content:JSON.stringify({message:payload.message,facts:payload.facts,
+            reasonCodes:payload.reasonCodes,verdictCodes:payload.verdictCodes,tools:payload.tools})}]});
+      const headers:Record<string,string> = {'content-type':'application/json'};
+      if (apiKey) headers.authorization = 'Bearer '+apiKey;
+      let response:Awaited<ReturnType<Fetch>>;
+      try {
+        response = await fetch(baseUrl+'/chat/completions',{method:'POST',headers,body,redirect:'error',
+          signal:AbortSignal.timeout(options.timeoutMs ?? 30000)});
+      } catch { throw new Error('provider_unreachable'); }
+      if (!response.ok) throw new Error('provider_status');
+      const data:unknown = await response.json().catch(() => null);
+      const content = (data as {choices?:{message?:{content?:unknown}}[]} | null)?.choices?.[0]?.message?.content;
+      if (typeof content !== 'string') throw new Error('provider_shape');
+      const text = content.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
+      try { return JSON.parse(text) as unknown; } catch { throw new Error('provider_shape'); }
+    }
+  });
+}

@@ -162,7 +162,8 @@ function collect(state:State, ctx:ToolContext, result:Success, options:Options):
       'Next Galleria Mall, Punjagutta',aliasFor('origin',start),'recorded');
     add(prefix+'.legs['+(legs.length-1)+'].to',endpoints['legs[last].to'],{kind:'display_name',value:end},
       'CHRIST Central Campus Gate 1',aliasFor('destination',end),'recorded');
-    legs.forEach((leg,i)=>add(prefix+'.legs['+i+'].mode',endpoints['legs[].mode'],{kind:'display_name',value:leg.mode},
+    // The mode word is part of the label so a model can name a leg alias (core-gaps item 1).
+    legs.forEach((leg,i)=>add(prefix+'.legs['+i+'].mode',endpoints['legs[].mode']+' · '+leg.mode.replaceAll('_',' '),{kind:'display_name',value:leg.mode},
       leg.mode.replaceAll('_',' '),aliasFor('leg',leg.id),'recorded'));
   }
 

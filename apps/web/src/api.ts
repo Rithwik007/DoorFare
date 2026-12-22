@@ -1,0 +1,28 @@
+import type { CanvasView } from '@doorfare/agent-orchestrator';
+
+// The browser talks only to the local workspace server on its own origin. It never
+// calls a model, a provider or any other host, and it never computes a value it shows.
+
+export type { CanvasView, CanvasLeg, CanvasTransfer, Gauge, DelayRow, Stamp } from '@doorfare/agent-orchestrator';
+export type Pending = Readonly<{approval:string;operation:'create'|'lockLeg';score:number;verdict:string;
+  lockedBefore:number;lockedAfter:number}>;
+export type Turn = Readonly<{stop:string;text:string;label:'recorded'|'what-if';iterations:number;tools:readonly string[];
+  pending:Pending|null}>;
+export type Outcome = Readonly<{status:'applied'|'replayed'|'rejected'|'declined';code:string}>;
+export type Condition = Readonly<{kind:'luggage';label:'carried'}|{kind:'weather';label:'rain'|'heat'}|{kind:'late_night';enabled:true}>;
+
+async function post<T>(path:string, body:object):Promise<T> {
+  const res = await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const data = await res.json() as T & {error?:string};
+  if (!res.ok) throw new Error(data.error ?? 'request_failed');
+  return data;
+}
+
+export const api = {
+  open:() => post<{id:string;provider:string;view:CanvasView}>('/api/session',{}),
+  view:(id:string) => post<{view:CanvasView}>('/api/view',{id}),
+  say:(id:string,message:string) => post<{turn:Turn;view:CanvasView}>('/api/say',{id,message}),
+  confirm:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/confirm',{id,approval}),
+  decline:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/decline',{id,approval}),
+  lab:(id:string,conditions:readonly Condition[]) => post<{view:CanvasView}>('/api/lab',{id,conditions})
+};
