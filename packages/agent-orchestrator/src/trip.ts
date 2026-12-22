@@ -91,6 +91,10 @@ function consistent(o:TripOption):TripOption {
 export function tripStops(tt:Timetable, query:string):readonly string[] {
   return findStops(tt,query,8).map(c => c.name);
 }
+// Choices with the kinds of service that call there, for the stop picker.
+export function tripStopChoices(tt:Timetable, query:string):readonly Readonly<{name:string; modes:readonly string[]}>[] {
+  return findStops(tt,query,8).map(c => ({name:c.name,modes:[...c.modes].sort()}));
+}
 
 export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:string; time:string; options?:number}>):
   Readonly<{ok:true;value:TripView}|{ok:false;code:TripError}> {

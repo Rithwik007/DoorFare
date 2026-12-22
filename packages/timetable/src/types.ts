@@ -12,7 +12,7 @@ export type Pattern = Readonly<{
   trips:readonly Readonly<{service:string; headsign:string; arr:readonly number[]; dep:readonly number[]}>[];
 }>;
 export type Timetable = Readonly<{
-  feed:Feed; stops:readonly Readonly<{name:string; group:number; zone?:string}>[]; services:Readonly<Record<string,Service>>;
+  feed:Feed; stops:readonly Readonly<{name:string; group:number; zone?:string; mode?:'metro'|'bus'|'rail'|'other'}>[]; services:Readonly<Record<string,Service>>;
   routes:readonly Route[]; patterns:readonly Pattern[];
   // Walking links between nearby stops: [from, to, seconds]. Distances come from coordinates
   // at compile time only; the coordinates themselves are not kept.

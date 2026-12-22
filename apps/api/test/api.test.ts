@@ -174,7 +174,7 @@ test('R22 trip routes plan over a supplied timetable and fail closed without one
   if (!built.ok) assert.fail(built.code);
   const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,timetables:{test:built.value}});
   assert.deepEqual(((json(await app.handle('POST','/api/cities',{})).cities as Body[])[0])?.key,'test');
-  assert.deepEqual(json(await app.handle('POST','/api/trip/stops',{city:'test',q:'cha'})).stops,['Charlie']);
+  assert.deepEqual(json(await app.handle('POST','/api/trip/stops',{city:'test',q:'cha'})).stops,[{name:'Charlie',modes:['bus']}]);
   const trip = json(await app.handle('POST','/api/trip',{city:'test',from:'Alpha',to:'Charlie',date:'2026-12-17',time:'04:50'}));
   const option = ((trip.trip as Body).options as Body[])[0];
   assert.deepEqual([(option?.depart as Body).display,(option?.arrive as Body).display],['04:55','05:20']);

@@ -40,3 +40,11 @@
 - **Dominated options dropped.** An option is not offered when another leaves no earlier and arrives no later (strictly better in one of departure, arrival or vehicles). Successive searches had surfaced a 16:07 → 17:55 route beside a 16:13 → 16:43 one.
 - **Consecutive walking links merge** into one walk leg.
 - **Evidence:** Mehdipatnam → MGBS at 16:00 gives 65M 16:04 → Afzalgunj, 94R/M → Highcourt Madina, walk 7 min, gate 16:31.
+
+## Amendment · 23 December 2026 (one Hyderabad network)
+
+- **Feeds of one city compile together** (`compileFeeds`, `tools/build-timetable.mts key a.zip,b.zip`). Every feed's stop, station, zone, service and trip identifiers are prefixed with the feed name, so `S1` or `ALL` in two feeds cannot collide. Walking links are derived across all stops, so a metro station and the bus stop outside it connect. Validity is the overlap of the feeds; versions are joined.
+- **Stop picker shows the kind of service** at each place (metro, bus, or both) because the feeds spell places differently ("Panjagutta" metro, "Punjagutta" bus).
+- **Fares** stay per metro journey; bus legs are unpriced, so a mixed trip shows "₹18 + bus fare". A metro pair missing from the published table (for example a Green-line platform zone) makes that trip's fare Unknown rather than guessed.
+- **Evidence (2026-12-23, real feeds):** Mehdipatnam → MGBS at 16:00: 65M to Nampally Railway Station, walk 1 min, Red line to MGBS, 15 min, versus 26 min by buses alone. Koti Womens College → Raidurg mixes 218D, the Red line and the Blue line. Searches take about 0.15–0.3 s.
+- **Station entry and exit time.** A walking link from a street bus stop into a metro station adds 240 s (stairs, security, platform) and one out of a station adds 120 s. Assumed placeholders: without them the planner offered a 1-minute walk from a bus stop straight onto a train. With them, Mehdipatnam to MGBS becomes 65M, walk 5 min including entry, Red line, 20 min.

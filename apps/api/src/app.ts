@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { canvasView, confirm, decline, localRules, planTrip, say, start, tripStops } from '@doorfare/agent-orchestrator';
+import { canvasView, confirm, decline, localRules, planTrip, say, start, tripStopChoices } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Provider, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -71,7 +71,7 @@ export function createApp(options:AppOptions) {
       if (path === '/api/trip/stops') {
         const q = field(body,'q');
         if (typeof q !== 'string' || q.length > 80) return fail(400,'invalid_query');
-        return {status:200,body:{stops:tripStops(tt,q)}};
+        return {status:200,body:{stops:tripStopChoices(tt,q)}};
       }
       const [from,to,date,time] = ['from','to','date','time'].map(k => field(body,k));
       if (![from,to,date,time].every(v => typeof v === 'string' && v.length <= 120)) return fail(400,'invalid_trip');

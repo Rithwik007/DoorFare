@@ -16,7 +16,7 @@ const errors:Record<string,string> = {
 
 function StopField({label,city,value,onChange}:{label:string;city:string;value:string;onChange:(v:string)=>void}) {
   const [text,setText] = useState(value);
-  const [items,setItems] = useState<string[]>([]);
+  const [items,setItems] = useState<{name:string;modes:string[]}[]>([]);
   const [open,setOpen] = useState(false);
   const [active,setActive] = useState(0);
   const id = useId();
@@ -40,7 +40,7 @@ function StopField({label,city,value,onChange}:{label:string;city:string;value:s
         onKeyDown={e => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a+1,items.length-1)); }
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a-1,0)); }
-          if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); pick(items[active] ?? ''); }
+          if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); pick(items[active]?.name ?? ''); }
         }}
         placeholder="Type a stop name" autoComplete="off"
         className={'w-full rounded-2xl border bg-white/[.04] px-4 py-3 text-[15px] placeholder:text-faint focus:outline-none '+
@@ -50,8 +50,12 @@ function StopField({label,city,value,onChange}:{label:string;city:string;value:s
           <motion.ul id={id+'-list'} role="listbox" initial={{opacity:0,y:-4}} animate={{opacity:1,y:0}} exit={{opacity:0}}
             className="glass absolute z-30 mt-1 max-h-64 w-full overflow-auto !rounded-2xl !bg-[#1a1533]/95 p-1">
             {items.map((s,i) => (
-              <li key={s} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); pick(s); }}
-                className={'cursor-pointer rounded-xl px-3 py-2 text-sm '+(i === active ? 'bg-white/[.08] text-ink' : 'text-mute')}>{s}</li>
+              <li key={s.name} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); pick(s.name); }}
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm '+(i === active ? 'bg-white/[.08] text-ink' : 'text-mute')}>
+                <span>{s.name}</span>
+                <span className="flex gap-1">{s.modes.map(m => (
+                  <span key={m} className="rounded-full px-1.5 text-[10px]" style={{color:m === 'metro' ? 'var(--metro)' : 'var(--local)',background:'rgb(255 255 255 / .06)'}}>{m}</span>))}</span>
+              </li>
             ))}
           </motion.ul>
         ) : null}
@@ -136,7 +140,8 @@ export function PlanTrip() {
       .catch(() => setCities([]));
   },[]);
   // Starting suggestions per feed: the recorded trip's metro and last-mile legs.
-  const examples:Record<string,[string,string,string]> = {hmrl:['Panjagutta','Mahatma Gandhi Bus Station','16:00'],
+  const examples:Record<string,[string,string,string]> = {hyderabad:['Mehdipatnam','Mahatma Gandhi Bus Station','16:00'],
+    hmrl:['Panjagutta','Mahatma Gandhi Bus Station','16:00'],
     tgsrtc:['Mehdipatnam','Mgbs','16:00'],
     bmtc:['Kempegowda Bus Station(Majestic/KBS)','Muneshwara Devasthana','04:50']};
   function choose(key:string) {
@@ -170,7 +175,7 @@ export function PlanTrip() {
             </div>
           ) : <span className="text-xs text-mute">{info ? info.name : '…'}</span>}
         </div>
-        <p className="mt-2 text-sm text-mute">{city === 'hmrl' || city === 'tgsrtc' ? 'Get to your bus: plan the ride from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
+        <p className="mt-2 text-sm text-mute">{city === 'hyderabad' || city === 'hmrl' || city === 'tgsrtc' ? 'Get to your bus: metro and city buses together, from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
         <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void plan(0); }}>
           <StopField key={city+'f'} label="From" city={city} value={from} onChange={setFrom}/>
           <StopField key={city+'t'} label="To" city={city} value={to} onChange={setTo}/>
@@ -187,7 +192,7 @@ export function PlanTrip() {
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button type="submit" disabled={busy}
               className="rounded-full bg-ember px-6 py-3 text-sm font-semibold text-[#1b0f0a] transition hover:brightness-110 disabled:opacity-50">
-              {busy ? 'Searching…' : city === 'hmrl' ? 'Find trains' : 'Find buses'}</button>
+              {busy ? 'Searching…' : 'Find routes'}</button>
             <button type="button" className="chip" onClick={() => { const f = from; setFrom(to); setTo(f); }}>Swap</button>
           </div>
         </form>

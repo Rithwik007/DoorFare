@@ -1,6 +1,16 @@
 # Timetable data
 
-Raw feeds go in `data/raw/`, compiled feeds in `data/compiled/`. Both are git-ignored (decision 0024). Restart the server after compiling; each feed appears in "Plan a trip".
+Raw feeds go in `data/raw/`, compiled feeds in `data/compiled/`. Both are git-ignored (decision 0024). Restart the server after compiling; each compiled network appears in "Plan a trip".
+
+## Hyderabad · metro and city buses as one network (recommended)
+
+After saving both zips below, compile them together so trips can mix bus and metro:
+
+```powershell
+node --max-old-space-size=6144 tools/build-timetable.mts hyderabad data/raw/hmrl.zip,data/raw/tgsrtc.zip "Hyderabad · Metro + city buses" "Contains data provided by Hyderabad Metro Rail Ltd. and by TGSRTC via Open Data Telangana" "Open Government Licence - India; Government Open Data Licence - India"
+```
+
+Compiling a feed on its own (below) is still possible; remove `data/compiled/hmrl.json` and `tgsrtc.json` if you use the combined network, or both appear.
 
 ## Hyderabad · HMRL metro (official)
 

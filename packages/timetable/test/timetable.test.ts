@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeServices, compile, findStops, rows, search } from '../src/index.ts';
+import { activeServices, compile, compileFeeds, findStops, rows, search } from '../src/index.ts';
 import type { Journey, Timetable } from '../src/index.ts';
 
 // Synthetic feed. Positions are generated, not real places: an origin point plus small
@@ -127,4 +127,40 @@ test('stop search merges direction variants of one stop',()=>{
   const [choice] = findStops(r.value,'punjag');
   assert.deepEqual([choice?.name,choice?.stops.length],['Punjagutta',2]);
   assert.deepEqual(findStops(r.value,'erra').map(c => c.name),['Erragadda']);
+});
+
+test('several feeds compile into one network: prefixed ids, cross-feed walks, shared validity',()=>{
+  // Metro feed and bus feed both use id "S1" and service "ALL"; the bus stop is 60 m from the metro station.
+  const metro = {'stops.txt':`stop_id,stop_name,stop_lat,stop_lon,zone_id\nS1,Home Metro,${at(0)},Z1\nS2,Market Metro,${at(8000)},Z2`,
+    'routes.txt':'route_id,route_short_name,route_type\nR,C1_RED,1','trips.txt':'route_id,service_id,trip_id\nR,ALL,m',
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nm,07:00:00,07:00:00,S1,1\nm,07:15:00,07:15:00,S2,2',
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20301231',
+    'feed_info.txt':'feed_publisher_name,feed_start_date,feed_end_date,feed_version\nM,20261103,20300101,m1',
+    'fare_attributes.txt':'fare_id,price,currency_type\nF,30,INR','fare_rules.txt':'fare_id,origin_id,destination_id\nF,Z1,Z2'};
+  const bus = {'stops.txt':`stop_id,stop_name,stop_lat,stop_lon\nS1,Market Bus Stop,${at(8060)}\nS2,Bus Station,${at(14000)}`,
+    'routes.txt':'route_id,route_short_name,route_type\nR,5K,3','trips.txt':'route_id,service_id,trip_id\nR,ALL,b',
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nb,07:20:00,07:20:00,S1,1\nb,07:40:00,07:40:00,S2,2',
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,0,0,0,0,0,1,1,20260901,20310901',
+    'feed_info.txt':'feed_publisher_name,feed_start_date,feed_end_date,feed_version\nB,20260901,20310901,b1'};
+  const r = compileFeeds([{key:'hmrl',files:metro},{key:'tgsrtc',files:bus}],{name:'Hyd',attribution:'a',licence:'l'});
+  assert.ok(r.ok);
+  const tt = r.value;
+  // Validity is the overlap of both feeds; service ids no longer collide.
+  assert.deepEqual([tt.feed.validFrom,tt.feed.validTo,tt.feed.version],['20261103','20300101','m1+b1']);
+  assert.deepEqual(Object.keys(tt.services).sort(),['hmrl:ALL','tgsrtc:ALL']);
+  assert.deepEqual(tt.fares,{'hmrl:Z1|hmrl:Z2':3000});
+  assert.deepEqual(tt.stops.map(s => s.mode),['metro','metro','bus','bus']);
+  // 60 m between feeds: ceil(60 × 1.3 / 1.2) = 65 s, plus 120 s to leave the station = 185 s;
+  // the other way adds 240 s to enter it = 305 s.
+  const m = id(tt,'Market Metro'), b = id(tt,'Market Bus');
+  assert.ok(tt.footpaths.some(([x,y,s]) => x === m && y === b && s === 185));
+  assert.ok(tt.footpaths.some(([x,y,s]) => x === b && y === m && s === 305));
+  // Weekend only for the bus (2026-12-19 is a Saturday): metro 07:00 → 07:15, walk 185 s → 07:18:05, bus 07:20 → 07:40.
+  const trip = search(tt,{date:'2026-12-19',from:[id(tt,'Home')],to:[id(tt,'Bus Station')],departAfter:hms(6,55)});
+  assert.ok(trip.ok);
+  assert.deepEqual(trip.value.map(j => [j.rides,j.depart,j.arrive]),[[2,hms(7,0),hms(7,40)]]);
+  // On a Thursday the bus does not run, so nothing reaches the bus station.
+  const weekday = search(tt,{date:'2026-12-17',from:[id(tt,'Home')],to:[id(tt,'Bus Station')],departAfter:hms(6,55)});
+  assert.ok(weekday.ok);
+  assert.deepEqual(weekday.value,[]);
 });

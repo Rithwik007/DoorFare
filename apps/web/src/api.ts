@@ -22,7 +22,7 @@ async function post<T>(path:string, body:object):Promise<T> {
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
 export const api = {
   cities:() => post<{now:{date:string;time:string};cities:City[]}>('/api/cities',{}),
-  stops:(city:string,q:string) => post<{stops:string[]}>('/api/trip/stops',{city,q}),
+  stops:(city:string,q:string) => post<{stops:{name:string;modes:string[]}[]}>('/api/trip/stops',{city,q}),
   trip:(city:string,from:string,to:string,date:string,time:string,laterMinutes:number) =>
     post<{trip:TripView}>('/api/trip',{city,from,to,date,time,laterMinutes}),
   open:() => post<{id:string;provider:string;view:CanvasView}>('/api/session',{}),

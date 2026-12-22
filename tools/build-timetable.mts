@@ -1,10 +1,12 @@
 // Compile a downloaded GTFS zip into data/compiled/<name>.json (git-ignored, decision 0024).
-// Usage: node tools/build-timetable.mts <key> <zip> "<title>" "<attribution>" "<licence>"
+// Usage: node tools/build-timetable.mts <key> <zip>[,<zip>...] "<title>" "<attribution>" "<licence>"
+// Several comma-separated zips compile into one network (decision 0024): ids are prefixed by file
+// name and walking links connect stops across feeds.
 // The output keeps stop names and walking seconds only; coordinates are dropped.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { compile } from '../packages/timetable/src/index.ts';
+import { compileFeeds } from '../packages/timetable/src/index.ts';
 
 // Minimal ZIP reader: central directory + stored/deflated entries. No dependency.
 export function unzip(buf:Buffer, wanted:readonly string[]) {
@@ -34,8 +36,10 @@ if (import.meta.main) {
   if (!name || !zip || !title || !attribution || !licence || !/^[a-z0-9_-]+$/.test(name)) {
     process.stderr.write('usage: node tools/build-timetable.mts <key> <zip> "<title>" "<attribution>" "<licence>"\n'); process.exit(2);
   }
-  const files = unzip(readFileSync(resolve(zip)),['stops.txt','routes.txt','trips.txt','stop_times.txt','calendar.txt','calendar_dates.txt','feed_info.txt','fare_attributes.txt','fare_rules.txt']);
-  const result = compile(files,{name:title,attribution,licence});
+  const wanted = ['stops.txt','routes.txt','trips.txt','stop_times.txt','calendar.txt','calendar_dates.txt','feed_info.txt','fare_attributes.txt','fare_rules.txt'];
+  const paths = zip.split(',').map(z => z.trim()).filter(Boolean);
+  const feeds = paths.map(z => ({key:paths.length > 1 ? (z.split(/[\\/]/).pop() ?? z).replace(/\.zip$/i,'') : '',files:unzip(readFileSync(resolve(z)),wanted)}));
+  const result = compileFeeds(feeds,{name:title,attribution,licence});
   if (!result.ok) { process.stderr.write('compile failed: '+result.code+'\n'); process.exit(1); }
   const dir = join(import.meta.dirname,'..','data','compiled');
   mkdirSync(dir,{recursive:true});
