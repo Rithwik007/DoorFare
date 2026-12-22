@@ -188,3 +188,8 @@ export function recordTool(last:Ledger|null,ctx:ToolContext,turn:number,name:Too
     return reject('internal_invariant');
   }
 }
+
+export { start, say, confirm, decline, stopPrefixes } from './conversation.ts';
+export type { Conversation, Pending, TurnResult, TurnRecord, Outcome } from './conversation.ts';
+export { scriptedProvider, proposalSchema } from './provider.ts';
+export type { Payload, Provider, Proposal, ScriptStep } from './provider.ts';

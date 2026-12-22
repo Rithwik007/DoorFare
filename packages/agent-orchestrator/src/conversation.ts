@@ -1,0 +1,235 @@
+import { createHash } from 'node:crypto';
+import { applyCommand } from '@doorfare/core';
+import type { Sample } from '@doorfare/core';
+import { createContext, discardDraft, revision, saved, withSession } from './context.ts';
+import type { ToolContext } from './context.ts';
+import { buildPayload } from './disclosure.ts';
+import { freeze } from './inputs.ts';
+import type { ToolName } from './inputs.ts';
+import { recordTool } from './index.ts';
+import { resolveAlias } from './ledger.ts';
+import type { Ledger } from './ledger.ts';
+import { previewDraft } from './preview.ts';
+import { proposalSchema } from './provider.ts';
+import type { Payload, Provider } from './provider.ts';
+import { renderReply } from './reply.ts';
+
+// A turn stops for one reason from a closed family. A stop other than `replied`
+// or `confirmation_needed` shows core's checked explanation instead of any model text.
+export const stopPrefixes = Object.freeze(['replied','confirmation_needed','reply_rejected','tool_error',
+  'disclosure_denied','provider_timeout','provider_error','invalid_proposal','arrival_not_in_message',
+  'unknown_leg_alias','repeated_call','iteration_limit','internal_invariant'] as const);
+
+type Call = Readonly<{tool:string;code:string|null}>;
+export type Pending = Readonly<{
+  approval:string; operation:'create'|'lockLeg'; baseRevision:number; draftHandle:string; requestId:string;
+  evidence:string; content:string; args:Readonly<Record<string,unknown>>; command:unknown;
+  score:number; verdict:string; lockedBefore:number; lockedAfter:number;
+}>;
+export type TurnResult = Readonly<{
+  turn:number; stop:string; text:string; label:'recorded'|'what-if'; iterations:number;
+  calls:readonly Call[]; pending:Pending|null;
+}>;
+// Codes only. No message text, prompt, handle or provider payload is retained.
+export type TurnRecord = Readonly<{turn:number;kind:'say'|'confirm'|'decline';stop:string;iterations:number;calls:readonly Call[]}>;
+type Used = Readonly<{approval:string;command:unknown}>;
+export type Conversation = Readonly<{
+  ctx:ToolContext; ledger:Ledger; turn:number; arrival:string|null; pending:Pending|null;
+  used:readonly Used[]; requests:number; records:readonly TurnRecord[];
+}>;
+export type Outcome = Readonly<{status:'applied'|'replayed'|'rejected'|'declined';code:string}>;
+
+function hash(value:unknown) {
+  // Sort object keys: Zod output order differs from a freshly built preview.
+  const text = JSON.stringify(value,(_k,v:unknown) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
+  return createHash('sha256').update(text).digest('hex');
+}
+
+// The host re-reads current facts. A new session revision retires every earlier plan.
+function refresh(ctx:ToolContext, last:Ledger, turn:number, arrival:string|null) {
+  const plan = recordTool(last,ctx,turn,'planJourney',{arrival});
+  if (!plan.ok) return plan;
+  if (!saved(plan.context)) return plan;
+  return recordTool(plan.ledger,plan.context,turn,'readItinerary',{planHandle:plan.ledger.planHandle});
+}
+
+export function start(sample:Sample, host:Parameters<typeof createContext>[1]): Conversation {
+  const ctx = createContext(sample,host);
+  const first = recordTool(null,ctx,1,'planJourney',{arrival:null});
+  if (!first.ok) throw new TypeError('invalid_sample');
+  return freeze({ctx:first.context,ledger:first.ledger,turn:1,arrival:null,pending:null,used:[],requests:0,records:[]});
+}
+
+type Asked = Readonly<{ok:true;value:unknown}|{ok:false;code:'provider_timeout'|'provider_error'}>;
+function ask(provider:Provider, payload:Payload, ms:number) {
+  return new Promise<Asked>(resolve => {
+    const timer = setTimeout(() => resolve({ok:false,code:'provider_timeout'}),ms);
+    (async () => provider.propose(payload))().then(
+      value => { clearTimeout(timer); resolve({ok:true,value}); },
+      () => { clearTimeout(timer); resolve({ok:false,code:'provider_error'}); });
+  });
+}
+
+// Normalised clock strings the traveller actually typed, such as 4:30 or 04:30:01.
+function typedTimes(message:string) {
+  const found = new Set<string>();
+  for (const m of message.matchAll(/(?<![\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/g))
+    found.add((m[1] ?? '').padStart(2,'0')+':'+m[2]+(m[3] ? ':'+m[3] : ''));
+  return found;
+}
+
+function factText(l:Ledger, field:string) {
+  const f = l.facts.find(x => !x.stale && x.field === field);
+  if (!f) throw new Error('fact');
+  return f.rendered;
+}
+
+type Options = Readonly<{timeoutMs?:number;maxIterations?:number}>;
+const request = (message:string,provider:Provider) => ({message,policy:'slots_v1' as const,provider:provider.id,
+  enabled:true as const,providerApproved:true as const,fieldsApproved:true as const,permission:true as const});
+
+export async function say(conv:Conversation, message:string, provider:Provider, options:Options = {}):
+  Promise<Readonly<{conversation:Conversation;turn:TurnResult}>> {
+  const limit = options.maxIterations ?? 8, timeoutMs = options.timeoutMs ?? 30000;
+  const turn = conv.turn+1;
+  let ctx = discardDraft(conv.ctx), ledger = conv.ledger, arrival = conv.arrival, pending:Pending|null = null;
+  let requests = conv.requests;
+  const calls:Call[] = [];
+  const seen = new Set<string>();
+  const typed = typedTimes(message);
+
+  function done(stop:string, iterations:number, text?:string):
+    Readonly<{conversation:Conversation;turn:TurnResult}> {
+    const result:TurnResult = freeze({turn,stop,text:text ?? ledger.fallback,label:ledger.fallbackLabel,
+      iterations,calls:[...calls],pending});
+    const record:TurnRecord = freeze({turn,kind:'say' as const,stop,iterations,calls:[...calls]});
+    const conversation:Conversation = freeze({...conv,ctx,ledger,turn,arrival,pending,requests,
+      records:[...conv.records,record]});
+    return freeze({conversation,turn:result});
+  }
+
+  if (ledger.revision !== revision(ctx)) {
+    const again = refresh(ctx,ledger,turn,arrival);
+    if (!again.ok) return done('internal_invariant',0);
+    ctx = again.context; ledger = again.ledger;
+  }
+  for (let i = 1; i <= limit; i++) {
+    const built = buildPayload(ledger,request(message,provider));
+    if (!built.ok) return done('disclosure_denied:'+built.code,i-1);
+    const answer = await ask(provider,built.payload,timeoutMs);
+    if (!answer.ok) return done(answer.code,i);
+    const parsed = proposalSchema.safeParse(answer.value);
+    if (!parsed.success) return done('invalid_proposal',i);
+    const proposal = parsed.data;
+    if (proposal.kind === 'reply') {
+      const rendered = renderReply(ledger,proposal.template);
+      return rendered.ok ? done('replied',i,rendered.text) : done('reply_rejected:'+rendered.code,i);
+    }
+    const signature = JSON.stringify(proposal);
+    if (seen.has(signature)) return done('repeated_call',i);
+    seen.add(signature);
+    const tool:ToolName = proposal.tool;
+    // Only the host binds handles, request IDs, revisions and thresholds.
+    const args:Record<string,unknown> = tool === 'planJourney' ? {} : {planHandle:ledger.planHandle};
+    if (proposal.tool === 'planJourney') {
+      if (proposal.arrival !== null && !typed.has(proposal.arrival)) return done('arrival_not_in_message',i);
+      args.arrival = proposal.arrival;
+    }
+    if ('conditions' in proposal && proposal.conditions) args.conditions = proposal.conditions;
+    if (tool === 'simulateDelays') args.fragilityThresholdSeconds = 300;
+    const draft = tool === 'createJourney' || tool === 'lockLeg';
+    if (draft) {
+      requests += 1;
+      args.requestId = 'request:t'+turn+'_'+requests;
+      args.expectedRevision = revision(ctx);
+    }
+    let legId:string|null = null;
+    if (proposal.tool === 'lockLeg') {
+      legId = resolveAlias(ledger,proposal.leg) ?? null;
+      if (!legId) return done('unknown_leg_alias',i);
+      args.legId = legId;
+      args.reservation = {state:'user_says_booked',source:'policy:traveller_declared',observedAt:null};
+    }
+    const step = recordTool(ledger,ctx,turn,tool,args);
+    calls.push(freeze({tool,code:step.ok ? null : step.code}));
+    if (!step.ok) return done('tool_error:'+step.code,i);
+    ctx = step.context; ledger = step.ledger;
+    if (tool === 'planJourney') arrival = proposal.kind === 'call' && 'arrival' in proposal ? proposal.arrival : arrival;
+    if (draft) {
+      const held = ctx.draft;
+      if (!held) return done('internal_invariant',i);
+      const content = hash([held.command,held.preview]);
+      const evidence = hash([ctx.scope,ledger.planHandle,revision(ctx)]);
+      const shown = held.preview.screening;
+      const operation = held.command.op === 'lockLeg' ? 'lockLeg' as const : 'create' as const;
+      pending = freeze({approval:hash([ctx.ownerTag,held.draftHandle,content,evidence,operation,held.baseRevision,requests]),
+        operation,baseRevision:held.baseRevision,draftHandle:held.draftHandle,requestId:String(args.requestId),
+        evidence,content,args:freeze({...args}),command:held.command,score:shown.score,verdict:shown.verdict,
+        lockedBefore:held.preview.lockedBefore.length,lockedAfter:held.preview.lockedAfter.length});
+      let text:string;
+      try {
+        const check = 'Draft check: score '+factText(ledger,'preview.screening.score')+' ('+shown.verdict+'). ';
+        if (operation === 'create') text = 'Save the recorded journey as your itinerary? '+check+
+          'Nothing is booked and boarding stays unverified. Confirm or decline.';
+        else {
+          const mode = saved(ctx)?.legs.find(l => l.id === legId)?.mode.replaceAll('_',' ') ?? 'selected';
+          text = 'Record that you have already booked the '+mode+' leg? This freezes that service and departure. '+
+            'No booking is made or checked. '+check+'Confirm or decline.';
+        }
+      } catch {
+        pending = null;
+        return done('internal_invariant',i);
+      }
+      return done('confirmation_needed',i,text);
+    }
+  }
+  return done('iteration_limit',limit);
+}
+
+function finish(conv:Conversation, kind:'confirm'|'decline', outcome:Outcome, patch:Partial<Conversation> = {}) {
+  const record:TurnRecord = freeze({turn:conv.turn,kind,stop:outcome.code,iterations:0,calls:[]});
+  const conversation:Conversation = freeze({...conv,...patch,records:[...conv.records,record]});
+  return freeze({conversation,outcome:freeze(outcome)});
+}
+
+// Only a traveller control may call this. Nothing a model returns reaches it.
+export function confirm(conv:Conversation, approval:string) {
+  // D12 first: a genuine retry replays its stored receipt before any fresh-action check.
+  const used = conv.used.find(u => u.approval === approval);
+  if (used) {
+    const again = applyCommand(conv.ctx.session,used.command);
+    const same = again.ok && again.value.response.replay;
+    return finish(conv,'confirm',{status:same ? 'replayed' : 'rejected',code:same ? 'replayed' : 'internal_invariant'});
+  }
+  const held = conv.pending;
+  if (!held || held.approval !== approval) return finish(conv,'confirm',{status:'rejected',code:'no_pending_approval'});
+  const cleared = {pending:null,ctx:discardDraft(conv.ctx)};
+  const ctx = conv.ctx;
+  const evidence = hash([ctx.scope,conv.ledger.planHandle,revision(ctx)]);
+  if (revision(ctx) !== held.baseRevision || evidence !== held.evidence || conv.ledger.revision !== revision(ctx))
+    return finish(conv,'confirm',{status:'rejected',code:'stale_confirmation'},cleared);
+  // Recheck inside the write boundary. The same command must still screen as admissible to write.
+  const fresh = previewDraft(ctx,held.args as Parameters<typeof previewDraft>[1]);
+  if (!fresh.ok || hash([fresh.command,fresh.preview]) !== held.content)
+    return finish(conv,'confirm',{status:'rejected',code:'stale_confirmation'},cleared);
+  if (fresh.preview.screening.verdict === 'blocked')
+    return finish(conv,'confirm',{status:'rejected',code:'confirmation_blocked'},cleared);
+  const sent = applyCommand(ctx.session,held.command);
+  if (!sent.ok) return finish(conv,'confirm',{status:'rejected',code:'internal_invariant'},cleared);
+  const next = discardDraft(withSession(ctx,sent.value.session));
+  const response = sent.value.response;
+  const used2 = [...conv.used,freeze({approval,command:held.command})];
+  if (response.outcome === 'rejected')
+    return finish(conv,'confirm',{status:'rejected',code:response.reason},{ctx:next,pending:null,used:used2});
+  const view = refresh(next,conv.ledger,conv.turn,conv.arrival);
+  if (!view.ok) return finish(conv,'confirm',{status:'applied',code:'ledger_refresh_failed'},{ctx:next,pending:null,used:used2});
+  return finish(conv,'confirm',{status:'applied',code:'applied'},
+    {ctx:view.context,ledger:view.ledger,pending:null,used:used2});
+}
+
+export function decline(conv:Conversation, approval:string) {
+  const held = conv.pending;
+  if (!held || held.approval !== approval) return finish(conv,'decline',{status:'rejected',code:'no_pending_approval'});
+  return finish(conv,'decline',{status:'declined',code:'declined'},{pending:null,ctx:discardDraft(conv.ctx)});
+}
