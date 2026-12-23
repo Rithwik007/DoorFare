@@ -53,6 +53,22 @@ export function activeServices(tt:Timetable, date:string):Set<string> {
   return out;
 }
 
+// The same as one flag per service, in the flat index's order with a last slot that is never running.
+// A plan asks about the same few dates dozens of times, so the latest dates are remembered.
+const flags = new WeakMap<Timetable,Map<string,Uint8Array>>();
+export function runningOn(tt:Timetable, date:string):Uint8Array {
+  let known = flags.get(tt);
+  if (!known) { known = new Map(); flags.set(tt,known); }
+  let on = known.get(date);
+  if (!on) {
+    const active = activeServices(tt,date);
+    on = Uint8Array.from([...flatOf(tt).serviceIds.map(id => active.has(id) ? 1 : 0),0]);
+    if (known.size >= 24) known.delete(known.keys().next().value ?? '');
+    known.set(date,on);
+  }
+  return on;
+}
+
 // Each label records the round in which it was made, so labels can be carried forward.
 type Label = {kind:'ride';round:number;pattern:number;trip:number;offset:number;board:number;alight:number;from:number}
   | {kind:'walk';round:number;from:number;seconds:number} | {kind:'origin';round:0};
@@ -74,12 +90,10 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
   const back = q.daysBack ?? 1, ahead = q.daysAhead ?? 0;
   if (![back,ahead].every(v => Number.isSafeInteger(v) && v >= 0 && v <= 6)) return {ok:false,code:'invalid_time'};
   // [offset added to a trip's times, services running on that service day]: today, then back, then ahead.
-  const days:(readonly [number,Set<string>])[] = [[0,activeServices(tt,q.date)]];
-  for (let d = 1, on = q.date; d <= back; d++) { on = shiftDate(on,-1); days.push([-86_400*d,activeServices(tt,on)]); }
-  for (let d = 1, on = q.date; d <= ahead; d++) { on = shiftDate(on,1); days.push([86_400*d,activeServices(tt,on)]); }
+  const running:{offset:number;on:Uint8Array}[] = [{offset:0,on:runningOn(tt,q.date)}];
+  for (let d = 1, on = q.date; d <= back; d++) { on = shiftDate(on,-1); running.push({offset:-86_400*d,on:runningOn(tt,on)}); }
+  for (let d = 1, on = q.date; d <= ahead; d++) { on = shiftDate(on,1); running.push({offset:86_400*d,on:runningOn(tt,on)}); }
   const without = new Set<string>(q.without ?? []);
-  // Per service day, whether each service runs; the last slot is "unknown service", never running.
-  const running = days.map(([offset,on]) => ({offset,on:Uint8Array.from([...f.serviceIds.map(id => on.has(id) ? 1 : 0),0])}));
   // 120 s to change between vehicles at one stop: assumed placeholder (decision 0024).
   const rounds = (q.maxRides ?? 4)+1, change = q.changeSeconds ?? 120;
   const INF = Number.MAX_SAFE_INTEGER;

@@ -1,5 +1,5 @@
 import { flatOf } from './flat.ts';
-import { activeServices, shiftDate } from './raptor.ts';
+import { runningOn, shiftDate } from './raptor.ts';
 import type { Timetable } from './types.ts';
 
 // Every direct service from one set of stops to another whose departure falls on `date`
@@ -10,8 +10,7 @@ export function departures(tt:Timetable, q:Readonly<{date:string; from:readonly 
   const f = flatOf(tt), to = new Set(q.to), out:Departure[] = [], seen = new Set<string>();
   const days:[number,Uint8Array][] = [];
   for (let d = 0, on = q.date; d <= 4; d++, on = shiftDate(on,-1)) {
-    const running = activeServices(tt,on);
-    days.push([-86_400*d,Uint8Array.from([...f.serviceIds.map(id => running.has(id) ? 1 : 0),0])]);
+    days.push([-86_400*d,runningOn(tt,on)]);
   }
   const done = new Set<number>();
   for (const s of q.from) for (let c = f.callAt[s] ?? 0; c < (f.callAt[s+1] ?? 0); c++) {

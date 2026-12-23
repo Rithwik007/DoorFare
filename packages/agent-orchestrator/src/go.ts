@@ -10,7 +10,8 @@ import type { WalkPace } from './trip.ts';
 // and the facts each leg's side panel shows. Everything here is a scheduled time. A fare appears
 // only where a source publishes one; otherwise it is null and the panel points at the official site.
 
-export type GoTime = Readonly<{exact:string; display:string; day:number; date:string}>;
+// `date` goes with `display`. Rounding up can cross midnight, so the exact time keeps its own date.
+export type GoTime = Readonly<{exact:string; exactDate:string; display:string; day:number; date:string}>;
 export type GoLeg = Readonly<
   | {kind:'walk'; from:string; to:string; depart:GoTime; arrive:GoTime; minutes:string}
   | {kind:'ride'; mode:'bus'|'rail'|'metro'|'other'; operator:string; number:string; name:string; towards:string; from:string; to:string;
@@ -27,11 +28,13 @@ export type GoOption = Readonly<{depart:GoTime; arrive:GoTime; duration:string; 
 export type GoKind = 'any'|'bus'|'train';
 export type GoPlace = Readonly<{id:number; name:string; kind:'town'|'station'|'stop'; near:string; modes:readonly string[]}>;
 export type GoView = Readonly<{from:GoPlace; to:GoPlace; date:string; after:string; kind:GoKind; options:readonly GoOption[];
+  // Said when our timetables hold no bus for the trip, which does not mean that none runs.
+  note:string|null;
   feed:Readonly<{name:string; attribution:string; licence:string}>}>;
 export type GoError = 'unknown_from'|'unknown_to'|'same_place'|'invalid_date'|'invalid_time'|'outside_feed'|'no_route'|'invalid_leg'|'invalid_ride';
 type Out<T> = Readonly<{ok:true;value:T}|{ok:false;code:GoError}>;
 
-const perChange = 1200;
+const perChange = 1200, metroChange = 180;
 const hhmm = /^([01]\d|2[0-3]):([0-5]\d)$/;
 function time(date:string, seconds:number, way:'down'|'up'):GoTime {
   // Whole minutes, rounded the safe way: departures down, arrivals up.
@@ -39,12 +42,12 @@ function time(date:string, seconds:number, way:'down'|'up'):GoTime {
   const text = (s:number) => { const p = parseSeconds(String(s)); if (!p.ok) throw new Error('time'); return formatElapsed(p.value); };
   let on = date;
   for (let i = 0; i < day; i++) on = shiftDate(on,1);
-  return freeze({exact:text(seconds%86_400),display:text(rounded-day*86_400).slice(0,5),day,date:on});
+  return freeze({exact:text(seconds%86_400),exactDate:Math.floor(seconds/86_400) < day ? shiftDate(on,-1) : on,display:text(rounded-day*86_400).slice(0,5),day,date:on});
 }
 const shifted = (date:string, days:number) => { let on = date; for (let i = 0; i < Math.abs(days); i++) on = shiftDate(on,days < 0 ? -1 : 1); return on; };
 function span(seconds:number) {
   const m = Math.ceil(seconds/60), h = Math.floor(m/60);
-  return h ? h+' h '+(m%60 ? m%60+' min' : '') .trim() : m+' min';
+  return h ? h+' h'+(m%60 ? ' '+m%60+' min' : '') : m+' min';
 }
 const rupees = (paise:number) => { const a = parseAmount({kind:'exact',paise}); if (!a.ok) throw new Error('fare'); return formatAmount(a.value); };
 const operators = {bus:'Bus',rail:'Indian Railways',metro:'Hyderabad Metro',other:'Service'} as const;
@@ -92,13 +95,17 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
   direct.sort((x,y) => x.arrive-y.arrive || y.depart-x.depart);
   // The next few in order of departure, plus the quickest to arrive.
   const found:Journey[] = [...direct].sort((x,y) => x.depart-y.depart || x.arrive-y.arrive).slice(0,want*3);
-  const only = (j:Journey, mode:'bus'|'rail') => j.legs.some(l => l.kind === 'ride' && tt.routes[l.route]?.mode === mode) && !j.legs.some(l => l.kind === 'ride' && tt.routes[l.route]?.mode === (mode === 'bus' ? 'rail' : 'bus'));
+  // Bus and train options may include the metro; a metro option is metro all the way.
+  const modesOf = (j:Journey) => j.legs.flatMap(l => l.kind === 'ride' ? [tt.routes[l.route]?.mode ?? 'other'] : []);
+  const only = (j:Journey, mode:'bus'|'rail'|'metro') => { const m = modesOf(j); return m.includes(mode) && m.every(x => x === mode || (x === 'metro' && mode !== 'metro')); };
+  // What the changes in a journey are worth in time: changing metro lines is minutes, anything else 20.
+  const cost = (j:Journey) => modesOf(j).reduce((sum,m,i,all) => sum+(i === 0 ? 0 : m === 'metro' && all[i-1] === 'metro' ? metroChange : perChange),0);
   const alone:Journey[] = [];
   if (direct[0]) found.push(direct[0]);
   // A search with changes only matters where it beats the best direct service by 20 minutes.
-  const best = () => found.reduce((m,j) => Math.min(m,j.arrive+(j.rides-1)*perChange),Infinity);
+  const best = () => found.reduce((m,j) => Math.min(m,j.arrive+cost(j)),Infinity);
   const reach = {maxRides:3,daysAhead:1}, limit1 = best();
-  const quick = search(tt,{...base,...reach,departAfter:asked,...(Number.isFinite(limit1) ? {arriveBefore:limit1-perChange+1} : {})});
+  const quick = search(tt,{...base,...reach,departAfter:asked,...(Number.isFinite(limit1) ? {arriveBefore:limit1-metroChange+1} : {})});
   if (quick.ok) found.push(...quick.value);
   if (!direct.length) {
     // No direct service: look further, then for a few later starts.
@@ -114,25 +121,54 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
     }
   }
   if (!found.length) return {ok:false,code:'no_route'};
+  // The search takes the first vehicle that makes a connection, which can mean hours of waiting. Take
+  // the latest first vehicle that still leaves half an hour for the change.
+  const relax = (j:Journey):Journey => {
+    const at = j.legs.findIndex(l => l.kind === 'ride'), one = j.legs[at], next = j.legs.findIndex((l,i) => i > at && l.kind === 'ride'), two = j.legs[next];
+    if (one?.kind !== 'ride' || two?.kind !== 'ride') return j;
+    const between = j.legs.slice(at+1,next).reduce((n,l) => n+l.arrive-l.depart,0), by = two.depart-between-1800;
+    if (one.arrive >= by) return j;
+    const mode = tt.routes[one.route]?.mode ?? 'other';
+    let best:typeof one|undefined;
+    for (const [offset,on] of [[0,q.date],[86_400,shiftDate(q.date,1)],[172_800,shiftDate(shiftDate(q.date,1),1)]] as const)
+      for (const d of departures(tt,{date:on,from:at === 0 ? a.stops : [one.from],to:[one.to],mode}))
+        if (d.depart+offset > (best ?? one).depart && d.arrive+offset <= by) best = {...one,route:d.route,headsign:d.headsign,from:d.from,depart:d.depart+offset,arrive:d.arrive+offset,
+          stops:d.stops,last:d.last,trip:d.trip,dayOffset:d.dayOffset+offset,board:d.board,alight:d.alight};
+    if (!best) return j;
+    const later = best.depart-one.depart, shift = best.arrive-one.arrive;
+    return {...j,depart:j.depart+later,legs:j.legs.map((l,i) => i < at ? {...l,depart:l.depart+later,arrive:l.arrive+later} : i === at ? best : i < next ? {...l,depart:l.depart+shift,arrive:l.arrive+shift} : l)};
+  };
   // Best of each kind as well, so the traveller can compare bus with train even when one is slower.
-  if (kind === 'any') for (const mode of ['rail','bus'] as const) {
-    const by = (x:Journey,y:Journey) => x.arrive+(x.rides-1)*perChange-y.arrive-(y.rides-1)*perChange;
+  const byMetro = [a,b].every(p => p.modes.includes('metro'));
+  if (kind === 'any') for (const mode of byMetro ? ['rail','bus','metro'] as const : ['rail','bus'] as const) {
+    const by = (x:Journey,y:Journey) => x.arrive+cost(x)-y.arrive-cost(y);
     let mine = found.filter(j => only(j,mode)).sort(by)[0];
     if (!mine) {
-      const r = search(tt,{...base,...reach,without:[mode === 'rail' ? 'bus' : 'rail'],departAfter:asked,arriveBefore:best()+43_200});
+      const r = search(tt,{...base,...reach,without:mode === 'metro' ? ['bus','rail'] : [mode === 'rail' ? 'bus' : 'rail'],departAfter:asked,arriveBefore:best()+43_200});
       if (r.ok) mine = r.value.filter(j => only(j,mode)).sort(by)[0];
     }
-    if (mine) { alone.push(mine); found.push(mine); }
+    if (mine) { alone.push(relax(mine)); found.push(mine); }
   }
   // Drop a journey when another leaves as late, arrives as early and changes no more often. Each
   // extra change has to earn 20 minutes: assumed, so that nobody changes twice to save five.
-  const start = (j:Journey) => j.depart, unique = [...new Map(found.map(j => [j.legs.map(l => l.kind+l.from+':'+l.depart+':'+l.to+':'+l.arrive).join('|'),j])).values()];
-  const useful = unique.filter((x,i) => !unique.some((y,k) => k !== i && y.rides <= x.rides && start(y) >= start(x)-perChange*(x.rides-y.rides) && y.arrive <= x.arrive+perChange*(x.rides-y.rides)
-    && (start(y) > start(x) || y.arrive < x.arrive || y.rides < x.rides || k < i)));
-  const order = (x:Journey,y:Journey) => x.arrive-y.arrive || x.rides-y.rides || y.depart-x.depart;
-  const picked = useful.sort(order).slice(0,want), uses = (j:Journey, mode:'bus'|'rail') => j.legs.some(l => l.kind === 'ride' && tt.routes[l.route]?.mode === mode);
+  const start = (j:Journey) => j.depart, unique = [...new Map(found.map(relax).map(j => [j.legs.map(l => l.kind+l.from+':'+l.depart+':'+l.to+':'+l.arrive).join('|'),j])).values()];
+  // Under half an hour to spare for any change that is not between metro lines.
+  const risky = (j:Journey) => {
+    let off = -1, walked = 0, last = '';
+    return j.legs.some(l => {
+      if (l.kind === 'walk') { walked += l.arrive-l.depart; return false; }
+      const now = tt.routes[l.route]?.mode ?? 'other', tight = off >= 0 && !(now === 'metro' && last === 'metro') && l.depart-off-walked < 1800;
+      off = l.arrive; walked = 0; last = now;
+      return tight;
+    });
+  };
+  // A risky connection never hides a safe one, and comes after it when both arrive together.
+  const useful = unique.filter((x,i) => !unique.some((y,k) => { const d = cost(x)-cost(y); return k !== i && d >= 0 && (!risky(y) || risky(x)) && start(y) >= start(x)-d && y.arrive <= x.arrive+d
+    && (start(y) > start(x) || y.arrive < x.arrive || d > 0 || k < i); }));
+  const order = (x:Journey,y:Journey) => x.arrive-y.arrive || Number(risky(x))-Number(risky(y)) || x.rides-y.rides || y.depart-x.depart;
+  const picked = useful.sort(order).slice(0,want), shown = (mode:'bus'|'rail'|'metro') => picked.some(p => only(p,mode));
   const limit = (picked[0]?.arrive ?? 0)+43_200;
-  for (const j of alone) { const mode = uses(j,'rail') ? 'rail' : 'bus'; if (j.arrive <= limit && !picked.some(p => uses(p,mode) && !uses(p,mode === 'rail' ? 'bus' : 'rail'))) picked.push(j); }
+  for (const j of alone) { const mode = only(j,'metro') ? 'metro' : only(j,'rail') ? 'rail' : 'bus'; if (j.arrive <= limit && !shown(mode)) picked.push(j); }
   const options = picked.sort(order).map(j => {
     const legs:GoLeg[] = [];
     let moving = 0;
@@ -159,17 +195,20 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
         ref:freeze({trip:l.trip,date:shifted(q.date,l.dayOffset/86_400),board:l.board,alight:l.alight}),tracked:Object.hasOwn(trackedNetworks,tt.routes[l.route]?.agency ?? '')}));
     }
     // The shortest spare time between two vehicles, walking already taken off.
-    let spare = Infinity, where = '', walked = 0, off = -1;
+    let spare = Infinity, where = '', walked = 0, off = -1, last = '';
     for (const l of joined) {
       if (l.kind === 'walk') { walked += l.arrive-l.depart; continue; }
-      if (off >= 0 && l.depart-off-walked < spare) { spare = l.depart-off-walked; where = stopName(tt,l.from); }
-      off = l.arrive; walked = 0;
+      const now = tt.routes[l.route]?.mode ?? 'other';
+      // Missing a metro costs minutes, so changing metro lines is never called tight.
+      if (off >= 0 && !(now === 'metro' && last === 'metro') && l.depart-off-walked < spare) { spare = l.depart-off-walked; where = stopName(tt,l.from); }
+      off = l.arrive; walked = 0; last = now;
     }
     const wait = j.arrive-j.depart-moving;
     return freeze({depart:time(q.date,j.depart,'down'),arrive:time(q.date,j.arrive,'up'),duration:span(j.arrive-j.depart),rides:j.rides,waiting:wait >= 60 ? span(wait) : null,
       tight:spare < 1800 ? 'Only '+Math.floor(spare/60)+' min to spare for the change at '+where+'. If the first service runs late you could miss it.' : null,legs});
   });
   return {ok:true,value:freeze({from:brief(q.from,a),to:brief(q.to,b),date:q.date,after:q.time,kind,options,
+    note:kind === 'any' && options.every(o => o.legs.every(l => l.kind === 'walk' || l.mode === 'rail')) ? 'Our timetables have no suitable bus for this trip. Buses may still run: check the state bus site or redBus.' : null,
     feed:freeze({name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence})})};
 }
 

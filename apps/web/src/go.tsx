@@ -26,7 +26,7 @@ const modeWord:Record<string,string> = {bus:'bus',rail:'train',metro:'metro',oth
 const title = (l:{operator:string;number:string;name:string}) => l.name ? l.number+' '+l.name : l.operator+(l.number ? ' '+l.number : '');
 
 function Time({t,className = ''}:{t:GoTime;className?:string}) {
-  return <span className={'num '+className} title={t.date+' '+t.exact}>{t.display}{t.day ? <sup className="ml-0.5 text-[10px] font-medium text-faint">+{t.day}</sup> : null}</span>;
+  return <span className={'num '+className} title={t.exactDate+' '+t.exact}>{t.display}{t.day ? <sup className="ml-0.5 text-[10px] font-medium text-faint">+{t.day}</sup> : null}</span>;
 }
 
 // The same name can be a whole town, its railway station and one bus stop: say which.
@@ -319,13 +319,14 @@ export function Travel() {
           <People n={people} set={setPeople}/>
           <button type="submit" disabled={busy || region === undefined} className="btn btn-primary w-full">{busy ? 'Searching…' : <>Find ways to go <ArrowRight/></>}</button>
         </form>
-        <p className="mt-4 text-[12px] leading-relaxed text-faint">Covers state buses in Telangana and Andhra Pradesh, Hyderabad Metro and trains across India. Karnataka has reserved long-distance buses only, and Maharashtra bus arrivals are estimates. Private buses, other states’ buses and flights are not in yet.</p>
+        <p className="mt-4 text-[12px] leading-relaxed text-faint">Covers state buses in Telangana and Andhra Pradesh, Hyderabad Metro and trains across India. Karnataka has reserved long-distance buses only. Maharashtra is patchy: arrivals are estimates, and no buses starting from Mumbai, Thane, Nagpur or Nanded are listed. Private buses, other states’ buses and flights are not in yet.</p>
       </Card>
       <div ref={results} className="min-w-0 scroll-mt-28 space-y-3">
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-[13px] text-bad ring-1 ring-bad/20">{error}</p> : null}
         {busy && !view ? [0,1,2].map(i => <Skeleton key={i} className="h-28 w-full !rounded-2xl"/>) : null}
         {view ? <section aria-label="Ways to go" className={'space-y-3 transition-opacity '+(busy ? 'opacity-50' : '')}>
           <p className="flex items-center gap-2 text-[14px]"><Clock className="text-faint"/><span><b className="font-semibold">{view.from.name}</b> <span className="text-faint">→</span> <b className="font-semibold">{view.to.name}</b><span className="text-mute"> · {view.date}, after {view.after}</span></span></p>
+          {view.note ? <p className="flex gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-[12.5px] text-mute ring-1 ring-line"><Info className="mt-0.5 shrink-0"/>{view.note}</p> : null}
           <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} live={open === i ? live : null} map={map} setMap={setMap} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
           <p className="px-1 text-[12px] leading-relaxed text-faint">{view.feed.attribution}. {view.feed.licence}. Ten minutes allowed for each change. Scheduled times unless marked Live; check trains on NTES before you leave.</p>
         </section> : !busy && !error ? <Card index={1}><Empty icon={<Coach/>} title="Search a trip" body="Try Hyderabad to Tirupati, Bengaluru to Mysuru, Siddipet to Khammam, or Miyapur to LB Nagar. Tap any bus, train, metro or auto in the plan to open its panel."/></Card> : null}

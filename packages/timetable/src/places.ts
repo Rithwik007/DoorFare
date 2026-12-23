@@ -11,20 +11,23 @@ export const tidy = (s:string):string => plain(s).split(' ').map(w => initials.t
 const busTown = /^(.+?)\s+(?:(?:new|old|hi ?tech)\s+)?(?:bus ?station|bus ?stand)$/i;
 // Words that mark a stop inside a town rather than a town.
 const minor = /\b(metro|airport|colony|circle|cross|road|bypass|junction|toll|tollplaza|gate|hospital|college|nagar|stage|village|centre|center|school|office|temple|bridge|railway|x)\b/;
+// Spellings differ between feeds (Anantapur, Ananthapur). Only ever compared for stops close together.
+const fold = (key:string) => key.replace(/th/g,'t').replace(/dh/g,'d').replace(/(.)\1/g,'$1');
 const railWord = /\s+(jn|junction|town|city|cantt|road)$/;
 
 // Places served by several main stations under other names. Reviewed by hand: names only.
 const cities:Readonly<Record<string,Readonly<{bus:readonly string[];rail:readonly string[]}>>> = {
   Hyderabad:{bus:['mgbs','mgbs bs','jbs','jubilee bus station','hyderabad','hyderabad mgbs'],rail:['hyderabad','secunderabad jn','kacheguda','lingampalli','charlapalli']},
   Bengaluru:{bus:['kempegowda bus terminal','bengaluru','bng majestic','bng kempegowda bs terminal 1','kempegowda bus station bng'],rail:['ksr bengaluru','smvt bengaluru','yesvantpur jn','bangalore cant','krishnarajapurm']},
-  Chennai:{bus:['chennai','chennai koyambedu bs'],rail:['puratchi thalaivar dr mgr ctl','chennai egmore','tambaram']},
+  Chennai:{bus:['chennai','chennai koyambedu bs'],rail:['puratchi thalaivar dr mgr ctl','chennai egmore','tambaram','perambur']},
   Delhi:{bus:[],rail:['new delhi','delhi jn','hazrat nizamuddin jn','anand vihar terminal']},
-  Mumbai:{bus:['mumbai'],rail:['lokmanyatilak','c shivaji mah t','bandra terminus','mumbai central','mumbai csmt','dadar']},
+  Mumbai:{bus:['mumbai','borivali','parel','kurla','dadar'],rail:['lokmanyatilak','c shivaji mah t','bandra terminus','mumbai central','mumbai csmt','dadar']},
   Tirupati:{bus:['tirupati bus station','tirupathi'],rail:['tirupati']},
   Rajahmundry:{bus:['rajamundry bus station','ht bus stand rajahmundry','rajamahendravaram'],rail:['rajamundry']},
   Mysuru:{bus:['mysuru'],rail:['mysore jn']},
   Hubballi:{bus:['hubballi'],rail:['sss hubballi jn']},
   Mangaluru:{bus:['mangaluru'],rail:['mangalore junction','mangalore central']},
+  Pune:{bus:['pune','swargate','shivajinagar'],rail:['pune jn','shivaji nagar','hadapsar']},
   Nashik:{bus:['nashik'],rail:['nasik road']},
   Kolkata:{bus:[],rail:['howrah jn','sealdah','shalimar']},
   Vijayawada:{bus:['pnbs vijayawada','vijayawada','vijayawada1'],rail:['vijayawada jn']},
@@ -48,11 +51,11 @@ export function buildPlaces(stops:Timetable['stops'], modes:readonly (Route['mod
   // Towns: a town's bus stations, plus a railway station of the same name within 15 km.
   type Town = {name:string;key:string;stops:number[]};
   const byKey = new Map<string,Town[]>();
-  const found = (t:Town) => { towns.push(t); (byKey.get(t.key) ?? byKey.set(t.key,[]).get(t.key) ?? []).push(t); };
+  const found = (t:Town) => { towns.push(t); (byKey.get(fold(t.key)) ?? byKey.set(fold(t.key),[]).get(fold(t.key)) ?? []).push(t); };
   const towns:Town[] = [];
   const claimed = new Set<number>();
   for (const [name,list] of Object.entries(cities)) {
-    const listed = clusters.filter(c => isRail(c) ? list.rail.includes(c.key) : list.bus.includes(c.key));
+    const listed = clusters.filter(c => (isRail(c) && list.rail.includes(c.key)) || (c.stops.some(i => modes[i] !== 'rail') && list.bus.includes(c.key)));
     // A village elsewhere can share a city's name: keep only what is within 40 km of the first main station.
     const main = listed.find(c => c.key === (list.rail[0] ?? list.bus[0]))?.stops[0] ?? listed[0]?.stops[0];
     const ids = main === undefined ? [] : listed.flatMap(c => c.stops).filter(i => near(i,main) <= 40_000);
@@ -63,7 +66,7 @@ export function buildPlaces(stops:Timetable['stops'], modes:readonly (Route['mod
   const add = (raw:string, ids:readonly number[]) => {
     const key = norm(raw), i = ids[0];
     if (i === undefined || !key || named.has(key)) return;
-    const hit = byKey.get(key)?.find(t => t.stops.some(j => near(i,j) <= 15_000));
+    const hit = byKey.get(fold(key))?.find(t => t.stops.some(j => near(i,j) <= 15_000));
     if (hit) hit.stops.push(...ids); else found({name:tidy(raw),key,stops:[...ids]});
   };
   for (const c of clusters) { const m = busTown.exec(plain(stops[c.stops[0] ?? -1]?.name ?? '')); if (m?.[1] && !isRail(c)) add(m[1],c.stops); }
@@ -72,13 +75,13 @@ export function buildPlaces(stops:Timetable['stops'], modes:readonly (Route['mod
   for (const c of clusters) {
     const i = c.stops[0] ?? -1;
     if (!townName[i] || claimed.has(i) || isRail(c)) continue;
-    const key = c.key.replace(/( ?\d| o b s| r t c| bs| rtc)$/,''), hit = byKey.get(key)?.find(t => t.stops.some(j => near(i,j) <= 15_000));
+    const key = c.key.replace(/( ?\d| o b s| r t c| bs| rtc)$/,''), hit = byKey.get(fold(key))?.find(t => t.stops.some(j => near(i,j) <= 15_000));
     if (hit) { for (const x of c.stops) if (!hit.stops.includes(x)) hit.stops.push(x); }
     else if (/^[a-z]+( [a-z]+){0,2}$/.test(key) && !minor.test(key) && !cityStops.some(x => near(i,x) <= 25_000) && c.stops.reduce((a,x) => a+(weight[x] ?? 0),0) >= 15) found({name:tidy(plain(stops[i]?.name ?? '').replace(/( ?\d| o b s| r t c| bs| rtc)$/i,'')),key,stops:[...c.stops]});
   }
   for (const c of clusters) if (isRail(c)) {
     const key = c.key.replace(railWord,''), i = c.stops[0] ?? -1;
-    const hit = byKey.get(key)?.find(t => t.stops.some(j => near(i,j) <= 15_000));
+    const hit = byKey.get(fold(key))?.find(t => t.stops.some(j => near(i,j) <= 15_000));
     if (hit && !claimed.has(i)) hit.stops.push(...c.stops);
   }
   // "Near X" names only well-served towns, and a big city wins anywhere within 25 km of it.

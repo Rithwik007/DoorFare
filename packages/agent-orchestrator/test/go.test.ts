@@ -197,6 +197,53 @@ test('0038 arriveBefore only prunes: it never changes a journey that beats it',(
   assert.deepEqual(search(south,{...q,arriveBefore:arrive}),{ok:true,value:[]});
 });
 
+// Third synthetic region (decision 0041), from faults found by reading 20 everyday trips.
+const pick = (tt:Timetable,q:string) => findPlaces(tt,q)[0]?.id ?? -1;
+const make = (files:Record<string,string>):Timetable => { const r = compileFeeds([{key:'x',files:{...files,'calendar.txt':everyDay}}],{name:'x',attribution:'synthetic',licence:'test only',railWalkMetres:1500,railEntrySeconds:600,places:true}); if (!r.ok) assert.fail(r.code); return r.value; };
+const plan = (tt:Timetable,a:string,b:string,time:string) => { const r = planGo(tt,{from:pick(tt,a),to:pick(tt,b),date:'2026-12-23',time}); if (!r.ok) assert.fail(r.code); return r.value; };
+
+test('0041 a metro trip with a line change is offered beside a slower direct bus, and is not called tight',()=>{
+  // Metro 09:00 to 09:50 with a change; bus 09:20 to 09:55. A line change is minutes, not a 20 minute penalty.
+  const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`m1,Nila,${at(0)}`,`b1,Nila,${at(120)}`,`m2,Madhya,${at(8000)}`,`m3,Rekha,${at(16_000)}`,`b3,Rekha,${at(16_100)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','red,hmr,R,1','blue,hmr,B,1','bus,TGSRTC,195,3'),'trips.txt':csv('route_id,service_id,trip_id','red,ALL,r','blue,ALL,b','bus,ALL,u'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','r,09:00:00,09:00:00,m1,1','r,09:25:00,09:25:00,m2,2','b,09:28:00,09:28:00,m2,1','b,09:50:00,09:50:00,m3,2','u,09:20:00,09:20:00,b1,1','u,09:55:00,09:55:00,b3,2')});
+  const v = plan(tt2,'nila','rekha','08:55');
+  // (Tomorrow's 09:20 bus follows them.)
+  assert.deepEqual(v.options.slice(0,2).map(o => [o.depart.display,o.arrive.display,o.legs.filter(l => l.kind === 'ride').map(l => l.kind === 'ride' && l.mode).join('+'),o.tight]),[['09:00','09:50','metro+metro',null],['09:20','09:55','bus',null]]);
+});
+
+test('0041 nobody is told to leave hours early for a connection: the last first bus with half an hour to spare is used',()=>{
+  // Four buses reach Bela; the only onward bus leaves at 12:00. 10:30 arrives 11:30, exactly 30 minutes before.
+  const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,Arula Bus Station,${at(0)}`,`b,Bela Bus Station,${at(40_000)}`,`c,Cila Bus Station,${at(80_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3','q,TGSRTC,2,3'),'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1','p,ALL,p2','p,ALL,p3','p,ALL,p4','q,ALL,q1'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence',...['07:00,08:00','09:00,10:00','10:30,11:30','10:45,11:45'].flatMap((x,i) => { const [d,r] = x.split(','); return [`p${i+1},${d}:00,${d}:00,a,1`,`p${i+1},${r}:00,${r}:00,b,2`]; }),'q1,12:00:00,12:00:00,b,1','q1,13:00:00,13:00:00,c,2')});
+  const o = plan(tt2,'arula','cila','06:30').options;
+  // The 10:45, 15 minutes before the change, is shown after it with its warning.
+  assert.deepEqual(o.slice(0,2).map(x => [x.depart.display,x.arrive.display,x.duration,x.tight !== null]),[['10:30','13:00','2 h 30 min',false],['10:45','13:00','2 h 15 min',true]]);
+  // The live reference still names the bus that is shown.
+  const leg = o[0]?.legs[0]; assert.ok(leg?.kind === 'ride');
+  assert.equal(tripCalls(tt2,leg.ref.trip)?.stops[leg.ref.board]?.depart,10.5*3600);
+});
+
+test('0041 an arrival rounded up across midnight keeps the right date for its exact time',()=>{
+  const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,Arula Bus Station,${at(0)}`,`b,Bela Bus Station,${at(40_000)}`),'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3'),
+    'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1'),'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,23:00:00,23:00:00,a,1','p1,23:59:30,23:59:30,b,2')});
+  const x = plan(tt2,'arula','bela','22:00').options[0]?.arrive;
+  assert.deepEqual([x?.display,x?.date,x?.day,x?.exact,x?.exactDate],['00:00','2026-12-24',1,'23:59:30','2026-12-23']);
+});
+
+test('0041 a trip with trains only says that buses may still run; one with a bus does not',()=>{
+  const cila = plan(tt,'arula','cila','00:30'), bela = plan(tt,'arula','bela','07:00');
+  assert.match(cila.note ?? '',/no suitable bus/); assert.equal(bela.note,null);
+});
+
+test('0041 two spellings of one town join, but not across a long distance',()=>{
+  const town = (far:number) => { const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,ANANTHARA Bus Station,${at(0)}`,`r,ANANTARA,${at(far)}`,`z,ZEDA,${at(300_000)}`),'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3','t,1,7,2'),
+    'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1','t,ALL,t1'),'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,08:00:00,08:00:00,a,1','p1,13:00:00,13:00:00,z,2','t1,09:00:00,09:00:00,r,1','t1,12:00:00,12:00:00,z,2')});
+    return findPlaces(tt2,'ananthara').find(p => p.kind === 'town')?.modes; };
+  assert.deepEqual([town(3000),town(40_000)],[['bus','rail'],['bus']]);
+});
+
 test('0037 bad questions fail closed',()=>{
   assert.deepEqual(go('arula','arula','08:00'),{ok:false,code:'same_place'});
   assert.deepEqual(go('nowhere','bela','08:00'),{ok:false,code:'unknown_from'});
