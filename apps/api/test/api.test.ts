@@ -37,7 +37,7 @@ test('R33 provider configuration: unset is local, cloud needs opt-in, key and HT
   assert.deepEqual(readConfig({LLM_PROVIDER:'openai',LLM_MODEL:'m',LLM_API_KEY:'k',
     LLM_BASE_URL:'http://api.example.test/v1'}),{ok:false,code:'insecure_url'});
   const gemini = readConfig({LLM_PROVIDER:'gemini',LLM_API_KEY:'k'});
-  assert.ok(gemini.ok && gemini.value.provider === 'gemini' && gemini.value.model === 'gemini-2.0-flash');
+  assert.ok(gemini.ok && gemini.value.provider === 'gemini' && gemini.value.model === 'gemini-flash-latest');
   assert.deepEqual(readConfig({LLM_PROVIDER:'ollama',LLM_MODEL:'m',LLM_BASE_URL:'http://u:p@127.0.0.1:1/v1'}),{ok:false,code:'invalid_url'});
   const groq = readConfig({LLM_PROVIDER:'groq',LLM_MODEL:'m',LLM_API_KEY:'k'});
   assert.ok(groq.ok && groq.value.provider === 'groq' && groq.value.baseUrl.startsWith('https://'));
