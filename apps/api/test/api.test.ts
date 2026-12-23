@@ -394,3 +394,11 @@ test('P4 stop files stay out of git',()=>{
   const tracked = execFileSync('git',['ls-files'],{cwd:new URL('../../../',import.meta.url),encoding:'utf8'});
   assert.ok(!/^data\//m.test(tracked),'nothing under data/ is tracked');
 });
+
+test('Hindsight timeout: 45 s by default for a slow free host, HINDSIGHT_TIMEOUT_MS within 1-120 s (decision 0034)', async () => {
+  // On Render a synchronous retain (Gemini extraction + embedding on 0.1 CPU) outran the old 8 s limit.
+  const {hindsightTimeout} = await import('../src/hindsight.ts');
+  assert.equal(hindsightTimeout({}),45_000);
+  assert.equal(hindsightTimeout({HINDSIGHT_TIMEOUT_MS:'20000'}),20_000);
+  for (const bad of ['0','999','120001','abc','12.5','-5']) assert.equal(hindsightTimeout({HINDSIGHT_TIMEOUT_MS:bad}),45_000,bad);
+});

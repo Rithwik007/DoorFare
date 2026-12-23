@@ -24,6 +24,14 @@ export function readHindsight(env:Readonly<Record<string,string|undefined>>):
   return {ok:true,value:{baseUrl:url.href.replace(/\/$/,''),apiKey:(env.HINDSIGHT_API_KEY ?? '').trim() || null}};
 }
 
+// Per-call timeout. A free host runs a synchronous retain (model extraction plus embedding) slowly,
+// so the default is 45 s (decision 0034). HINDSIGHT_TIMEOUT_MS takes a whole number from 1000 to 120000.
+export function hindsightTimeout(env:Readonly<Record<string,string|undefined>>):number {
+  const raw = (env.HINDSIGHT_TIMEOUT_MS ?? '').trim();
+  const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  return n >= 1000 && n <= 120_000 ? n : 45_000;
+}
+
 type Fetch = (url:string, init:RequestInit) => Promise<Response>;
 
 export function hindsightPort(config:HindsightConfig, fetch:Fetch, timeoutMs = 8000):MemoryPort {

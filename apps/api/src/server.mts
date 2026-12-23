@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { chatIntent, chatProvider } from './openai.ts';
-import { hindsightPort, readHindsight } from './hindsight.ts';
+import { hindsightPort, hindsightTimeout, readHindsight } from './hindsight.ts';
 import { fileMemoryPort, fileRegistry, keyedRegistry } from './memory-store.ts';
 
 const root = resolve(import.meta.dirname, '..', '..', '..');
@@ -49,7 +49,7 @@ const memoryLabel = memoryOff ? 'off' : hs.value ? 'hindsight' : 'local';
 const secret = (process.env.DOORFARE_MEMORY_SECRET ?? '').trim();
 if (secret && secret.length < 32) { process.stderr.write('memory_config_rejected: secret_short\n'); process.exit(1); }
 const owners = fileRegistry(join(state, 'memory-owners.json'));
-const memory = memoryOff ? undefined : createMemory(hs.value ? hindsightPort(hs.value, globalThis.fetch) : fileMemoryPort(join(state, 'memory.json')),
+const memory = memoryOff ? undefined : createMemory(hs.value ? hindsightPort(hs.value, globalThis.fetch, hindsightTimeout(process.env)) : fileMemoryPort(join(state, 'memory.json')),
   secret ? keyedRegistry(owners, secret) : owners, () => 'b_' + randomBytes(12).toString('base64url'));
 // Durable sessions (decision 0013): SQLite in the state folder. DOORFARE_STORE=off keeps them in memory.
 const storeOff = (process.env.DOORFARE_STORE ?? '').trim().toLowerCase() === 'off';

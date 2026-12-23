@@ -12,12 +12,14 @@
 
 1. **Writable state folder in the image.** The Dockerfile creates `data/state` and gives it to `node`. On a free Render instance this folder still disappears on sleep or redeploy; decision 0033's keyed aliases and on-device consent cover that.
 2. **The registry saves on a best-effort basis.** `fileRegistry` keeps working in memory when its file cannot be written, instead of throwing. Memory content lives in Hindsight; the registry only maps owners to bank aliases, and with `DOORFARE_MEMORY_SECRET` the alias is derived, so a lost file loses nothing.
+4. **Longer Hindsight timeout.** After the crash fix, the first live memory write still failed with `memory_unavailable` after 8 s: a synchronous retain runs a Gemini extraction and an embedding on a 0.1-CPU free instance. The per-call timeout is now 45 s by default and `HINDSIGHT_TIMEOUT_MS` (1000 to 120000) overrides it. The manual trial tool already used 120 s, which is why the local trial passed.
 3. **No request can end the process.** `server.mts` catches any error thrown by a handler and answers a fixed `500 internal_invariant`, logging only the code `request_failed`.
 
 ## Verification
 
 - New test: a registry whose parent path is a file (mkdir fails on every OS) does not throw on `set` or `remove`, and `get` reflects the in-memory state. It failed with `ENOTDIR` before the fix.
-- `npm.cmd --offline test`: 394 pass.
+- New test: `hindsightTimeout` gives 45 s by default, accepts 20000, and rejects 0, 999, 120001, non-numbers, decimals and negatives.
+- `npm.cmd --offline test`: 395 pass.
 - The live memory round trip after redeploy is recorded in the progress log.
 
 ## Consequences
