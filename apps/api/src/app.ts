@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { answerDoor, canvasView, confirm, decline, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
-  tripStopChoices } from '@doorfare/agent-orchestrator';
-import type { CanvasView, Conversation, Provider, Timetable } from '@doorfare/agent-orchestrator';
+  tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
+import type { CanvasView, Conversation, Memory, Provider, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
 // conversation and canvas. It is transport-free so tests call it in process; server.mts
@@ -17,7 +17,9 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   // Compiled public timetables by city key (decision 0024). Optional: trip planning is off without them.
   timetables?:Readonly<Record<string,Timetable>>;
   // Optional model that turns a door-to-door question into an intent object (decision 0027).
-  intent?:(question:string)=>Promise<unknown>}>;
+  intent?:(question:string)=>Promise<unknown>;
+  // Experiential memory behind its port (decision 0028). Off without it: "No memory used".
+  memory?:Memory; memoryLabel?:string; newOwner?:()=>string}>;
 
 const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   if (raw === undefined) return [];
@@ -65,8 +67,38 @@ export function createApp(options:AppOptions) {
   async function handle(method:string, path:string, body:unknown):Promise<Reply> {
     if (method !== 'POST') return fail(405,'method_not_allowed');
     if (path === '/api/session') return open();
-    if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
+    if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),memory:options.memory ? options.memoryLabel ?? 'local' : 'off',cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
       name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}))}};
+    if (path.startsWith('/api/memory')) {
+      // Memory: an opaque owner id the browser keeps; the bank alias behind it stays on the host.
+      const memory = options.memory;
+      const source = options.memoryLabel ?? 'off';
+      if (path === '/api/memory/owner') {
+        const id = (options.newOwner ?? (() => 'm_'+randomBytes(18).toString('base64url')))();
+        return validOwner(id) ? {status:200,body:{owner:id}} : fail(500,'internal_invariant');
+      }
+      const owner = field(body,'owner');
+      if (!validOwner(owner)) return fail(400,'invalid_owner');
+      const state = async () => ({status:200,body:{source,...(memory ? await memory.read(owner)
+        : {consent:false,used:false,note:'No memory used',preferences:{}})}});
+      if (path === '/api/memory') return state();
+      if (!memory) return fail(503,'memory_off');
+      if (path === '/api/memory/consent') {
+        const on = field(body,'on');
+        if (typeof on !== 'boolean') return fail(400,'invalid_consent');
+        const r = memory.setConsent(owner,on);
+        return r.ok ? state() : fail(409,r.error);
+      }
+      if (path === '/api/memory/set') {
+        const r = await memory.write(owner,field(body,'key'),field(body,'value'));
+        return r.ok ? state() : fail(r.error === 'invalid_preference' ? 400 : 409,r.error);
+      }
+      if (path === '/api/memory/forget') {
+        const r = await memory.forget(owner);
+        return r.ok ? {status:200,body:{source,deleted:true}} : fail(409,r.error);
+      }
+      return fail(404,'not_found');
+    }
     if (path === '/api/door' || path === '/api/door/ask') {
       // Door to door around a booked bus. Rupees to paise happens here, on the host.
       const all = options.timetables ?? {};
@@ -82,6 +114,8 @@ export function createApp(options:AppOptions) {
       const input = {home:text('home'),board:text('board'),date:text('date'),departTime:text('departTime'),reportMinutes:int('reportMinutes'),
         drop:text('drop'),arriveTime:text('arriveTime'),arriveNextDay:field(body,'arriveNextDay'),destination:text('destination'),
         alightMinutes:int('alightMinutes'),busLabel:text('busLabel') ?? ''};
+      const walk = field(body,'walk') ?? 'standard';
+      if (walk !== 'standard' && walk !== 'slower') return fail(400,'invalid_door');
       if (Object.values(input).some(v => v === null) || typeof input.arriveNextDay !== 'boolean' || busFarePaise === -1)
         return fail(400,'invalid_door');
       // A question: the intent comes from the model when one is set and the text is safe to send,
@@ -108,7 +142,7 @@ export function createApp(options:AppOptions) {
         input.arriveTime = String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
       }
       try {
-        const r = planDoorToDoor(origin,destination,{...input,busFarePaise} as Parameters<typeof planDoorToDoor>[2]);
+        const r = planDoorToDoor(origin,destination,{...input,busFarePaise,walk} as Parameters<typeof planDoorToDoor>[2]);
         const now = (options.now ?? istNow)();
         if (!r.ok) return {status:422,body:{error:r.code}};
         const answer = intent ? {text:answerDoor(r.value,intent),intent:intent.intent,source:intentSource,lateMinutes:late} : null;

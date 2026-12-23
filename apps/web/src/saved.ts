@@ -18,3 +18,16 @@ export function storeSaved(s:Saved) {
 export function clearSaved() {
   try { window.localStorage.removeItem(KEY); } catch { /* nothing saved */ }
 }
+
+// An opaque memory id issued by the server, kept only if the traveller switches memory on.
+// It names no person; the preferences behind it stay on the server and can be deleted.
+const OWNER = 'doorfare.memory.v1';
+export function loadOwner():string|null {
+  try { const v = window.localStorage.getItem(OWNER); return v && /^[A-Za-z0-9_-]{16,64}$/.test(v) ? v : null; } catch { return null; }
+}
+export function storeOwner(owner:string) {
+  try { window.localStorage.setItem(OWNER,owner); } catch { /* memory then lasts this visit only */ }
+}
+export function clearOwner() {
+  try { window.localStorage.removeItem(OWNER); } catch { /* nothing kept */ }
+}

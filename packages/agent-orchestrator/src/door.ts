@@ -3,7 +3,8 @@ import { latestStart, shiftDate, stopsNamed } from '@doorfare/timetable';
 import type { Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
 import { planTrip } from './trip.ts';
-import type { TripFare, TripOption } from './trip.ts';
+import { walkScales } from './trip.ts';
+import type { TripFare, TripOption, WalkPace } from './trip.ts';
 
 // Door to door around a booked overnight bus (decision 0025). The booked bus is a fixed,
 // traveller-entered leg: it is never searched, moved or re-timed by DoorFare. The first mile
@@ -14,7 +15,7 @@ import type { TripFare, TripOption } from './trip.ts';
 export type DoorInput = Readonly<{
   home:string; board:string; date:string; departTime:string; reportMinutes:number;
   drop:string; arriveTime:string; arriveNextDay:boolean; destination:string; alightMinutes:number;
-  busLabel:string; busFarePaise:number|null;
+  busLabel:string; busFarePaise:number|null; walk?:WalkPace;
 }>;
 export type DoorView = Readonly<{
   first:TripOption; reportBy:string; spareAtBoarding:string;
@@ -59,11 +60,11 @@ export function planDoorToDoor(origin:Timetable, destination:Timetable, q:DoorIn
   const homeStops = stopsNamed(origin,q.home), boardStops = stopsNamed(origin,q.board);
   const metro = (ids:readonly number[]) => ids.every(i => origin.stops[i]?.mode === 'metro');
   const entry = metro(homeStops) ? origin.access?.entry ?? 0 : 0, exit = metro(boardStops) ? origin.access?.exit ?? 0 : 0;
-  const latest = latestStart(origin,{date:q.date,from:homeStops,to:boardStops,deadline:deadline-exit});
+  const latest = latestStart(origin,{date:q.date,from:homeStops,to:boardStops,deadline:deadline-exit,walkScale:walkScales[q.walk ?? 'standard']});
   if (!latest.ok) return {ok:false,code:latest.code === 'outside_feed' ? 'outside_feed' : 'invalid_input'};
   if (latest.value === null) return {ok:false,code:'cannot_reach_boarding'};
   if (latest.value - entry < 0) return {ok:false,code:'cannot_reach_boarding'};
-  const first = planTrip(origin,{from:q.home,to:q.board,date:q.date,time:clockOf(latest.value-entry),options:1});
+  const first = planTrip(origin,{from:q.home,to:q.board,date:q.date,time:clockOf(latest.value-entry),options:1,walk:q.walk ?? 'standard'});
   if (!first.ok || !first.value.options[0]) return {ok:false,code:first.ok ? 'cannot_reach_boarding' : first.code === 'outside_feed' ? 'outside_feed' : 'cannot_reach_boarding'};
   const firstOption = first.value.options[0];
 
@@ -71,7 +72,7 @@ export function planDoorToDoor(origin:Timetable, destination:Timetable, q:DoorIn
   const arriveDate = q.arriveNextDay ? shiftDate(q.date,1) : q.date;
   let lastDate = arriveDate, lastStart = arrive + q.alightMinutes*60;
   if (lastStart >= 86_400) { lastStart -= 86_400; lastDate = shiftDate(lastDate,1); }
-  const last = planTrip(destination,{from:q.drop,to:q.destination,date:lastDate,time:clockOf(lastStart),options:3});
+  const last = planTrip(destination,{from:q.drop,to:q.destination,date:lastDate,time:clockOf(lastStart),options:3,walk:q.walk ?? 'standard'});
   if (!last.ok || !last.value.options[0]) return {ok:false,code:last.ok ? 'no_last_mile' : last.code === 'outside_feed' ? 'outside_feed' : 'no_last_mile'};
   const lastOption = last.value.options[0];
 

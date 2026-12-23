@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { api } from './api.ts';
-import type { City, DoorRequest, DoorView, TripLeg, TripOption } from './api.ts';
+import type { City, DoorRequest, DoorView, MemoryState, Preferences, TripLeg, TripOption } from './api.ts';
 import type { Message } from './ask.tsx';
 import { Lock, Moon, Shield } from './icons.tsx';
 import { StopField, modeColor, modeIcon, sameStation } from './plan.tsx';
-import { clearSaved, loadSaved, storeSaved } from './saved.ts';
+import { clearOwner, clearSaved, loadOwner, loadSaved, storeOwner, storeSaved } from './saved.ts';
 
 // Door to door around the bus the traveller booked. Every time and amount shown is either the
 // traveller's own entry (the booked bus) or a server search result formatted by core.
@@ -19,6 +19,10 @@ const errors:Record<string,string> = {
   bus_arrives_before_departure:'The arrival is before the departure. Tick "next morning" for an overnight bus.', invalid_input:'Check the times and numbers.',
   invalid_door:'Check the times and numbers.'
 };
+// Buffer presets: the traveller's own minutes for each label. Memory only ever recalls the label.
+const buffers = {standard:{reportMinutes:'30',alightMinutes:'10'},extra:{reportMinutes:'45',alightMinutes:'20'}} as const;
+const bufferOf = (f:{reportMinutes:string;alightMinutes:string}) =>
+  (Object.keys(buffers) as (keyof typeof buffers)[]).find(k => buffers[k].reportMinutes === f.reportMinutes && buffers[k].alightMinutes === f.alightMinutes) ?? null;
 const label = 'mb-1.5 block text-[11px] tracking-[.14em] text-faint uppercase';
 const field = 'w-full min-w-0 rounded-xl border border-line bg-white/[.04] px-3.5 py-2.5 text-[15px] [color-scheme:dark] placeholder:text-faint focus:border-ember/60 focus:outline-none';
 
@@ -28,7 +32,8 @@ export function useDoor() {
   const [origin,setOrigin] = useState(''), [dest,setDest] = useState('');
   const [f,setF] = useState({home:'Panjagutta',board:'Mahatma Gandhi Bus Station',date:'',departTime:'17:30',reportMinutes:'30',
     drop:'Kempegowda Bus Station(Majestic/KBS)',arriveTime:'04:37',arriveNextDay:true,destination:'Muneshwara Devasthana',alightMinutes:'10',
-    busLabel:'8207',busFare:'970'});
+    busLabel:'8207',busFare:'970',walk:'standard' as 'standard'|'slower'});
+  const [memory,setMemory] = useState<MemoryState|null>(null);
   const [view,setView] = useState<DoorView|null>(null);
   const [late,setLate] = useState(0);
   const [busy,setBusy] = useState(false);
@@ -45,11 +50,41 @@ export function useDoor() {
       setOrigin(r.cities.find(c => c.key === 'hyderabad')?.key ?? r.cities.find(c => /hyderabad/i.test(c.name))?.key ?? r.cities[0]?.key ?? '');
       setDest(r.cities.find(c => c.key === 'bmtc')?.key ?? r.cities.find(c => /bengaluru/i.test(c.name))?.key ?? r.cities.at(-1)?.key ?? '');
       if (!kept) setF(x => ({...x,date:r.now.date}));
+      if (r.memory === 'off') setMemory({source:'off',consent:false,used:false,note:'No memory used',preferences:{}});
     }).catch(() => { if (kept) setSaved({plannedAt:kept.plannedAt,offline:true}); else setCities([]); });
+    // Memory, only if the traveller switched it on earlier: recalled labels preselect options.
+    const owner = loadOwner();
+    if (owner) api.memory(owner).then(m => { setMemory(m); apply(m.preferences); }).catch(() => setMemory(null));
   },[]);
+  function apply(p:Preferences) {
+    setF(x => ({...x,...(p.walking_speed ? {walk:p.walking_speed} : {}),...(p.transfer_buffer ? buffers[p.transfer_buffer] : {})}));
+  }
+  async function remember(on:boolean) {
+    try {
+      let owner = loadOwner();
+      if (!on) { if (owner) setMemory(await api.memoryConsent(owner,false)); return; }
+      if (!owner) { owner = (await api.memoryOwner()).owner; storeOwner(owner); }
+      await api.memoryConsent(owner,true);
+      await api.memorySet(owner,'walking_speed',f.walk);
+      const b = bufferOf(f);
+      setMemory(b ? await api.memorySet(owner,'transfer_buffer',b) : await api.memory(owner));
+    } catch { setMemory(m => m ? {...m,used:false,note:'No memory used'} : null); }
+  }
+  async function choose(key:keyof Preferences, value:'standard'|'extra'|'slower') {
+    if (key === 'walking_speed') setF(x => ({...x,walk:value as 'standard'|'slower'}));
+    else setF(x => ({...x,...buffers[value as keyof typeof buffers]}));
+    const owner = loadOwner();
+    if (owner && memory?.consent) try { setMemory(await api.memorySet(owner,key,value)); } catch { /* the choice still applies to this plan */ }
+  }
+  async function forgetMemory() {
+    const owner = loadOwner();
+    if (!owner) return;
+    try { await api.memoryForget(owner); clearOwner(); setMemory(null); }
+    catch { setMemory(m => m ? {...m,note:'Deletion pending · try again'} : m); }
+  }
   const request = (lateMinutes:number):DoorRequest => ({originCity:origin,destinationCity:dest,home:f.home,board:f.board,date:f.date,departTime:f.departTime,
     reportMinutes:Number(f.reportMinutes),drop:f.drop,arriveTime:f.arriveTime,arriveNextDay:f.arriveNextDay,destination:f.destination,
-    alightMinutes:Number(f.alightMinutes),busLabel:f.busLabel,busFareRupees:f.busFare.trim() ? Number(f.busFare) : null,lateMinutes});
+    alightMinutes:Number(f.alightMinutes),busLabel:f.busLabel,busFareRupees:f.busFare.trim() ? Number(f.busFare) : null,lateMinutes,walk:f.walk});
   async function plan(lateMinutes:number) {
     setBusy(true); setError(null);
     try {
@@ -73,7 +108,7 @@ export function useDoor() {
     } finally { setBusy(false); }
   }
   const forget = () => { clearSaved(); setSaved(null); setView(null); };
-  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget};
+  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget,memory,remember,choose,forgetMemory};
 }
 export type Door = ReturnType<typeof useDoor>;
 
@@ -113,17 +148,51 @@ export function PlannerCard({d,onPlanned}:{d:Door;onPlanned:()=>void}) {
                 <div><label htmlFor="r-min" className={label}>Be early (min)</label><input id="r-min" inputMode="numeric" value={f.reportMinutes} maxLength={3} onChange={e => set('reportMinutes')(e.target.value.replace(/[^0-9]/g,''))} className={field}/></div>
                 <div><label htmlFor="o-min" className={label}>Get off (min)</label><input id="o-min" inputMode="numeric" value={f.alightMinutes} maxLength={3} onChange={e => set('alightMinutes')(e.target.value.replace(/[^0-9]/g,''))} className={field}/></div>
               </div>
+              <div className="grid gap-3 pt-3 sm:grid-cols-2">
+                <Choice name="Buffers" value={bufferOf(f)} options={[['standard','Standard'],['extra','Extra time']]} onPick={v => void d.choose('transfer_buffer',v)}/>
+                <Choice name="Walking pace" value={f.walk} options={[['standard','Standard'],['slower','Slower']]} onPick={v => void d.choose('walking_speed',v)}/>
+              </div>
+              <MemoryRow d={d}/>
             </motion.div>
           ) : null}
         </AnimatePresence>
         <button type="button" onClick={() => setMore(m => !m)} aria-expanded={more} className="mt-2.5 text-xs text-faint hover:text-ink">
-          {more ? 'Fewer options' : 'More options · bus name, ticket, buffers'}</button>
+          {more ? 'Fewer options' : 'More options · bus name, ticket, buffers, walking pace'}</button>
+        {!more && d.memory?.used ? <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[11px] text-mute">From memory</span> : null}
       </div>
       <button type="submit" disabled={busy || !origin || !dest}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 text-[15px] font-semibold text-[#1b0f0a] shadow-[0_10px_40px_-10px_rgba(255,122,80,.7)] transition hover:brightness-110 disabled:opacity-50">
         {busy ? 'Planning your night…' : <>Plan my night <span aria-hidden="true">→</span></>}</button>
       {d.error ? <p role="alert" className="mt-3 text-sm text-bad">{d.error}</p> : null}
     </form>
+  );
+}
+
+function Choice<T extends string>({name,value,options,onPick}:{name:string;value:T|null;options:readonly (readonly [T,string])[];onPick:(v:T)=>void}) {
+  return (
+    <div role="radiogroup" aria-label={name}>
+      <span className={label}>{name}</span>
+      <div className="flex gap-1 rounded-xl border border-line bg-white/[.03] p-1">
+        {options.map(([v,text]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onPick(v)}
+            className={'flex-1 rounded-lg px-3 py-1.5 text-sm transition '+(value === v ? 'bg-ember/20 text-ink' : 'text-mute hover:text-ink')}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Memory: off until the traveller switches it on. Only the two labels above are kept.
+function MemoryRow({d}:{d:Door}) {
+  const m = d.memory, on = !!m?.consent;
+  if (m?.source === 'off') return <p className="pt-3 text-xs text-faint">Memory is switched off on this server · No memory used</p>;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 text-xs text-mute">
+      <label className="flex items-center gap-2"><input type="checkbox" checked={on} onChange={e => void d.remember(e.target.checked)} className="accent-[var(--ember)]"/>
+        Remember buffers and walking pace</label>
+      <span className="text-faint">{m ? m.note : 'No memory used'}{m && m.source === 'hindsight' ? ' · Hindsight' : ''}</span>
+      {m ? <button type="button" onClick={() => void d.forgetMemory()} className="text-faint underline-offset-2 hover:text-ink hover:underline">Forget me</button> : null}
+    </div>
   );
 }
 

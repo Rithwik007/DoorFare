@@ -102,7 +102,11 @@ export function tripStopChoices(tt:Timetable, query:string):readonly Readonly<{n
   return findStops(tt,query,8).map(c => ({name:c.name,modes:[...c.modes].sort()}));
 }
 
-export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:string; time:string; options?:number}>):
+// Walking pace is a closed choice. "slower" makes every walk take 4/3 as long (a pace 25% slower
+// than the 1.2 m/s the walking links assume): an assumed placeholder, owned by code (decision 0028).
+export type WalkPace = 'standard'|'slower';
+export const walkScales:Readonly<Record<WalkPace,readonly [number,number]>> = Object.freeze({standard:[1,1],slower:[4,3]});
+export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:string; time:string; options?:number; walk?:WalkPace}>):
   Readonly<{ok:true;value:TripView}|{ok:false;code:TripError}> {
   const from = stopsNamed(tt,q.from), to = stopsNamed(tt,q.to);
   if (!from.length) return {ok:false,code:'unknown_from'};
@@ -119,7 +123,7 @@ export function planTrip(tt:Timetable, q:Readonly<{from:string; to:string; date:
   let after = Number(t[1])*3600 + Number(t[2])*60 + entry;
   // Successive searches: the next option must leave after the previous option's first vehicle.
   for (let round = 0; round < 6 && options.length < (q.options ?? 4); round++) {
-    const r = search(tt,{date:q.date,from,to,departAfter:after});
+    const r = search(tt,{date:q.date,from,to,departAfter:after,walkScale:walkScales[q.walk ?? 'standard']});
     if (!r.ok) return r.code === 'invalid_date' || r.code === 'outside_feed' || r.code === 'invalid_time' || r.code === 'no_stops'
       ? {ok:false,code:r.code} : {ok:false,code:'no_route'};
     if (!r.value.length) break;

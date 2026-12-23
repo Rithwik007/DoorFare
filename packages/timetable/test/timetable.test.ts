@@ -67,6 +67,22 @@ test('search returns the Pareto set: one slow ride, or two faster rides with a w
   assert.deepEqual([fast?.rides,fast && shape(fast)],[2,[`ride ${hms(8,0)}-${hms(8,20)}`,`walk ${hms(8,20)}-${hms(8,21,49)}`,`ride ${hms(8,25)}-${hms(8,50)}`]]);
 });
 
+test('a slower walking pace scales every walk by an exact ratio, rounded up to whole seconds',()=>{
+  const tt = build();
+  const q = {date:'2026-12-17',from:[id(tt,'Alpha')],to:[id(tt,'Echo')],departAfter:hms(7,55)};
+  // 109 s × 4/3 = 145.33 → 146 s: C 08:20 → D 08:22:26, still in time for 2B at 08:25.
+  const slower = search(tt,{...q,walkScale:[4,3]});
+  assert.ok(slower.ok);
+  assert.deepEqual(slower.value[1] && shape(slower.value[1]),[`ride ${hms(8,0)}-${hms(8,20)}`,`walk ${hms(8,20)}-${hms(8,22,26)}`,`ride ${hms(8,25)}-${hms(8,50)}`]);
+  // 109 s × 3 = 327 s: D at 08:25:27 misses the 08:25 and takes the 08:40, arriving 09:05.
+  const slowest = search(tt,{...q,walkScale:[3,1]});
+  assert.ok(slowest.ok);
+  assert.deepEqual([slowest.value[1]?.arrive,slowest.value[1]?.rides],[hms(9,5),2]);
+  // Faster than standard, zero, fractions and huge ratios are refused.
+  for (const walkScale of [[1,2],[0,1],[1,0],[1.5,1],[4,1],[2,13]] as const)
+    assert.deepEqual(search(tt,{...q,walkScale}),{ok:false,code:'invalid_walk'},String(walkScale));
+});
+
 test('a later start catches the later trips; one second late misses a connection',()=>{
   const tt = build();
   const from = [id(tt,'Alpha')], to = [id(tt,'Echo')];

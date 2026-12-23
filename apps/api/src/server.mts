@@ -4,10 +4,13 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { localRules, parseSample } from '@doorfare/agent-orchestrator';
+import { createMemory, localRules, parseSample } from '@doorfare/agent-orchestrator';
+import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { chatIntent, chatProvider } from './openai.ts';
+import { hindsightPort, readHindsight } from './hindsight.ts';
+import { fileMemoryPort, fileRegistry } from './memory-store.ts';
 
 const root = resolve(import.meta.dirname, '..', '..', '..');
 const parsed = parseSample(JSON.parse(readFileSync(join(root, 'sample', 'doorfare-sample.json'), 'utf8')));
@@ -34,7 +37,16 @@ const timetables = Object.fromEntries([...sources.keys()].sort((a, b) => rank(a)
   .map(k => [k, JSON.parse(sources.get(k)?.() ?? 'null')]));
 const intent = chosen.provider === 'local_rules' ? undefined
   : chatIntent({baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
-const app = createApp({sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+// Memory (decision 0028): Hindsight when HINDSIGHT_URL is set, otherwise the local file store.
+// DOORFARE_MEMORY=off switches memory off entirely. The registry always stays local.
+const hs = readHindsight(process.env);
+if (!hs.ok) { process.stderr.write('memory_config_rejected: ' + hs.code + '\n'); process.exit(1); }
+const state = resolve(process.env.DOORFARE_DATA_DIR ?? join(root, 'data', 'state'));
+const memoryOff = (process.env.DOORFARE_MEMORY ?? '').trim().toLowerCase() === 'off';
+const memoryLabel = memoryOff ? 'off' : hs.value ? 'hindsight' : 'local';
+const memory = memoryOff ? undefined : createMemory(hs.value ? hindsightPort(hs.value, globalThis.fetch) : fileMemoryPort(join(state, 'memory.json')),
+  fileRegistry(join(state, 'memory-owners.json')), () => 'b_' + randomBytes(12).toString('base64url'));
+const app = createApp({memoryLabel, ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
   ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');
@@ -70,4 +82,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + '\n'));

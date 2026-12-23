@@ -66,6 +66,11 @@ test('R23 a sub-minute change shows exact clocks instead of an impossible rounde
   // Rounded, that would read "arrive 05:30, bus 05:29"; exact clocks are shown instead.
   assert.deepEqual(legs.map(l => [l.kind,l.depart.display,l.arrive.display]),
     [['ride','05:10','05:29'],['walk','05:29','05:29:13'],['ride','05:29:30','05:50']]);
+  // A slower walking pace: 33 s × 4/3 = 44 s, so Cable at 05:29:24, still six seconds before bus 2.
+  const slow = planTrip(net.value,{from:'Able',to:'Dog',date:'2026-12-17',time:'05:00',walk:'slower'});
+  assert.ok(slow.ok);
+  assert.deepEqual(slow.value.options[0]?.legs.map(l => [l.kind,l.depart.display,l.arrive.display]),
+    [['ride','05:10','05:29'],['walk','05:29','05:29:24'],['ride','05:29:30','05:50']]);
 });
 
 test('R10 one metro fare per entry and exit; an unpriced bus makes the total a subtotal, never zero',()=>{

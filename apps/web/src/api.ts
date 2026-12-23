@@ -21,13 +21,20 @@ async function post<T>(path:string, body:object):Promise<T> {
 
 export type DoorRequest = Readonly<{originCity:string;destinationCity:string;home:string;board:string;date:string;departTime:string;
   reportMinutes:number;drop:string;arriveTime:string;arriveNextDay:boolean;destination:string;alightMinutes:number;busLabel:string;
-  busFareRupees:number|null;lateMinutes:number}>;
+  busFareRupees:number|null;lateMinutes:number;walk:'standard'|'slower'}>;
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
+export type Preferences = Readonly<{transfer_buffer?:'standard'|'extra';walking_speed?:'standard'|'slower'}>;
+export type MemoryState = Readonly<{source:'local'|'hindsight'|'off';consent:boolean;used:boolean;note:string;preferences:Preferences}>;
 export const api = {
+  memoryOwner:() => post<{owner:string}>('/api/memory/owner',{}),
+  memory:(owner:string) => post<MemoryState>('/api/memory',{owner}),
+  memoryConsent:(owner:string,on:boolean) => post<MemoryState>('/api/memory/consent',{owner,on}),
+  memorySet:(owner:string,key:keyof Preferences,value:string) => post<MemoryState>('/api/memory/set',{owner,key,value}),
+  memoryForget:(owner:string) => post<{deleted:boolean}>('/api/memory/forget',{owner}),
   door:(r:DoorRequest) => post<{door:DoorView;plannedAt:string}>('/api/door',r),
   doorAsk:(r:DoorRequest,question:string) => post<{door:DoorView;plannedAt:string;
     answer:{text:string;intent:string;source:'model'|'rules';lateMinutes:number}}>('/api/door/ask',{...r,question}),
-  cities:() => post<{now:{date:string;time:string};cities:City[]}>('/api/cities',{}),
+  cities:() => post<{now:{date:string;time:string};memory:'local'|'hindsight'|'off';cities:City[]}>('/api/cities',{}),
   stops:(city:string,q:string) => post<{stops:{name:string;modes:string[]}[]}>('/api/trip/stops',{city,q}),
   trip:(city:string,from:string,to:string,date:string,time:string,laterMinutes:number) =>
     post<{trip:TripView}>('/api/trip',{city,from,to,date,time,laterMinutes}),

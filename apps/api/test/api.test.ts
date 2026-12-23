@@ -226,4 +226,59 @@ test('R23 R33 door questions: the model picks an intent only, bad proposals fall
   await app.handle('POST','/api/door/ask',{...req,question:'I am at '+pair+', when do I leave?'});
   assert.equal(asked.length,before);
   assert.equal((await app.handle('POST','/api/door/ask',{...req,question:''})).status,400);
+  // Walking pace is a closed choice; there are no walks in this fixture, so the plan is unchanged.
+  assert.equal((await app.handle('POST','/api/door',{...req,walk:'fast'})).status,400);
+  assert.deepEqual(json(await app.handle('POST','/api/door',{...req,walk:'slower'})).door,json(await app.handle('POST','/api/door',req)).door);
+});
+
+test('R32 R33 memory routes: consent first, closed labels only, deletion, and "No memory used" when off',async()=>{
+  const {createMemory, localMemoryPort, localRegistry} = await import('@doorfare/agent-orchestrator');
+  const store = localMemoryPort();
+  let bank = 0;
+  const memory = createMemory(store, localRegistry(), () => 'bank_test_'+String(++bank).padStart(6,'0'));
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,memory,memoryLabel:'local',
+    newOwner:() => 'm_testowner0000000001'});
+  const owner = json(await app.handle('POST','/api/memory/owner',{})).owner;
+  assert.equal(owner,'m_testowner0000000001');
+  assert.deepEqual(json(await app.handle('POST','/api/memory',{owner})),{source:'local',consent:false,used:false,note:'No memory used',preferences:{}});
+  assert.equal((await app.handle('POST','/api/memory/set',{owner,key:'walking_speed',value:'slower'})).status,409);
+  await app.handle('POST','/api/memory/consent',{owner,on:true});
+  assert.equal((await app.handle('POST','/api/memory/set',{owner,key:'walking_speed',value:'3.5'})).status,400);
+  assert.equal((await app.handle('POST','/api/memory/set',{owner,key:'arrival',value:'04:30'})).status,400);
+  const set = json(await app.handle('POST','/api/memory/set',{owner,key:'walking_speed',value:'slower'}));
+  assert.deepEqual([set.used,set.note,set.preferences],[true,'From memory',{walking_speed:'slower'}]);
+  assert.equal((await app.handle('POST','/api/memory',{owner:'../../etc'})).status,400);
+  assert.deepEqual(json(await app.handle('POST','/api/memory/forget',{owner})),{source:'local',deleted:true});
+  assert.equal(store.snapshot(),'{}');
+  // Memory off: reads still answer, and say so; writes are refused.
+  const off = createApp({sample,newId:ids,providerLabel:'local',provider:localRules});
+  assert.deepEqual(json(await off.handle('POST','/api/memory',{owner})),{source:'off',consent:false,used:false,note:'No memory used',preferences:{}});
+  assert.equal((await off.handle('POST','/api/memory/consent',{owner,on:true})).status,503);
+});
+
+test('R33 the Hindsight adapter: off by default, HTTPS or loopback only, sends fixed sentences, no redirects',async()=>{
+  const {readHindsight, hindsightPort} = await import('../src/hindsight.ts');
+  assert.deepEqual(readHindsight({}),{ok:true,value:null});
+  assert.deepEqual(readHindsight({HINDSIGHT_URL:'http://memory.example.com'}),{ok:false,code:'insecure_url'});
+  assert.deepEqual(readHindsight({HINDSIGHT_URL:'https://u:p@memory.example.com'}),{ok:false,code:'invalid_url'});
+  const cfg = readHindsight({HINDSIGHT_URL:'http://127.0.0.1:8888/'});
+  assert.ok(cfg.ok && cfg.value);
+  const calls:{url:string;init:RequestInit}[] = [];
+  let answer:unknown = {results:[{text:'x',metadata:{doorfare_bank:'bank_000001',doorfare_key:'transfer_buffer',doorfare_value:'extra'}}]};
+  const fake = async (url:string, init:RequestInit) => { calls.push({url,init}); return new Response(JSON.stringify(answer),{status:200}); };
+  const port = hindsightPort(cfg.value, fake);
+  await port.retain('bank_000001',{content:'The traveller prefers an extra transfer buffer.',document:'doorfare-transfer_buffer',
+    metadata:{doorfare_bank:'bank_000001',doorfare_key:'transfer_buffer',doorfare_value:'extra'}});
+  const recalled = await port.recall('bank_000001');
+  await port.deleteBank('bank_000001');
+  assert.deepEqual(calls.map(c => [c.init.method,c.url]),[
+    ['POST','http://127.0.0.1:8888/v1/default/banks/bank_000001/memories'],
+    ['POST','http://127.0.0.1:8888/v1/default/banks/bank_000001/memories/recall'],
+    ['DELETE','http://127.0.0.1:8888/v1/default/banks/bank_000001']]);
+  assert.ok(calls.every(c => c.init.redirect === 'error' && c.init.signal));
+  assert.deepEqual(JSON.parse(String(calls[0]?.init.body)).items[0].content,'The traveller prefers an extra transfer buffer.');
+  assert.deepEqual(recalled,answer);
+  // A bank alias that is not a plain opaque id is refused before any request.
+  await assert.rejects(port.recall('../admin'));
+  assert.equal(calls.length,3);
 });

@@ -14,3 +14,4 @@
 - 0026 (Proposed): compiled timetable packs are committed to the public repository (coordinate-free; OGL/GODL/ODbL attribution in timetables/NOTICE.md). Offline: last plan saved on the device. Check offline reopening on your phone after deploying.
 - 0027 (Proposed): intent-only copilot on the door-to-door plan; a model may only pick one of seven intents.
 - Correction: conversation.test.ts held a literal coordinate pair (a well-known city centre, not a private place) from commit 62181ee; replaced with a runtime-built value. It remains in public Git history.
+- 0028 (Proposed): memory holds only buffers (standard/extra = 30+10 or 45+20 min) and walking pace (slower = walks × 4/3); local store by default, Hindsight when HINDSIGHT_URL is set. Real Hindsight trial not done: needs Python 3.11+, the multi-GB package and a local model (see docs/memory.md).

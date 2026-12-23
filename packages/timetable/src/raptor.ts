@@ -8,8 +8,8 @@ export type Ride = Readonly<{kind:'ride'; route:number; headsign:string; from:nu
 export type Walk = Readonly<{kind:'walk'; from:number; to:number; depart:number; arrive:number}>;
 export type Journey = Readonly<{depart:number; arrive:number; rides:number; legs:readonly (Ride|Walk)[]}>;
 export type Query = Readonly<{date:string; from:readonly number[]; to:readonly number[]; departAfter:number;
-  maxRides?:number; changeSeconds?:number}>;
-export type SearchError = 'invalid_date'|'invalid_time'|'no_stops'|'outside_feed';
+  maxRides?:number; changeSeconds?:number; walkScale?:readonly [number,number]}>;
+export type SearchError = 'invalid_date'|'invalid_time'|'no_stops'|'outside_feed'|'invalid_walk';
 
 type Index = {byStop:number[][]; walks:[number,number][][]};
 const cache = new WeakMap<Timetable,Index>();
@@ -58,6 +58,11 @@ type Label = {kind:'ride';round:number;pattern:number;trip:number;offset:number;
 export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly Journey[]}|{ok:false;code:SearchError}> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date)) return {ok:false,code:'invalid_date'};
   if (!Number.isSafeInteger(q.departAfter) || q.departAfter < 0 || q.departAfter > 172_800) return {ok:false,code:'invalid_time'};
+  // Walking pace: every footpath's seconds × num/den, rounded up. Integers only, 1 ≤ ratio ≤ 3.
+  const [num,den] = q.walkScale ?? [1,1];
+  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || den < 1 || den > 12 || num < den || num > 3*den)
+    return {ok:false,code:'invalid_walk'};
+  const pace = (sec:number) => num === den ? sec : Math.ceil(sec*num/den);
   const n = tt.stops.length;
   const from = q.from.filter(s => s >= 0 && s < n), to = new Set(q.to.filter(s => s >= 0 && s < n));
   if (!from.length || !to.size) return {ok:false,code:'no_stops'};
@@ -73,8 +78,8 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
   const start = new Array<number>(n).fill(INF), startLabel:(Label|undefined)[] = new Array(n);
   let marked = new Set<number>();
   for (const s of from) { start[s] = q.departAfter; startLabel[s] = {kind:'origin',round:0}; best[s] = q.departAfter; marked.add(s); }
-  for (const s of from) for (const [b,sec] of walks[s] ?? []) {
-    const t = q.departAfter+sec;
+  for (const s of from) for (const [b,raw] of walks[s] ?? []) {
+    const sec = pace(raw), t = q.departAfter+sec;
     if (t < (start[b] ?? INF)) { start[b] = t; startLabel[b] = {kind:'walk',round:0,from:s,seconds:sec}; best[b] = Math.min(best[b] ?? INF,t); marked.add(b); }
   }
   tau.push(start); labels.push(startLabel);
@@ -133,8 +138,8 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
       }
     }
     // One walking hop after riding.
-    for (const s of [...improved]) for (const [b,sec] of walks[s] ?? []) {
-      const t = (cur[s] ?? INF)+sec;
+    for (const s of [...improved]) for (const [b,raw] of walks[s] ?? []) {
+      const sec = pace(raw), t = (cur[s] ?? INF)+sec;
       if (t < Math.min(cur[b] ?? INF, best[b] ?? INF)) { cur[b] = t; best[b] = t; lab[b] = {kind:'walk',round:k,from:s,seconds:sec}; improved.add(b); }
     }
     tau.push(cur); labels.push(lab);
@@ -182,9 +187,9 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
 // over the `windowSeconds` before it. Earliest arrival never decreases as the start moves later,
 // so a binary search over minutes is exact at minute resolution. Null when nothing makes it.
 export function latestStart(tt:Timetable, q:Readonly<{date:string; from:readonly number[]; to:readonly number[];
-  deadline:number; windowSeconds?:number}>):Readonly<{ok:true;value:number|null}|{ok:false;code:SearchError}> {
+  deadline:number; windowSeconds?:number; walkScale?:readonly [number,number]}>):Readonly<{ok:true;value:number|null}|{ok:false;code:SearchError}> {
   const arrives = (t:number) => {
-    const r = search(tt,{date:q.date,from:q.from,to:q.to,departAfter:t});
+    const r = search(tt,{date:q.date,from:q.from,to:q.to,departAfter:t,...(q.walkScale ? {walkScale:q.walkScale} : {})});
     if (!r.ok) return r;
     return {ok:true as const,value:r.value.reduce((m,j) => Math.min(m,j.arrive),Number.MAX_SAFE_INTEGER)};
   };
