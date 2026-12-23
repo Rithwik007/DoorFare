@@ -12,15 +12,51 @@ services:
         sync: false
       - key: LLM_API_KEY
         sync: false
-      # Memory (decisions 0028, 0033). Set both for Hindsight Cloud; leave unset for the local store,
-      # which a free instance forgets whenever it sleeps.
+      # Memory (decisions 0028, 0033). HINDSIGHT_URL = the doorfare-memory service's https URL
+      # (copy it from its dashboard page after the first deploy). Unset = the built-in store, which a
+      # free instance forgets whenever it sleeps. The key is shared from the memory service.
       - key: HINDSIGHT_URL
         sync: false
       - key: HINDSIGHT_API_KEY
-        sync: false
+        fromService:
+          type: web
+          name: doorfare-memory
+          envVarKey: HINDSIGHT_API_TENANT_API_KEY
       # Derives bank aliases from owner ids so memory survives restarts. Render generates it once.
       - key: DOORFARE_MEMORY_SECRET
         generateValue: true
       # GPS stop files are uploaded as Render secret files (never in git) and read from here.
       - key: DOORFARE_STOPS_DIR
         value: /etc/secrets
+
+  # Self-hosted Hindsight (MIT), slim image: no local models. Gemini does its model calls and
+  # embeddings, rrf ordering needs no reranker model, and every request must carry the shared key.
+  # Its database is an external PostgreSQL with pgvector (a free Neon project; docs/deploy.md).
+  - type: web
+    name: doorfare-memory
+    runtime: image
+    image:
+      url: images.hindsight.ai/hindsight-api:latest-slim
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HINDSIGHT_API_HOST
+        value: 0.0.0.0
+      - key: HINDSIGHT_API_PORT
+        value: "10000"
+      - key: HINDSIGHT_API_DATABASE_URL
+        sync: false
+      - key: HINDSIGHT_API_LLM_PROVIDER
+        value: gemini
+      - key: HINDSIGHT_API_LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: HINDSIGHT_API_LLM_API_KEY
+        sync: false
+      - key: HINDSIGHT_API_EMBEDDINGS_PROVIDER
+        value: google
+      - key: HINDSIGHT_API_RERANKER_PROVIDER
+        value: rrf
+      - key: HINDSIGHT_API_TENANT_EXTENSION
+        value: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+      - key: HINDSIGHT_API_TENANT_API_KEY
+        generateValue: true
