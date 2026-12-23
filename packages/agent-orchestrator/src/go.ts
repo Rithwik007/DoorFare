@@ -1,5 +1,5 @@
 import { addPaise, formatAmount, formatElapsed, parseAmount, parseSeconds } from '@doorfare/core';
-import { departures, search, shiftDate, tidy } from '@doorfare/timetable';
+import { departures, operatorsAt, search, shiftDate, tidy } from '@doorfare/timetable';
 import type { Journey, Place, Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
 import { walkScales } from './trip.ts';
@@ -13,7 +13,9 @@ export type GoTime = Readonly<{exact:string; display:string; day:number; date:st
 export type GoLeg = Readonly<
   | {kind:'walk'; from:string; to:string; depart:GoTime; arrive:GoTime; minutes:string}
   | {kind:'ride'; mode:'bus'|'rail'|'metro'|'other'; operator:string; number:string; name:string; towards:string; from:string; to:string;
-      fromStop:number; toStop:number; depart:GoTime; arrive:GoTime; duration:string; stops:number}>;
+      fromStop:number; toStop:number; depart:GoTime; arrive:GoTime; duration:string; stops:number;
+      // `estimated`: the source worked out some of this route's times. `fare` is a published one or null.
+      agency:string; estimated:boolean; fare:string|null}>;
 export type GoOption = Readonly<{depart:GoTime; arrive:GoTime; duration:string; rides:number; waiting:string|null; tight:string|null; legs:readonly GoLeg[]}>;
 export type GoKind = 'any'|'bus'|'train';
 export type GoPlace = Readonly<{id:number; name:string; near:string; modes:readonly string[]}>;
@@ -37,7 +39,9 @@ function span(seconds:number) {
   return h ? h+' h '+(m%60 ? m%60+' min' : '') .trim() : m+' min';
 }
 const rupees = (paise:number) => { const a = parseAmount({kind:'exact',paise}); if (!a.ok) throw new Error('fare'); return formatAmount(a.value); };
-const operators = {bus:'TGSRTC',rail:'Indian Railways',metro:'Metro',other:'Service'} as const;
+const operators = {bus:'Bus',rail:'Indian Railways',metro:'Hyderabad Metro',other:'Service'} as const;
+// The operator's own id in its feed is its everyday name for buses (TGSRTC, APSRTC, KSRTC).
+const operatorOf = (mode:'bus'|'rail'|'metro'|'other', agency:string) => mode === 'bus' && /^[A-Z]{4,8}$/.test(agency) ? agency : operators[mode];
 const stopName = (tt:Timetable, i:number) => tidy(tt.stops[i]?.name ?? 'Unnamed stop');
 const placeOf = (tt:Timetable, id:number):Place|undefined => Number.isSafeInteger(id) ? tt.places?.[id] : undefined;
 const brief = (id:number, p:Place):GoPlace => freeze({id,name:p.name,near:p.near,modes:p.modes});
@@ -47,7 +51,14 @@ function service(tt:Timetable, route:number) {
   const r = tt.routes[route], mode = r?.mode ?? 'other';
   // Train routes carry the train's name. Bus long names only repeat the two ends.
   // Some routes carry their two ends where a service number belongs; then there is no number to show.
-  return {mode,operator:operators[mode],number:r && r.short.length <= 10 ? r.short : '',name:mode === 'rail' && r && r.long !== r.short ? trainName(r.long) : ''};
+  return {mode,agency:r?.agency ?? '',estimated:!!r?.approx,operator:operatorOf(mode,r?.agency ?? ''),number:r && r.short.length <= 10 ? r.short : '',name:mode === 'rail' && r && r.long !== r.short ? trainName(r.long) : ''};
+}
+
+// One metro ticket covers a ride and its changes inside the metro. It shows on the first metro leg.
+type Step = Journey['legs'][number];
+function metroFareOf(tt:Timetable, from:number, to:number):string|null {
+  const x = tt.stops[from]?.zone, y = tt.stops[to]?.zone, paise = x && y ? tt.fares?.[x+'|'+y] : undefined;
+  return paise === undefined ? null : rupees(paise);
 }
 
 export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:string; time:string; kind?:GoKind; walk?:WalkPace; options?:number}>):Out<GoView> {
@@ -58,27 +69,52 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
   if (!t) return {ok:false,code:'invalid_time'};
   // Ten minutes for every change: more than a city change, because a missed intercity bus or train
   // costs hours. Assumed, not published. Three vehicles tomorrow at the latest, then a wider look.
-  const base = {date:q.date,from:a.stops,to:b.stops,changeSeconds:600,daysBack:4,walkScale:walkScales[q.walk ?? 'standard'],
+  const base = {date:q.date,from:a.stops,to:b.stops,changeSeconds:600,metroChange:120,daysBack:4,walkScale:walkScales[q.walk ?? 'standard'],
     without:kind === 'bus' ? ['rail' as const] : kind === 'train' ? ['bus' as const] : []};
-  let after = Number(t[1])*3600+Number(t[2])*60;
-  const found:Journey[] = [];
-  let reach = {maxRides:3,daysAhead:1};
-  for (let round = 0; round < 6 && found.length < want+2; round++) {
-    let r = search(tt,{...base,...reach,departAfter:after});
-    if (r.ok && !r.value.length && !found.length) { reach = {maxRides:5,daysAhead:3}; r = search(tt,{...base,...reach,departAfter:after}); }
-    if (!r.ok) return {ok:false,code:r.code === 'invalid_date' || r.code === 'outside_feed' || r.code === 'invalid_time' ? r.code : 'no_route'};
-    if (!r.value.length) break;
-    found.push(...r.value);
-    after = Math.min(...r.value.map(j => j.legs.find(l => l.kind === 'ride')?.depart ?? Infinity))+1;
-    if (after > 172_800) break;
+  const asked = Number(t[1])*3600+Number(t[2])*60;
+  if (kind !== 'any' && kind !== 'bus' && kind !== 'train') return {ok:false,code:'no_route'};
+  const first = search(tt,{...base,maxRides:0,departAfter:asked});
+  if (!first.ok) return {ok:false,code:first.code === 'invalid_date' || first.code === 'outside_feed' || first.code === 'invalid_time' ? first.code : 'no_route'};
+  // Direct services come from a plain lookup, which is far cheaper than a search (decision 0038).
+  const modes = kind === 'bus' ? ['bus','metro'] as const : kind === 'train' ? ['rail','metro'] as const : ['bus','rail','metro'] as const;
+  const direct:Journey[] = [];
+  for (const [offset,on] of [[0,q.date],[86_400,shiftDate(q.date,1)]] as const) for (const mode of modes)
+    for (const d of departures(tt,{date:on,from:a.stops,to:b.stops,mode})) if (d.depart+offset >= asked)
+      direct.push({depart:d.depart+offset,arrive:d.arrive+offset,rides:1,legs:[{kind:'ride',route:d.route,headsign:d.headsign,from:d.from,to:d.to,depart:d.depart+offset,arrive:d.arrive+offset,stops:d.stops,last:d.last}]});
+  direct.sort((x,y) => x.arrive-y.arrive || y.depart-x.depart);
+  // The next few in order of departure, plus the quickest to arrive.
+  const found:Journey[] = [...direct].sort((x,y) => x.depart-y.depart || x.arrive-y.arrive).slice(0,want*3);
+  const only = (j:Journey, mode:'bus'|'rail') => j.legs.some(l => l.kind === 'ride' && tt.routes[l.route]?.mode === mode) && !j.legs.some(l => l.kind === 'ride' && tt.routes[l.route]?.mode === (mode === 'bus' ? 'rail' : 'bus'));
+  const alone:Journey[] = [];
+  if (direct[0]) found.push(direct[0]);
+  // A search with changes only matters where it beats the best direct service by 20 minutes.
+  const best = () => found.reduce((m,j) => Math.min(m,j.arrive+(j.rides-1)*perChange),Infinity);
+  const reach = {maxRides:3,daysAhead:1}, limit1 = best();
+  const quick = search(tt,{...base,...reach,departAfter:asked,...(Number.isFinite(limit1) ? {arriveBefore:limit1-perChange+1} : {})});
+  if (quick.ok) found.push(...quick.value);
+  if (!direct.length) {
+    // No direct service: look further, then for a few later starts.
+    let wide:Readonly<{maxRides:number;daysAhead:number}> = reach;
+    if (!found.length) { wide = {maxRides:5,daysAhead:3}; const r = search(tt,{...base,...wide,departAfter:asked}); if (r.ok) found.push(...r.value); }
+    let last = quick.ok && quick.value.length ? quick.value : found;
+    for (let round = 0; round < 3 && last.length && found.length < want; round++) {
+      const after = Math.min(...last.map(j => j.legs.find(l => l.kind === 'ride')?.depart ?? Infinity))+1;
+      if (!(after <= 172_800)) break;
+      const r = search(tt,{...base,...wide,departAfter:after});
+      last = r.ok ? [...r.value] : [];
+      found.push(...last);
+    }
   }
   if (!found.length) return {ok:false,code:'no_route'};
   // Best of each kind as well, so the traveller can compare bus with train even when one is slower.
-  const alone:Journey[] = [];
-  if (kind === 'any') for (const without of [['bus' as const],['rail' as const]]) {
-    const r = search(tt,{...base,...reach,without,departAfter:Number(t[1])*3600+Number(t[2])*60});
-    const best = r.ok ? [...r.value].sort((x,y) => x.arrive+(x.rides-1)*perChange-y.arrive-(y.rides-1)*perChange)[0] : undefined;
-    if (best) { alone.push(best); found.push(best); }
+  if (kind === 'any') for (const mode of ['rail','bus'] as const) {
+    const by = (x:Journey,y:Journey) => x.arrive+(x.rides-1)*perChange-y.arrive-(y.rides-1)*perChange;
+    let mine = found.filter(j => only(j,mode)).sort(by)[0];
+    if (!mine) {
+      const r = search(tt,{...base,...reach,without:[mode === 'rail' ? 'bus' : 'rail'],departAfter:asked,arriveBefore:best()+43_200});
+      if (r.ok) mine = r.value.filter(j => only(j,mode)).sort(by)[0];
+    }
+    if (mine) { alone.push(mine); found.push(mine); }
   }
   // Drop a journey when another leaves as late, arrives as early and changes no more often. Each
   // extra change has to earn 20 minutes: assumed, so that nobody changes twice to save five.
@@ -95,13 +131,23 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
     // Walking links in a row read as one walk.
     const joined:Journey['legs'][number][] = [];
     for (const l of j.legs) { const p = joined.at(-1); if (l.kind === 'walk' && p?.kind === 'walk') joined[joined.length-1] = {...p,to:l.to,arrive:l.arrive}; else joined.push(l); }
+    const isMetro = (l:Step|undefined) => l?.kind === 'ride' && tt.routes[l.route]?.mode === 'metro';
+    // A walk between two platforms of one station does not end the ticket.
+    const inside = (l:Step|undefined) => l?.kind === 'walk' && tt.stops[l.from]?.group === tt.stops[l.to]?.group;
+    const metroFare = (legs:readonly Step[], l:Step):string|null => {
+      const at = legs.indexOf(l);
+      if (!isMetro(l) || isMetro(legs[at-1]) || (inside(legs[at-1]) && isMetro(legs[at-2]))) return null;
+      let end = at;
+      while (isMetro(legs[end+1]) || (inside(legs[end+1]) && isMetro(legs[end+2]))) end += isMetro(legs[end+1]) ? 1 : 2;
+      return metroFareOf(tt,l.from,legs[end]?.to ?? l.to);
+    };
     for (const l of joined) {
       moving += l.arrive-l.depart;
       const prev = legs.at(-1);
       if (l.kind === 'walk') legs.push(freeze({kind:'walk' as const,from:stopName(tt,l.from),to:stopName(tt,l.to),depart:time(q.date,l.depart,prev ? 'up' : 'down'),
         arrive:time(q.date,l.arrive,'up'),minutes:span(l.arrive-l.depart)}));
       else legs.push(freeze({kind:'ride' as const,...service(tt,l.route),towards:tidy(l.headsign) || stopName(tt,l.last),from:stopName(tt,l.from),to:stopName(tt,l.to),
-        fromStop:l.from,toStop:l.to,depart:time(q.date,l.depart,'down'),arrive:time(q.date,l.arrive,'up'),duration:span(l.arrive-l.depart),stops:l.stops}));
+        fromStop:l.from,toStop:l.to,depart:time(q.date,l.depart,'down'),arrive:time(q.date,l.arrive,'up'),duration:span(l.arrive-l.depart),stops:l.stops,fare:metroFare(joined,l)}));
     }
     // The shortest spare time between two vehicles, walking already taken off.
     let spare = Infinity, where = '', walked = 0, off = -1;
@@ -122,18 +168,23 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
 // them and does nothing there: no price is read back and nothing is filled in.
 export type GoLink = Readonly<{label:string; note:string; url:string}>;
 const link = (label:string, note:string, url:string):GoLink => freeze({label,note,url});
+const karnataka = link('KSRTC','Official booking for Karnataka state buses','https://www.ksrtc.in/');
+const official:Readonly<Record<string,GoLink>> = freeze({
+  TGSRTC:link('TGSRTC','Official seat booking and fares','https://www.tgsrtcbus.in/'),APSRTC:link('APSRTC','Official seat booking and fares','https://www.apsrtconline.in/'),
+  KSRTC:karnataka,KKRTC:karnataka,NWKRTC:karnataka,MSRTC:link('MSRTC','Official seat booking and fares','https://npublic.msrtcors.com/')});
+const redbus = link('redBus','Private and state buses','https://www.redbus.in/');
 const booking:Readonly<Record<'bus'|'rail'|'metro'|'other',readonly GoLink[]>> = freeze({
-  bus:[link('TGSRTC','Official seat booking and fares','https://www.tgsrtcbus.in/'),link('redBus','Private and state buses','https://www.redbus.in/')],
+  bus:[redbus],
   rail:[link('IRCTC','Official ticket booking, fares and seats','https://www.irctc.co.in/nget/train-search'),
     link('NTES','Official live running status','https://enquiry.indianrail.gov.in/mntes/')],
-  metro:[],other:[]});
+  metro:[link('Hyderabad Metro','Official site: tickets and service news','https://hmrl.co.in/')],other:[]});
 export type GoPanel = Readonly<{mode:'bus'|'rail'|'metro'|'other'; operator:string; from:string; to:string; date:string; total:number;
-  departures:readonly Readonly<{number:string; name:string; from:string; to:string; depart:GoTime; arrive:GoTime; duration:string; chosen:boolean}>[];
+  departures:readonly Readonly<{operator:string; number:string; name:string; estimated:boolean; from:string; to:string; depart:GoTime; arrive:GoTime; duration:string; chosen:boolean}>[];
   fare:string|null; links:readonly GoLink[]}>;
 
 // The town a stop belongs to, so the panel offers every bus stand or station there.
 const townStops = (tt:Timetable, stop:number) => tt.places?.find(p => p.kind === 'town' && p.stops.includes(stop))?.stops ?? tt.places?.find(p => p.stops.includes(stop))?.stops ?? [stop];
-export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:number; mode:string; date:string; after:string; number:string}>):Out<GoPanel> {
+export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:number; mode:string; date:string; after:string; number:string; agency?:string}>):Out<GoPanel> {
   const t = hhmm.exec(q.after), size = tt.stops.length;
   if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(q.date) || ![q.fromStop,q.toStop].every(s => Number.isSafeInteger(s) && s >= 0 && s < size)
     || (q.mode !== 'bus' && q.mode !== 'rail' && q.mode !== 'metro' && q.mode !== 'other')) return {ok:false,code:'invalid_leg'};
@@ -142,23 +193,34 @@ export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:numbe
   const chosen = (d:typeof all[number]) => d.from === q.fromStop && d.depart-d.depart%60 === chosenAt && service(tt,d.route).number === q.number;
   // One earlier service for context, then the next ones.
   const at = all.findIndex(d => d.depart >= chosenAt), first = at < 0 ? Math.max(0,all.length-8) : Math.max(0,at-1);
-  return {ok:true,value:freeze({mode,operator:operators[mode],from:stopName(tt,q.fromStop),to:stopName(tt,q.toStop),date:q.date,total:all.length,
+  return {ok:true,value:freeze({mode,operator:operatorOf(mode,q.agency ?? ''),from:stopName(tt,q.fromStop),to:stopName(tt,q.toStop),date:q.date,total:all.length,
     departures:all.slice(first,first+8).map(d => { const s = service(tt,d.route);
-      return freeze({number:s.number,name:s.name,from:stopName(tt,d.from),to:stopName(tt,d.to),depart:time(q.date,d.depart,'down'),arrive:time(q.date,d.arrive,'up'),
+      return freeze({operator:s.operator,number:s.number,name:s.name,estimated:s.estimated,from:stopName(tt,d.from),to:stopName(tt,d.to),depart:time(q.date,d.depart,'down'),arrive:time(q.date,d.arrive,'up'),
         duration:span(d.arrive-d.depart),chosen:chosen(d)}); }),
-    fare:null,links:booking[mode]})};
+    fare:mode === 'metro' ? metroFareOf(tt,q.fromStop,q.toStop) : null,
+    // Every operator running between the two towns that day, the chosen one first.
+    links:mode === 'bus' ? [...new Set([q.agency ?? '',...all.map(d => tt.routes[d.route]?.agency ?? '')].flatMap(x => Object.hasOwn(official,x) ? [official[x]] : []))].flatMap(x => x ? [x] : []).concat(redbus) : booking[mode]})};
 }
 
 // Auto and cab panel. The one price shown is worked out from the auto tariff Telangana notified on
 // 2 October 2026 (as reported by the press, decision 0037): ₹30 for the first 1.6 km, ₹1.40 for
 // each further 100 m, one and a half times that from 23:00 to 05:00. Apps set their own prices.
 export type RidePanel = Readonly<{people:number; distance:string; night:boolean; suggestion:string;
-  auto:Readonly<{vehicles:number; each:string; total:string; basis:string}>|null; choices:readonly Readonly<{name:string; seats:string; fits:boolean}>[]; links:readonly GoLink[]}>;
+  auto:Readonly<{vehicles:number; each:string; total:string; basis:string}>|null; autoNote:string|null; choices:readonly Readonly<{name:string; seats:string; fits:boolean}>[]; links:readonly GoLink[]}>;
 export function autoPaise(metres:number, night:boolean):number {
   const day = 3000+Math.max(0,Math.ceil((metres-1600)/100))*140;
   return night ? day*3/2 : day;
 }
-export function ridePanel(q:Readonly<{metres:number; people:number; at:string}>):Out<RidePanel> {
+// The tariff is Telangana's, so it is used only where TGSRTC or Hyderabad Metro run most of the
+// buses and metros through the place, or it is listed as near Hyderabad, where many Andhra buses
+// also pass. Anywhere else there is no verified tariff and no price.
+const telangana = (tt:Timetable|undefined, stop:number) => {
+  if (!tt || !Number.isSafeInteger(stop) || stop < 0 || stop >= tt.stops.length) return false;
+  if (tt.places?.some(p => (p.near === 'Hyderabad' || (p.kind === 'town' && p.name === 'Hyderabad')) && p.stops.includes(stop))) return true;
+  const by = operatorsAt(tt,townStops(tt,stop)), all = Object.values(by).reduce((a,b) => a+b,0);
+  return all > 0 && ((by.TGSRTC ?? 0)+(by.hmr ?? 0))*2 > all;
+};
+export function ridePanel(q:Readonly<{metres:number; people:number; at:string; stop:number}>, tt?:Timetable):Out<RidePanel> {
   const t = hhmm.exec(q.at);
   if (!t || !Number.isSafeInteger(q.metres) || q.metres < 100 || q.metres > 60_000 || !Number.isSafeInteger(q.people) || q.people < 1 || q.people > 12) return {ok:false,code:'invalid_ride'};
   const hour = Number(t[1]), night = hour >= 23 || hour < 5, vehicles = Math.ceil(q.people/3), one = autoPaise(q.metres,night);
@@ -168,7 +230,8 @@ export function ridePanel(q:Readonly<{metres:number; people:number; at:string}>)
     distance:Math.floor(q.metres/1000)+(q.metres%1000 ? '.'+String(q.metres%1000).padStart(3,'0').replace(/0+$/,'') : '')+' km',
     suggestion:q.people === 1 ? 'Travelling alone: a bike taxi or an auto.' : q.people <= 3 ? 'One auto takes all of you.' : q.people === 4 ? 'One cab takes all of you; autos would mean two.'
       : q.people <= 6 ? 'A six-seat cab, or two autos.' : 'You will need more than one vehicle.',
-    auto:freeze({vehicles,each:rupees(one),total:rupees(total),
+    autoNote:telangana(tt,q.stop) ? null : 'No auto price here: we only have a verified tariff for Telangana. Ask for the meter, or check an app.',
+    auto:!telangana(tt,q.stop) ? null : freeze({vehicles,each:rupees(one),total:rupees(total),
       basis:'Estimate from the reported Telangana auto tariff of 2 October 2026'+(night ? ', night rate' : '')+'. Not a quote; app prices differ.'}),
     choices:[{name:'Bike taxi',seats:'1 person',fits:q.people === 1},{name:'Auto',seats:'up to 3',fits:q.people <= 3},{name:'Cab',seats:'up to 4',fits:q.people <= 4},{name:'Large cab',seats:'up to 6',fits:q.people <= 6}].map(c => freeze(c)),
     links:[link('Uber','See the live price in the app','https://m.uber.com/'),link('Ola','See the live price in the app','https://book.olacabs.com/'),link('Rapido','Bike, auto and cab','https://www.rapido.bike/')]})};

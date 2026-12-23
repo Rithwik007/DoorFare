@@ -86,13 +86,26 @@ test('0037 the leg panel lists direct services, marks the chosen one, never inve
   assert.deepEqual(panelFor(tt,{fromStop:-1,toStop:0,mode:'bus',date:'2026-12-23',after:'08:00',number:''}),{ok:false,code:'invalid_leg'});
 });
 
+// Same place, TGSRTC in one build and MSRTC in the other: the tariff follows the operator.
+const placeRunBy = (agency:string) => {
+  const r = compileFeeds([{key:'p',files:{...bus,'routes.txt':bus['routes.txt'].replace('route_id,','route_id,agency_id,').replace('R,77',`R,${agency},77`).replace('Q,88',`Q,${agency},88`)}}],{name:'p',attribution:'synthetic',licence:'test only',places:true});
+  if (!r.ok) assert.fail(r.code);
+  return r.value;
+};
+const tg = placeRunBy('TGSRTC'), tgStop = tg.stops.findIndex(s => s.name === 'Bela Bus Station');
+test('0038 the Telangana auto tariff is never used for a place in another state',()=>{
+  const q = {metres:5000,people:2,at:'08:00',stop:tgStop}, here = ridePanel(q,tg), other = ridePanel(q,placeRunBy('MSRTC')), none = ridePanel(q);
+  assert.deepEqual([here.ok && here.value.auto?.total,here.ok && here.value.autoNote],['₹77.60',null]);
+  for (const x of [other,none]) assert.ok(x.ok && x.value.auto === null && /only have a verified tariff for Telangana/.test(x.value.autoNote ?? ''));
+});
+
 test('0037 auto tariff in integer paise: ₹30 to 1.6 km, ₹1.40 per further 100 m, 1.5 times at night',()=>{
   assert.equal(autoPaise(1600,false),3000);
   assert.equal(autoPaise(1601,false),3140);
   // 5 km: 3,400 m beyond the first 1.6 km is 34 steps × 140 = 4,760; plus 3,000 = 7,760 paise.
   assert.equal(autoPaise(5000,false),7760);
   assert.equal(autoPaise(5000,true),11640);
-  const r = (people:number,at:string) => { const x = ridePanel({metres:5000,people,at}); return x.ok ? [x.value.auto?.vehicles,x.value.night] : x.code; };
+  const r = (people:number,at:string) => { const x = ridePanel({metres:5000,people,at,stop:tgStop},tg); return x.ok ? [x.value.auto?.vehicles,x.value.night] : x.code; };
   assert.deepEqual([r(3,'22:59'),r(4,'23:00'),r(1,'04:59'),r(1,'05:00')],[[1,false],[2,true],[1,true],[1,false]]);
   assert.equal(r(0,'08:00'),'invalid_ride');
 });
@@ -103,6 +116,71 @@ test('0037 a change with under 30 minutes to spare is called out with its place'
   const far = findPlaces(tt,'rampur').map(p => planGo(tt,{from:id('arula'),to:p.id,date:'2026-12-23',time:'09:30'}));
   const two = far.flatMap(x => x.ok ? x.value.options : []).find(o => o.rides === 2);
   assert.ok(r.ok); assert.equal(two?.arrive.display,'13:00'); assert.equal(two?.tight,null);
+});
+
+// Second synthetic region (decision 0038): a metro with two lines and one ticket, a headway line, a
+// feed that names whole towns, a stop placed wrongly and a bus whose last stop is on the wrong day.
+const south = (() => {
+  const metro = {'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon,zone_id',`m1,North,${at(0)},m1`,`m2a,Middle,${at(5000)},m2`,`m2b,Middle,${at(5050)},m2`,`m3,South,${at(10_000)},m3`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','red,hmr,R,1','green,hmr,G,1'),'trips.txt':csv('route_id,service_id,trip_id','red,ALL,r1','green,ALL,g'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint','r1,08:00:00,08:00:00,m1,1,1','r1,08:10:00,08:10:00,m2a,2,1','g,00:00:00,00:00:00,m2b,1,1','g,00:09:00,00:09:00,m3,2,1'),
+    'frequencies.txt':csv('trip_id,start_time,end_time,headway_secs,exact_times','g,08:00:00,09:00:00,720,0'),
+    'fare_attributes.txt':csv('fare_id,price,currency_type','f11,11.00,INR','f28,28.00,INR'),'fare_rules.txt':csv('fare_id,origin_id,destination_id','f11,m1,m2','f11,m2,m3','f28,m1,m3'),'calendar.txt':everyDay};
+  const buses = {'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`P,Pura Bus Station,${at(300_000)}`,`X,Wrong Place,${at(700_000)}`,`Y,Yalam,${at(330_000)}`,`Z,Zada,${at(360_000)}`,`V,Vada,${at(390_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','b,APSRTC,5,3'),'trips.txt':csv('route_id,service_id,trip_id','b,ALL,b1','b,ALL,b2'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','b1,06:00:00,06:00:00,P,1','b1,06:20:00,06:20:00,X,2','b1,06:45:00,06:45:00,Y,3','b1,07:30:00,07:30:00,Z,4','b1,08:15:00,08:15:00,V,5',
+      'b2,09:00:00,09:00:00,P,1','b2,09:45:00,09:45:00,Y,2','b2,10:30:00,10:30:00,Z,3','b2,35:15:00,35:15:00,V,4'),'calendar.txt':everyDay};
+  const town = {'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`p,Pura,${at(301_000)}`,`q,Qila,${at(500_000)}`),'routes.txt':csv('route_id,agency_id,route_short_name,route_type','t,MSRTC,PQ,3'),
+    'trips.txt':csv('route_id,service_id,trip_id','t,ALL,t1'),'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint','t1,12:00:00,12:00:00,p,1,1','t1,16:00:00,16:00:00,q,2,0'),'calendar.txt':everyDay};
+  const r = compileFeeds([{key:'m',files:metro},{key:'b',files:buses},{key:'t',files:town,towns:true}],{name:'south',attribution:'synthetic',licence:'test only',railWalkMetres:1500,railEntrySeconds:600,maxBusKmh:85,places:true});
+  if (!r.ok) assert.fail(r.code);
+  return decodeTimetable(encodeTimetable(r.value));
+})();
+const sid = (q:string) => findPlaces(south,q)[0]?.id ?? -1;
+const sgo = (from:string,to:string,time:string) => { const r = planGo(south,{from:sid(from),to:sid(to),date:'2026-12-23',time}); if (!r.ok) assert.fail(r.code); return r.value.options; };
+const rides = (o:ReturnType<typeof sgo>[number]|undefined) => (o?.legs ?? []).flatMap(l => l.kind === 'ride' ? [l] : []);
+
+test('0038 one metro ticket covers a change of line, and a headway line is marked estimated',()=>{
+  // Red reaches Middle 08:10. Green runs 08:00, 08:12, 08:24; 54 s to the other platform and
+  // two minutes for a metro change is 08:12:54, so the 08:12 is missed and the 08:24 is taken.
+  const legs = rides(sgo('north','south','07:30')[0]);
+  assert.deepEqual(legs.map(l => [l.operator,l.number,l.depart.display,l.fare,l.estimated]),[['Hyderabad Metro','Red line','08:00','₹28',false],['Hyderabad Metro','Green line','08:24',null,true]]);
+});
+
+test('0038 ten minutes are allowed for a change after a walk too',()=>{
+  // Two bus stands 100 m apart: 109 s on foot. In at 09:00, so out no earlier than 09:11:49.
+  const f = (leave:string[]) => ({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`A,Asha Bus Station,${at(0)}`,`B,Bina Bus Station,${at(40_000)}`,`C,Bina New Stand,${at(40_100)}`,`D,Dala Bus Station,${at(80_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','r,TGSRTC,1,3','s,TGSRTC,2,3'),'trips.txt':csv('route_id,service_id,trip_id','r,ALL,x',...leave.map((_,i) => 's,ALL,y'+i)),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','x,08:00:00,08:00:00,A,1','x,09:00:00,09:00:00,B,2',...leave.flatMap((t,i) => [`y${i},${t}:00,${t}:00,C,1`,`y${i},11:30:00,11:30:00,D,2`])),'calendar.txt':everyDay});
+  const r = compileFeeds([{key:'w',files:f(['09:05','09:12'])}],{name:'w',attribution:'synthetic',licence:'test only',places:true});
+  if (!r.ok) assert.fail(r.code);
+  const p = (q:string) => findPlaces(r.value,q)[0]?.id ?? -1, g = planGo(r.value,{from:p('asha'),to:p('dala'),date:'2026-12-23',time:'07:30'});
+  assert.deepEqual(g.ok && rides(g.value.options[0]).map(l => l.depart.display),['08:00','09:12']);
+});
+
+test('0038 a misplaced stop and a wrong-day last stop are left out, never moved',()=>{
+  assert.deepEqual([south.dropped,south.repaired],[undefined,2]);
+  assert.deepEqual(sgo('pura','zada','05:00').map(o => [o.depart.display,o.arrive.display,o.arrive.day]).slice(0,2),[['06:00','07:30',0],['09:00','10:30',0]]);
+  assert.equal(sgo('pura','vada','08:30').some(o => o.duration.startsWith('26 h')),false);
+});
+
+test('0038 a feed of whole towns joins the town, names its operator and says its arrival is estimated',()=>{
+  assert.equal(findPlaces(south,'pura')[0]?.kind,'town');
+  const leg = rides(sgo('pura','qila','08:00')[0])[0];
+  if (!leg) assert.fail('leg');
+  assert.deepEqual([leg.operator,leg.estimated,leg.fare],['MSRTC',true,null]);
+  const p = panelFor(south,{fromStop:leg.fromStop,toStop:leg.toStop,mode:'bus',date:'2026-12-23',after:'12:00',number:leg.number,agency:leg.agency});
+  assert.deepEqual(p.ok && p.value.links.map(l => l.label),['MSRTC','redBus']);
+  // Its stop is 1 km from the bus station: at least 15 minutes is allowed for the change.
+  const a = south.stops.findIndex(s => s.name === 'Pura'), b = south.stops.findIndex(s => s.name === 'Pura Bus Station');
+  assert.ok((south.footpaths.find(f => f[0] === a && f[1] === b)?.[2] ?? 0) >= 900);
+});
+
+test('0038 arriveBefore only prunes: it never changes a journey that beats it',()=>{
+  const from = [south.stops.findIndex(s => s.name === 'North')], to = [south.stops.findIndex(s => s.name === 'South')], q = {date:'2026-12-23',from,to,departAfter:27_000};
+  const all = search(south,q), arrive = all.ok ? all.value[0]?.arrive ?? 0 : 0;
+  assert.deepEqual(search(south,{...q,arriveBefore:arrive+1}),all);
+  assert.deepEqual(search(south,{...q,arriveBefore:arrive}),{ok:true,value:[]});
 });
 
 test('0037 bad questions fail closed',()=>{

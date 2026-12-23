@@ -4,7 +4,9 @@ export type Feed = Readonly<{
   name:string; attribution:string; licence:string; validFrom:string; validTo:string; version:string;
 }>;
 export type Service = Readonly<{days:readonly number[]; start:string; end:string; added:readonly string[]; removed:readonly string[]}>;
-export type Route = Readonly<{short:string; long:string; mode:'metro'|'bus'|'rail'|'other'}>;
+// `agency` is the operator's id in its feed. `approx` marks a route whose source estimated some of its
+// times (GTFS timepoint=0, or a headway instead of departures): the page must say so.
+export type Route = Readonly<{short:string; long:string; mode:'metro'|'bus'|'rail'|'other'; agency?:string; approx?:boolean}>;
 // Plain arrays from the compiler, or views into a binary pack.
 export type Times = readonly number[]|Int32Array;
 // Something a traveller can pick: a town's main stations, one railway station, or one stop.
@@ -32,4 +34,6 @@ export type Timetable = Readonly<{
   places?:readonly Place[];
   // Trips left out because their published times were impossible.
   dropped?:number;
+  // Trips kept without one or two stops whose published place or time was impossible.
+  repaired?:number;
 }>;

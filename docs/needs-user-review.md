@@ -27,3 +27,4 @@
 - **0035 Vercel front end** · Page on Vercel, API on Render through a `/api` rewrite. Default chosen because it keeps the page same-origin. Review: whether to keep both addresses.
 - **0036 India-wide travel** · Proposed. Needs a yes to download the statewide TGSRTC and Indian Railways feeds and to use feeds with no stated licence in a student project.
 - **0037 Any-town engine** · Assumed numbers: 10 min per change, 10 min to a platform, 20 min earned per extra change, 30 min tight-change warning, 85 and 165 km/h limits. The auto tariff comes from press reports; please check it against G.O.Ms No. 46.
+- **0038 Metro and neighbour states** · City trips shows the official metro chart fare and Travel the discounted charged fare. Please confirm at a station or in the ticketing app which one riders pay today.

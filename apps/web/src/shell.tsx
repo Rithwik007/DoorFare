@@ -9,7 +9,7 @@ import { Coach, Database, Flask, Gauge, Home, Route } from './icons.tsx';
 
 export type Page = 'go'|'plan'|'tonight'|'cities'|'lab'|'data';
 export const pages:readonly Readonly<{id:Page;name:string;short:string;icon:(p:{className?:string})=>ReactNode;blurb:string}>[] = [
-  {id:'go',name:'Travel',short:'Travel',icon:Coach,blurb:'Any town to any town, by bus and train.'},
+  {id:'go',name:'Travel',short:'Travel',icon:Coach,blurb:'Any town to any town, by bus, train and metro.'},
   {id:'plan',name:'Plan your night',short:'Plan',icon:Home,blurb:'Your booked bus in, the whole night out.'},
   {id:'tonight',name:'Tonight',short:'Tonight',icon:Gauge,blurb:'Your plan, live: leave-home time, the door, late-bus re-plans.'},
   {id:'cities',name:'City trips',short:'Trips',icon:Route,blurb:'Any metro or city-bus trip, on the published timetables.'},
@@ -120,7 +120,7 @@ function WakeNote() {
     <AnimatePresence>
       {n > 0 ? <motion.p role="status" initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} exit={{opacity:0,height:0}}
         className="overflow-hidden border-t border-line bg-sunk px-4 py-1.5 text-center text-[12px] text-mute">
-        Waking the server… the free host sleeps when idle, so this can take up to a minute.</motion.p> : null}
+        Still working… Waking the server can take up to a minute if nobody has used it for a while.</motion.p> : null}
     </AnimatePresence>
   );
 }

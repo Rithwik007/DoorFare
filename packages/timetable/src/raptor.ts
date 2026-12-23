@@ -15,6 +15,11 @@ export type Query = Readonly<{date:string; from:readonly number[]; to:readonly n
   // Service days to look at besides today: long trains board on day 2 or 3 of their run, and an
   // evening search needs tomorrow's early departures. Default: yesterday only (decision 0037).
   daysBack?:number; daysAhead?:number;
+  // Any-town rule (decision 0038): the change allowance also applies after walking between two vehicles,
+  // except into a railway station, whose walk already includes it, and is `metroChange` onto a metro.
+  metroChange?:number;
+  // Ignore anything arriving at or after this second: a direct service already does as well.
+  arriveBefore?:number;
   // Kinds of service to leave out, for "bus only" or "train only".
   without?:readonly ('metro'|'bus'|'rail'|'other')[]}>;
 export type SearchError = 'invalid_date'|'invalid_time'|'no_stops'|'outside_feed'|'invalid_walk';
@@ -89,7 +94,7 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
   for (let k = 1; k < rounds && marked.size; k++) {
     const prev = tau[k-1] ?? start;
     const cur = prev.slice(), lab:(Label|undefined)[] = [...(labels[k-1] ?? [])];
-    let bound = INF;
+    let bound = q.arriveBefore ?? INF;
     for (const t of to) bound = Math.min(bound,best[t] ?? INF);
     const queue = new Map<number,number>();
     for (const s of marked) for (let c = callAt[s] ?? 0; c < (callAt[s+1] ?? 0); c++) {
@@ -103,6 +108,7 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
       const len = f.stopCount[pi] ?? 0, sBase = f.stopAt[pi] ?? 0, tBase = f.timeAt[pi] ?? 0, count = f.tripCount[pi] ?? 0, svc = f.tripAt[pi] ?? 0;
       // Trips never overtake, so the first trip starts and the last trip ends the pattern's day.
       const opens = D[tBase] ?? 0, closes = A[tBase+count*len-1] ?? 0;
+      const boarding = f.modes[f.route[pi] ?? -1], allow = q.metroChange !== undefined && boarding === 'metro' ? q.metroChange : change;
       for (const {offset,on} of running) {
         if (closes+offset < q.departAfter || opens+offset >= bound) continue;
         let trip = -1, row = 0, boardPos = -1, boardStop = -1;
@@ -120,7 +126,9 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
           if (ready === INF) continue;
           // Catching an earlier trip is only possible if we are here before the current one leaves.
           if (trip >= 0 && (D[row+i] ?? 0)+offset < ready) continue;
-          const need = ready + (before[s]?.kind === 'ride' ? change : 0) - offset;
+          const came = before[s], walked = q.metroChange !== undefined && came?.kind === 'walk' && came.round > 0
+            && !(boarding === 'rail' && tt.stops[came.from]?.mode !== 'rail');
+          const need = ready + (came?.kind === 'ride' || walked ? allow : 0) - offset;
           // Earliest trip leaving this stop at or after `need` (binary search), then the first that runs that day.
           let lo = 0, hi = trip < 0 ? count : trip;
           while (lo < hi) { const mid = (lo+hi) >> 1; if ((D[tBase+mid*len+i] ?? 0) >= need) hi = mid; else lo = mid+1; }

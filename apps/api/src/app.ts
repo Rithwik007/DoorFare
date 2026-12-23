@@ -216,7 +216,7 @@ export function createApp(options:AppOptions) {
       const num = (k:string) => { const v = get(k); return typeof v === 'number' && Number.isSafeInteger(v) ? v : -1; };
       try {
         if (path === '/api/go/ride') {
-          const r = ridePanel({metres:num('metres'),people:num('people'),at:text('at') ?? ''});
+          const r = ridePanel({metres:num('metres'),people:num('people'),at:text('at') ?? '',stop:num('stop')},options.region);
           return r.ok ? {status:200,body:{ride:r.value}} : fail(400,r.code);
         }
         const tt = options.region;
@@ -227,7 +227,7 @@ export function createApp(options:AppOptions) {
           return q === null ? fail(400,'invalid_query') : {status:200,body:{places:findPlaces(tt,q,8)}};
         }
         if (path === '/api/go/leg') {
-          const r = panelFor(tt,{fromStop:num('fromStop'),toStop:num('toStop'),mode:text('mode') ?? '',date:text('date') ?? '',after:text('after') ?? '',number:text('number',80) ?? ''});
+          const r = panelFor(tt,{fromStop:num('fromStop'),toStop:num('toStop'),mode:text('mode') ?? '',date:text('date') ?? '',after:text('after') ?? '',number:text('number',80) ?? '',agency:text('agency') ?? ''});
           return r.ok ? {status:200,body:{panel:r.value}} : fail(400,r.code);
         }
         if (path === '/api/go') {

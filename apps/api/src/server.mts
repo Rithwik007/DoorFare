@@ -37,7 +37,7 @@ if (existsSync(compiled)) for (const f of readdirSync(compiled).filter(n => /^[a
 const load = (k: string) => existsSync(join(compiled, k + '.dft')) ? decodeTimetable(readFileSync(join(compiled, k + '.dft'))) : JSON.parse(sources.get(k)?.() ?? 'null');
 const timetables = Object.fromEntries([...sources.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
   .map(k => [k, load(k)]));
-const region = existsSync(join(compiled, 'telangana.dft')) ? load('telangana') : undefined;
+const region = existsSync(join(compiled, 'india.dft')) ? load('india') : undefined;
 const intent = chosen.provider === 'local_rules' ? undefined
   : chatIntent({baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
 // Memory (decision 0028): Hindsight when HINDSIGHT_URL is set, otherwise the local file store.

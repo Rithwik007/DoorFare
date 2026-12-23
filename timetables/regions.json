@@ -1,11 +1,48 @@
 {
-  "telangana": {
-    "title": "Telangana buses + all-India trains",
-    "attribution": "Bus times: TGSRTC, via reclaim.city (India_GTFS). Train times: unofficial community timetable of Indian Railways by P. Radha Krishna, via India_GTFS",
-    "licence": "No licence stated by the sources; student project use, with credit",
+  "india": {
+    "title": "Buses of Telangana, Andhra Pradesh, Karnataka and Maharashtra, Hyderabad Metro, and all-India trains",
+    "attribution": "Via reclaim.city (India_GTFS): TGSRTC and APSRTC buses; KSRTC, KKRTC and NWKRTC reserved services from the KSRTC booking timetables; MSRTC buses read by OCR from its timetable boards; Hyderabad Metro from India Metro network data, stations © OpenStreetMap contributors; trains from the unofficial community timetable by P. Radha Krishna",
+    "licence": "Metro: ODbL. Others state no licence; student project use, with credit",
     "feeds": [
-      { "key": "tgsrtc-state", "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/telangana/tgsrtc.zip", "sha256": "11b1164914ad1d6480df7911d68a04f05e9e16788ab048547feb38343edc0c9c" },
-      { "key": "indian-railways", "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/india/indian-railways.zip", "sha256": "69dea85654b37462385d617fa0b904e61a9ba03817db297510beee7ba3ef1b48", "ignoreFeedDates": true }
+      {
+        "key": "tgsrtc-state",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/telangana/tgsrtc.zip",
+        "sha256": "11b1164914ad1d6480df7911d68a04f05e9e16788ab048547feb38343edc0c9c"
+      },
+      {
+        "key": "indian-railways",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/india/indian-railways.zip",
+        "sha256": "69dea85654b37462385d617fa0b904e61a9ba03817db297510beee7ba3ef1b48",
+        "ignoreFeedDates": true,
+        "noTimepoints": true
+      },
+      {
+        "key": "hyderabad-metro",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/telangana/hyderabad/metro.zip",
+        "sha256": "4a4ed2b3971d9c6ab63d2d851c04da77ba073380847272ce909b4c14d86fa2d8",
+        "ignoreFeedDates": true
+      },
+      {
+        "key": "apsrtc",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/andhra-pradesh/apsrtc.zip",
+        "sha256": "c72742e4dcb45d7e3b5de25a603545eba95ff1ed558e7d11321bedb8642ad5f9",
+        "ignoreFeedDates": true,
+        "townNames": true
+      },
+      {
+        "key": "ksrtc",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/karnataka/ksrtc/bus.zip",
+        "sha256": "3e92516440752e51e50e2e2ae409893b6645ad3aeee4af3b8221b7704b6d6e87",
+        "ignoreFeedDates": true,
+        "towns": true
+      },
+      {
+        "key": "msrtc",
+        "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/maharashtra/msrtc/bus.zip",
+        "sha256": "21afd67b762380becaa4e74cfb35b2d88b463470ccf4bf171a138ff2e8a51d14",
+        "ignoreFeedDates": true,
+        "towns": true
+      }
     ]
   }
 }

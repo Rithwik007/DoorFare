@@ -5,7 +5,7 @@ export type { CompileError, CompileOptions, FeedFiles } from './compile.ts';
 export { activeServices, latestStart, search, shiftDate } from './raptor.ts';
 export type { Journey, Query, Ride, SearchError, Walk } from './raptor.ts';
 export { decodeTimetable, encodeTimetable } from './pack.ts';
-export { departures } from './departures.ts';
+export { departures, operatorsAt } from './departures.ts';
 export type { Departure } from './departures.ts';
 export { findPlaces, tidy } from './places.ts';
 export type { PlaceChoice } from './places.ts';

@@ -4,7 +4,7 @@ import type { Timetable } from './types.ts';
 
 // Every direct service from one set of stops to another whose departure falls on `date`
 // (decision 0037). Trips from earlier service days count when they reach the stop that date.
-export type Departure = Readonly<{route:number; pattern:number; headsign:string; from:number; to:number; last:number; depart:number; arrive:number}>;
+export type Departure = Readonly<{route:number; pattern:number; headsign:string; from:number; to:number; last:number; depart:number; arrive:number; stops:number}>;
 export function departures(tt:Timetable, q:Readonly<{date:string; from:readonly number[]; to:readonly number[]; mode?:'metro'|'bus'|'rail'|'other'}>):readonly Departure[] {
   const f = flatOf(tt), to = new Set(q.to), out:Departure[] = [], seen = new Set<string>();
   const days:[number,Uint8Array][] = [];
@@ -31,11 +31,23 @@ export function departures(tt:Timetable, q:Readonly<{date:string; from:readonly 
         const depart = (f.dep[row+a] ?? 0)+offset;
         if (depart < 0 || depart >= 86_400 || !on[f.service[(f.tripAt[p] ?? 0)+k] ?? -1]) continue;
         const d = {route:f.route[p] ?? 0,pattern:p,headsign:tt.patterns[p]?.headsign?.(k) ?? tt.patterns[p]?.trips[k]?.headsign ?? '',
-          from:f.stops[base+a] ?? 0,to:f.stops[base+b] ?? 0,last:f.stops[base+len-1] ?? 0,depart,arrive:(f.arr[row+b] ?? 0)+offset};
+          from:f.stops[base+a] ?? 0,to:f.stops[base+b] ?? 0,last:f.stops[base+len-1] ?? 0,depart,arrive:(f.arr[row+b] ?? 0)+offset,stops:b-a};
         const key = d.route+'|'+d.depart+'|'+d.arrive+'|'+d.from+'|'+d.to;
         if (!seen.has(key)) { seen.add(key); out.push(d); }
       }
     }
   }
   return out.sort((x,y) => x.depart-y.depart || x.arrive-y.arrive || x.route-y.route);
+}
+
+// How many patterns each operator runs through these stops, trains left out.
+export function operatorsAt(tt:Timetable, stops:readonly number[]):Readonly<Record<string,number>> {
+  const f = flatOf(tt), seen = new Set<number>(), out:Record<string,number> = {};
+  for (const s of stops) for (let c = f.callAt[s] ?? 0; c < (f.callAt[s+1] ?? 0); c++) {
+    const p = f.callPattern[c] ?? 0, r = tt.routes[f.route[p] ?? -1];
+    if (seen.has(p) || !r || r.mode === 'rail') continue;
+    seen.add(p);
+    out[r.agency ?? ''] = (out[r.agency ?? ''] ?? 0)+1;
+  }
+  return out;
 }

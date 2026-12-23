@@ -16,7 +16,7 @@ const errors:Record<string,string> = {
 };
 const kinds = [['any','All'],['bus','Bus'],['train','Train']] as const satisfies readonly (readonly [GoKind,string])[];
 type Ride = Extract<GoLeg,{kind:'ride'}>;
-type Open = Readonly<{kind:'leg';leg:Ride;key:string}|{kind:'cab';at:string;from:string;key:string}>;
+type Open = Readonly<{kind:'leg';leg:Ride;key:string}|{kind:'cab';at:string;from:string;stop:number;key:string}>;
 const icons = {bus:Bus,rail:Train,metro:Metro,other:Route} as const;
 const colour = (m:Ride['mode']) => m === 'rail' ? 'var(--intercity)' : m === 'metro' ? 'var(--metro)' : 'var(--local)';
 const modeWord:Record<string,string> = {bus:'bus',rail:'train',metro:'metro',other:'other'};
@@ -90,20 +90,20 @@ function Option({o,index,open,onToggle,panel,booked,show}:{o:GoOption;index:numb
           {o.legs.map((l,i) => { const Icon = l.kind === 'walk' ? Walk : icons[l.mode]; return (
             <span key={i} className="inline-flex max-w-full items-center gap-1.5">{i ? <span className="text-line-strong">›</span> : null}
               <span className={'inline-flex min-w-0 items-center gap-1 rounded-md px-2 py-0.5 text-[12px] '+(l.kind === 'walk' ? 'text-mute' : 'font-semibold text-white')} style={l.kind === 'walk' ? {} : {background:colour(l.mode)}}>
-                <Icon className="shrink-0"/><span className="truncate">{l.kind === 'walk' ? l.minutes : l.mode === 'rail' ? 'Train '+l.number : 'Bus '+l.number}</span></span></span>); })}
+                <Icon className="shrink-0"/><span className="truncate">{l.kind === 'walk' ? l.minutes : l.mode === 'rail' ? 'Train '+l.number : l.mode === 'metro' ? l.number : l.operator+(l.number ? ' '+l.number : '')}</span></span></span>); })}
         </div>
       </button>
       <AnimatePresence initial={false}>
         {open ? (
           <motion.div initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:.28,ease}} className="overflow-hidden border-t border-line bg-sunk/60">
             <div className="space-y-2 p-3 sm:p-4">
-              {first && first.kind === 'ride' ? <LegButton active={panel?.key === index+'-cab'} onClick={() => show({kind:'cab',at:first.depart.display,from:first.from,key:index+'-cab'})}
-                icon={<Route/>} tint="var(--walk)" time={null} head={'Getting to '+first.from} body="Auto, cab or bike taxi · tap for an estimate" tag="Optional"/> : null}
+              {first && first.kind === 'ride' ? <LegButton active={panel?.key === index+'-cab'} onClick={() => show({kind:'cab',at:first.depart.display,from:first.from,stop:first.fromStop,key:index+'-cab'})}
+                icon={<Route/>} tint="var(--walk)" time={null} head={'Getting to '+first.from} body="Auto, cab or bike taxi · tap to compare" tag="Optional"/> : null}
               {o.legs.map((l,i) => {
                 if (l.kind === 'walk') return <p key={i} className="flex items-center gap-2 px-3 py-1 text-[12.5px] text-mute"><Walk/>Walk {l.minutes} to <b className="font-medium text-ink">{l.to}</b></p>;
                 const Icon = icons[l.mode], key = index+'-'+i;
                 return <LegButton key={i} active={panel?.key === key} onClick={() => show({kind:'leg',leg:l,key})} icon={<Icon/>} tint={colour(l.mode)}
-                  time={<><Time t={l.depart}/><Time t={l.arrive} className="text-faint"/></>} head={title(l)} body={<>{l.from} → {l.to} · {l.duration} · {l.stops} stop{l.stops === 1 ? '' : 's'}</>} tag={booked.includes(key) ? 'Booked' : null}/>;
+                  time={<><Time t={l.depart}/><Time t={l.arrive} className="text-faint"/></>} head={title(l)} body={<>{l.fare ? <b className="font-semibold text-ink">{l.fare} · </b> : null}{l.from} → {l.to} · {l.duration}{l.estimated ? ' · estimated' : ''}</>} tag={booked.includes(key) ? 'Booked' : null}/>;
               })}
               {o.tight ? <p className="flex gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn"><Alert className="mt-0.5 shrink-0"/>{o.tight}</p> : null}
               {o.waiting ? <p className="px-3 pt-1 text-[12px] text-faint">Includes {o.waiting} of waiting between services.</p> : null}
@@ -155,9 +155,11 @@ function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:
         <p className="mt-1 text-[13px] text-mute"><Time t={leg.depart} className="font-semibold text-ink"/> {leg.from}<br/><Time t={leg.arrive} className="font-semibold text-ink"/> {leg.to}</p>
         <p className="mt-1.5 text-[12px] text-faint">{leg.depart.date} · {leg.duration} · towards {leg.towards}</p>
       </div>
+      {leg.estimated ? <p className="flex gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-warn"><Clock className="mt-0.5 shrink-0"/>The source estimates some times on this route, usually at stops after the start. Allow extra time.</p> : null}
       <Segmented label="Ticket" value={booked ? 'yes' : 'no'} options={[['no','Not booked yet'],['yes','Already booked']] as const} onChange={v => setBooked(v === 'yes')}/>
       {booked ? <p className="flex gap-2 rounded-xl bg-ok-soft px-3.5 py-3 text-[13px] text-ok"><Check className="mt-0.5 shrink-0"/>Marked as booked, so other services are hidden. DoorFare has not checked your ticket.</p> : <>
-        <div className="flex items-baseline justify-between"><p className="text-[13px] font-medium">Fare</p><p className="text-right text-[13px] text-mute">{p?.fare ?? 'Not published in this timetable'}</p></div>
+        <div className="flex items-baseline justify-between"><p className="text-[13px] font-medium">Fare</p><p className={'text-right text-[13px] '+(leg.fare ? 'num text-[20px] text-ink' : 'text-mute')}>{leg.fare ?? (p?.fare ? 'Covered by your metro ticket' : 'Not published in this timetable')}</p></div>
+        {leg.mode === 'metro' ? <p className="-mt-2 text-[12px] leading-relaxed text-faint">The fare riders are charged after the metro’s discount, as listed in December 2026. The official chart fare, shown in City trips, is a few rupees higher.</p> : null}
         {p?.links.length ? <div><p className="mb-2 text-[13px] font-medium">Book or check seats</p><Links links={p.links}/></div> : null}
         <div>
           <p className="mb-2 text-[13px] font-medium">Direct services that day {p ? <span className="font-normal text-faint">· {p.total}</span> : null}</p>
@@ -165,7 +167,7 @@ function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:
             <ul className="space-y-1.5">{p.departures.map((d,i) => (
               <li key={i} className={'rounded-lg px-3 py-2 text-[12.5px] '+(d.chosen ? 'bg-ember-soft ring-1 ring-ember/30' : 'ring-1 ring-line')}>
                 <span className="flex items-center gap-2 text-[13.5px] font-semibold"><Time t={d.depart}/><span className="text-faint">→</span><Time t={d.arrive}/><span className="ml-auto text-[12px] font-normal text-mute">{d.duration}</span></span>
-                <span className="block truncate text-mute">{d.name ? d.number+' '+d.name : 'Service '+d.number} · {d.from}{d.chosen ? ' · in your plan' : ''}</span>
+                <span className="block truncate text-mute">{title(d)} · {d.from}{d.chosen ? ' · in your plan' : ''}</span>
               </li>))}</ul>)}
         </div>
       </>}
@@ -174,13 +176,13 @@ function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:
   );
 }
 
-function CabPanel({at,from,people,setPeople}:{at:string;from:string;people:number;setPeople:(n:number)=>void}) {
+function CabPanel({at,from,stop,people,setPeople}:{at:string;from:string;stop:number;people:number;setPeople:(n:number)=>void}) {
   const [km,setKm] = useState(5), [r,setR] = useState<RidePanel|null>(null), [failed,setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const t = window.setTimeout(() => api.goRide(km*1000,people,at).then(x => { if (live) { setR(x.ride); setFailed(false); } }).catch(() => { if (live) setFailed(true); }),150);
+    const t = window.setTimeout(() => api.goRide(km*1000,people,at,stop).then(x => { if (live) { setR(x.ride); setFailed(false); } }).catch(() => { if (live) setFailed(true); }),150);
     return () => { live = false; window.clearTimeout(t); };
-  },[km,people,at]);
+  },[km,people,at,stop]);
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-mute">To <b className="font-medium text-ink">{from}</b>, for the {at} departure.</p>
@@ -192,7 +194,7 @@ function CabPanel({at,from,people,setPeople}:{at:string;from:string;people:numbe
       {failed ? <p className="text-[13px] text-bad">Could not work out an estimate.</p> : !r ? <Skeleton className="h-28 w-full !rounded-xl"/> : <>
         {r.auto ? <div className="rounded-xl bg-sunk p-3.5 ring-1 ring-line">
           <div className="flex items-baseline justify-between"><p className="text-[13px] font-medium">Auto{r.auto.vehicles > 1 ? ' × '+r.auto.vehicles : ''}</p><p className="num text-[22px]">{r.auto.total}</p></div>
-          <p className="mt-1 text-[12px] leading-relaxed text-mute">{r.auto.basis}</p></div> : null}
+          <p className="mt-1 text-[12px] leading-relaxed text-mute">{r.auto.basis}</p></div> : <p className="rounded-xl bg-sunk px-3.5 py-3 text-[13px] text-mute ring-1 ring-line">{r.autoNote}</p>}
         <p className="text-[13px]">{r.suggestion}</p>
         <ul className="grid grid-cols-2 gap-2">{r.choices.map(c => <li key={c.name} className={'rounded-lg px-3 py-2 text-[12.5px] ring-1 '+(c.fits ? 'ring-ok/40 bg-ok-soft/40' : 'ring-line opacity-50')}><b className="block font-semibold">{c.name}</b>{c.seats}</li>)}</ul>
         <div><p className="mb-2 text-[13px] font-medium">Live prices in the apps</p><Links links={r.links}/></div>
@@ -239,7 +241,7 @@ export function Travel() {
   if (region === null) return <Card index={0}><Empty icon={<Route/>} title="Any-town travel is not available right now" body="The server did not answer, or its timetable is still being built. Your saved plan still works."/></Card>;
   const body = panel ? (panel.kind === 'leg'
     ? <LegPanel leg={panel.leg} booked={booked.includes(panel.key)} setBooked={on => setBooked(b => on ? [...b.filter(k => k !== panel.key),panel.key] : b.filter(k => k !== panel.key))}/>
-    : <CabPanel at={panel.at} from={panel.from} people={people} setPeople={setPeople}/>) : null;
+    : <CabPanel at={panel.at} from={panel.from} stop={panel.stop} people={people} setPeople={setPeople}/>) : null;
   const heading = panel ? panel.kind === 'cab' ? 'Auto or cab' : panel.leg.mode === 'rail' ? 'Train' : panel.leg.mode === 'metro' ? 'Metro' : 'Bus' : '';
   const head = <div className="mb-4 flex items-center justify-between"><h2 className="text-[16px] font-semibold tracking-tight">{heading}</h2>
     <button type="button" aria-label="Close panel" onClick={() => setPanel(null)} className="grid h-8 w-8 place-items-center rounded-lg text-mute ring-1 ring-line hover:text-ink"><X/></button></div>;
@@ -259,7 +261,7 @@ export function Travel() {
           <People n={people} set={setPeople}/>
           <button type="submit" disabled={busy || region === undefined} className="btn btn-primary w-full">{busy ? 'Searching…' : <>Find ways to go <ArrowRight/></>}</button>
         </form>
-        <p className="mt-4 text-[12px] leading-relaxed text-faint">Covers TGSRTC buses across Telangana and trains across India. Other states’ buses, metro in this view and flights are not in yet.</p>
+        <p className="mt-4 text-[12px] leading-relaxed text-faint">Covers state buses in Telangana and Andhra Pradesh, Hyderabad Metro and trains across India. Karnataka has reserved long-distance buses only, and Maharashtra bus arrivals are estimates. Private buses, other states’ buses and flights are not in yet.</p>
       </Card>
       <div ref={results} className="min-w-0 scroll-mt-28 space-y-3">
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-[13px] text-bad ring-1 ring-bad/20">{error}</p> : null}
@@ -268,7 +270,7 @@ export function Travel() {
           <p className="flex items-center gap-2 text-[14px]"><Clock className="text-faint"/><span><b className="font-semibold">{view.from.name}</b> <span className="text-faint">→</span> <b className="font-semibold">{view.to.name}</b><span className="text-mute"> · {view.date}, after {view.after}</span></span></p>
           <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
           <p className="px-1 text-[12px] leading-relaxed text-faint">{view.feed.attribution}. {view.feed.licence}. Ten minutes allowed for each change. Scheduled times, not live; check trains on NTES before you leave.</p>
-        </section> : !busy && !error ? <Card index={1}><Empty icon={<Coach/>} title="Search a trip" body="Try Hyderabad to Nizamabad, Siddipet to Khammam, or Karimnagar to New Delhi. Tap any bus, train or auto in the plan to open its panel."/></Card> : null}
+        </section> : !busy && !error ? <Card index={1}><Empty icon={<Coach/>} title="Search a trip" body="Try Hyderabad to Tirupati, Bengaluru to Mysuru, Siddipet to Khammam, or Miyapur to LB Nagar. Tap any bus, train, metro or auto in the plan to open its panel."/></Card> : null}
       </div>
       <aside className="sticky top-24 hidden xl:block" aria-label="Leg details">
         <AnimatePresence mode="wait">{panel ? <motion.div key={panel.key} initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:16}} transition={{duration:.24,ease}} className="card max-h-[calc(100vh-8rem)] overflow-auto p-5">{head}{body}</motion.div>

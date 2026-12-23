@@ -11,4 +11,5 @@ RUN mkdir -p data/state && chown -R node:node data
 ENV HOST=0.0.0.0 PORT=8787 NODE_ENV=production
 EXPOSE 8787
 USER node
-CMD ["node", "apps/api/src/server.mts"]
+# The free host has 512 MB in all; timetables sit outside the JavaScript heap (decision 0038).
+CMD ["node", "--max-old-space-size=320", "apps/api/src/server.mts"]
