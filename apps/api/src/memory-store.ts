@@ -22,12 +22,16 @@ function save(path:string, text:string) {
   renameSync(tmp,path);
 }
 
+function trySave(path:string, text:string) { try { save(path,text); } catch { /* stays in memory */ } }
+
 export function fileRegistry(path:string):OwnerRegistry {
   const inner = localRegistry(load<Record<string,OwnerRecord>>(path,{}));
   return Object.freeze({
     get:inner.get,
-    set(owner:string, record:OwnerRecord) { inner.set(owner,record); save(path,inner.snapshot()); },
-    remove(owner:string) { inner.remove(owner); save(path,inner.snapshot()); }
+    // Best effort: an unwritable state folder must not take the server down (decision 0034). The
+    // registry keeps working in memory; with DOORFARE_MEMORY_SECRET the browser's re-sent consent restores it.
+    set(owner:string, record:OwnerRecord) { inner.set(owner,record); trySave(path,inner.snapshot()); },
+    remove(owner:string) { inner.remove(owner); trySave(path,inner.snapshot()); }
   });
 }
 

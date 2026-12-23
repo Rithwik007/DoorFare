@@ -100,7 +100,10 @@ createServer((req, res) => {
     req.on('end', async () => {
       let body: unknown = null;
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { body = null; }
-      const out = body === null ? {status:400, body:{error:'invalid_json'}} : await app.handle(req.method ?? 'GET', url.pathname, body);
+      // Any thrown error becomes a fixed 500 instead of an unhandled rejection that ends the process.
+      let out: {status:number; body:unknown};
+      try { out = body === null ? {status:400, body:{error:'invalid_json'}} : await app.handle(req.method ?? 'GET', url.pathname, body); }
+      catch { process.stderr.write('request_failed\n'); out = {status:500, body:{error:'internal_invariant'}}; }
       res.writeHead(out.status, {'content-type':'application/json', 'cache-control':'no-store'});
       res.end(JSON.stringify(out.body));
     });

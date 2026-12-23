@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -52,5 +52,21 @@ test('without a secret a lost registry means a new random bank (the old behaviou
     const b = createMemory(remote, fileRegistry(join(dir,'b.json')), () => 'b_randomRandom02');
     b.setConsent(owner,true);
     assert.deepEqual((await b.read(owner)).preferences, {});
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('an unwritable state folder never throws from the registry (live Render crash, decision 0034)', () => {
+  // On Render the container user could not create data/state; the throw escaped the request
+  // handler and killed the process. The registry keeps working in memory instead.
+  const dir = mkdtempSync(join(tmpdir(),'df-mem-ro-'));
+  try {
+    const blocker = join(dir,'file');
+    writeFileSync(blocker,'x');
+    const reg = fileRegistry(join(blocker,'state','owners.json'));   // parent is a file: mkdir fails on every OS
+    const record = {bank:'b_bankBankBankBank01',consent:true,pendingDeletion:false};
+    assert.doesNotThrow(() => reg.set(owner,record));
+    assert.equal(reg.get(owner)?.bank,'b_bankBankBankBank01');
+    assert.doesNotThrow(() => reg.remove(owner));
+    assert.equal(reg.get(owner),undefined);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
