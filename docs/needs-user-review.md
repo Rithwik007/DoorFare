@@ -25,3 +25,4 @@
 - 0033 (Proposed): memory online uses keyed bank aliases from a Render-generated secret and re-sends your earlier consent after a restart. Hindsight online is self-hosted for free: a second Render service (slim image, Gemini for its model calls, key-locked) plus a free Neon Postgres you create; tested locally with the same settings. GPS online needs the two packed stop files uploaded as Render secret files (docs/deploy.md).
 
 - **0035 Vercel front end** · Page on Vercel, API on Render through a `/api` rewrite. Default chosen because it keeps the page same-origin. Review: whether to keep both addresses.
+- **0036 India-wide travel** · Proposed. Needs a yes to download the statewide TGSRTC and Indian Railways feeds and to use feeds with no stated licence in a student project.
