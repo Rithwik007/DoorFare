@@ -1,8 +1,14 @@
 // DoorFare service worker: keeps the app shell available offline. Same-origin only.
 // API calls are never cached here; the last plan is saved by the page itself (saved.ts).
-const CACHE = 'doorfare-shell-v1';
+const CACHE = 'doorfare-shell-v2';
+// Precache the page and every file the build lists in precache.json (scripts, styles, fonts, lazy
+// chunks), so a cold reopen with no network works right after the first visit. Before v2 only the
+// page was stored and an offline reopen came up blank.
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(async c => {
+    const files = await (await fetch('./precache.json', {cache:'no-store'})).json();
+    await c.addAll(['./index.html', './manifest.webmanifest', './icon.svg', ...files]);
+  }).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -13,7 +19,7 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') {
     // Network first for the page, cached copy when offline.
     event.respondWith(fetch(event.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return r; })
-      .catch(() => caches.match('./index.html')));
+      .catch(() => caches.match('./index.html').then(hit => hit || Response.error())));
     return;
   }
   // Hashed assets never change: cache first, then network.

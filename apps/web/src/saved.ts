@@ -29,7 +29,16 @@ export function storeOwner(owner:string) {
   try { window.localStorage.setItem(OWNER,owner); } catch { /* memory then lasts this visit only */ }
 }
 export function clearOwner() {
-  try { window.localStorage.removeItem(OWNER); } catch { /* nothing kept */ }
+  try { window.localStorage.removeItem(OWNER); window.localStorage.removeItem(CONSENT); } catch { /* nothing kept */ }
+}
+// Whether the traveller switched memory on, kept on the device so the consent can be re-sent to a
+// server that restarted without its files (decision 0033). Switching memory off clears it.
+const CONSENT = 'doorfare.memory.consent.v1';
+export function loadConsent():boolean {
+  try { return window.localStorage.getItem(CONSENT) === 'on'; } catch { return false; }
+}
+export function storeConsent(on:boolean) {
+  try { if (on) window.localStorage.setItem(CONSENT,'on'); else window.localStorage.removeItem(CONSENT); } catch { /* this visit only */ }
 }
 
 // The sample-night session id, so a reload reopens the same saved plan and locks.

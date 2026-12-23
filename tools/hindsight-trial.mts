@@ -1,6 +1,7 @@
 // Manual Hindsight trial (decisions 0011 and 0028). NOT a test: it talks to a running local
 // Hindsight server. Usage: start Hindsight on 127.0.0.1:8888 (docs/memory.md), then
-// HINDSIGHT_URL=http://127.0.0.1:8888 node tools/hindsight-trial.mts
+// run with HINDSIGHT_URL set to the local Hindsight server (loopback, port 8888; see docs/memory.md):
+//   node tools/hindsight-trial.mts
 import { randomBytes } from 'node:crypto';
 import { createMemory, localRegistry } from '../packages/agent-orchestrator/src/index.ts';
 import { hindsightPort, readHindsight } from '../apps/api/src/hindsight.ts';

@@ -10,7 +10,7 @@ import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { chatIntent, chatProvider } from './openai.ts';
 import { hindsightPort, readHindsight } from './hindsight.ts';
-import { fileMemoryPort, fileRegistry } from './memory-store.ts';
+import { fileMemoryPort, fileRegistry, keyedRegistry } from './memory-store.ts';
 
 const root = resolve(import.meta.dirname, '..', '..', '..');
 const parsed = parseSample(JSON.parse(readFileSync(join(root, 'sample', 'doorfare-sample.json'), 'utf8')));
@@ -44,8 +44,13 @@ if (!hs.ok) { process.stderr.write('memory_config_rejected: ' + hs.code + '\n');
 const state = resolve(process.env.DOORFARE_DATA_DIR ?? join(root, 'data', 'state'));
 const memoryOff = (process.env.DOORFARE_MEMORY ?? '').trim().toLowerCase() === 'off';
 const memoryLabel = memoryOff ? 'off' : hs.value ? 'hindsight' : 'local';
+// DOORFARE_MEMORY_SECRET (32+ characters) derives bank aliases from owner ids (decision 0033), so a
+// deployment without a persistent disk keeps finding each traveller's Hindsight bank after a restart.
+const secret = (process.env.DOORFARE_MEMORY_SECRET ?? '').trim();
+if (secret && secret.length < 32) { process.stderr.write('memory_config_rejected: secret_short\n'); process.exit(1); }
+const owners = fileRegistry(join(state, 'memory-owners.json'));
 const memory = memoryOff ? undefined : createMemory(hs.value ? hindsightPort(hs.value, globalThis.fetch) : fileMemoryPort(join(state, 'memory.json')),
-  fileRegistry(join(state, 'memory-owners.json')), () => 'b_' + randomBytes(12).toString('base64url'));
+  secret ? keyedRegistry(owners, secret) : owners, () => 'b_' + randomBytes(12).toString('base64url'));
 // Durable sessions (decision 0013): SQLite in the state folder. DOORFARE_STORE=off keeps them in memory.
 const storeOff = (process.env.DOORFARE_STORE ?? '').trim().toLowerCase() === 'off';
 let repository: ReturnType<typeof openSqliteRepository> | undefined;
@@ -55,12 +60,18 @@ if (!storeOff) {
 }
 // Local stop files for on-device GPS matching (decision 0032): data/stops/<city>.json, git-ignored.
 // Missing file = GPS off for that city. Built with tools/build-stopfile.mts from downloaded feeds.
+const stopsDir = resolve(process.env.DOORFARE_STOPS_DIR ?? join(root, 'data', 'stops'));
 const stopFiles = new Map<string, unknown>();
 const stopFile = (city: string) => {
   if (!/^[a-z0-9_-]+$/.test(city)) return null;
   if (!stopFiles.has(city)) {
-    const f = join(root, 'data', 'stops', city + '.json');
-    try { stopFiles.set(city, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null); } catch { stopFiles.set(city, null); }
+    // Plain or gzipped; DOORFARE_STOPS_DIR points elsewhere (on Render: /etc/secrets, uploaded as secret files).
+    // <city>.json.gz.b64 is gzip as base64 text, for hosts whose secret files take pasted text only.
+    const f = join(stopsDir, city + '.json'), gz = f + '.gz', b64 = gz + '.b64';
+    try { stopFiles.set(city, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8'))
+      : existsSync(gz) ? JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8'))
+      : existsSync(b64) ? JSON.parse(gunzipSync(Buffer.from(readFileSync(b64, 'utf8').replace(/\s+/g, ''), 'base64')).toString('utf8'))
+      : null); } catch { stopFiles.set(city, null); }
   }
   return stopFiles.get(city) as ReturnType<NonNullable<Parameters<typeof createApp>[0]['stopFile']>>;
 };
@@ -100,4 +111,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));

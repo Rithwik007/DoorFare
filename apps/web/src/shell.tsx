@@ -85,6 +85,8 @@ export function Topbar({page,actions}:{page:Page;actions?:ReactNode}) {
         </AnimatePresence>
         {actions}
       </div>
+      {/* The sidebar carries this on wide screens; phones get it here so every result page shows it. */}
+      <p className="border-t border-line px-4 py-1 text-center text-[11px] text-mute lg:hidden">Scheduled times, not live · boarding unverified</p>
     </header>
   );
 }

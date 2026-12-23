@@ -25,7 +25,7 @@ This setup has been tested on Windows 11: Python 3.14, `hindsight-api` 1.3.3, em
 2. **Start Hindsight on loopback only.** It uses the same Gemini key as `.env`.
    ```powershell
    $env:HINDSIGHT_API_LLM_PROVIDER = 'gemini'; $env:HINDSIGHT_API_LLM_MODEL = 'gemini-3.5-flash-lite'
-   $env:HINDSIGHT_API_LLM_API_KEY = (Get-Content .env | Select-String '^LLM_API_KEY=').Line.Split('=',2)[1]
+   $key = (Get-Content .env | Select-String '^LLM_API_KEY').Line.Split('=',2)[1]; $env:HINDSIGHT_API_LLM_API_KEY = $key
    & $env:USERPROFILE\hindsight-venv\Scripts\hindsight-api.exe --host 127.0.0.1 --port 8888
    ```
    The first start downloads small embedding and reranking models, which takes about 90 s.

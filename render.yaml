@@ -1,4 +1,5 @@
 # One-click deploy on Render (render.com): New + > Blueprint > this repository.
+# Setup steps, including the GPS secret files and Hindsight Cloud: docs/deploy.md.
 services:
   - type: web
     name: doorfare
@@ -11,3 +12,15 @@ services:
         sync: false
       - key: LLM_API_KEY
         sync: false
+      # Memory (decisions 0028, 0033). Set both for Hindsight Cloud; leave unset for the local store,
+      # which a free instance forgets whenever it sleeps.
+      - key: HINDSIGHT_URL
+        sync: false
+      - key: HINDSIGHT_API_KEY
+        sync: false
+      # Derives bank aliases from owner ids so memory survives restarts. Render generates it once.
+      - key: DOORFARE_MEMORY_SECRET
+        generateValue: true
+      # GPS stop files are uploaded as Render secret files (never in git) and read from here.
+      - key: DOORFARE_STOPS_DIR
+        value: /etc/secrets

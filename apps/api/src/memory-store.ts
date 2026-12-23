@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { localMemoryPort, localRegistry } from '@doorfare/agent-orchestrator';
@@ -36,5 +37,21 @@ export function fileMemoryPort(path:string):MemoryPort {
     async retain(bank:string, item:MemoryItem) { await inner.retain(bank,item); save(path,inner.snapshot()); },
     recall:inner.recall,
     async deleteBank(bank:string) { await inner.deleteBank(bank); save(path,inner.snapshot()); }
+  });
+}
+
+// Keyed bank aliases (decision 0033). With a server secret, the bank alias is an HMAC of the owner
+// id instead of a random value, so a host that loses its files (a free deployment that sleeps)
+// finds the same bank again once the browser re-sends its consent. The memory service sees only
+// the alias; the owner id never leaves this host, and the alias cannot be reversed without the secret.
+export const keyedBank = (secret:string, owner:string) =>
+  'b_'+createHmac('sha256',secret).update('doorfare-memory-bank\u0000'+owner).digest().subarray(0,18).toString('base64url');
+
+export function keyedRegistry(inner:OwnerRegistry, secret:string):OwnerRegistry {
+  if (secret.length < 32) throw new Error('memory_secret_short');
+  return Object.freeze({
+    get:inner.get,
+    set(owner:string, record:OwnerRecord) { inner.set(owner,Object.freeze({...record,bank:keyedBank(secret,owner)})); },
+    remove:inner.remove
   });
 }

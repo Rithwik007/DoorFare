@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api.ts';
 import type { City, DoorProgress, DoorRequest, DoorView, MemoryState, Preferences } from './api.ts';
 import type { Message } from './ask.tsx';
-import { clearOwner, clearSaved, loadOwner, loadSaved, storeOwner, storeSaved } from './saved.ts';
+import { clearOwner, clearSaved, loadConsent, loadOwner, loadSaved, storeConsent, storeOwner, storeSaved } from './saved.ts';
 
 // Door to door around the bus the traveller booked: state and server calls. The pages that show
 // it are in night.tsx. Every time and amount shown is the traveller's own entry (the booked bus)
@@ -51,7 +51,9 @@ export function useDoor() {
     }).catch(() => { if (kept) setSaved({plannedAt:kept.plannedAt,offline:true}); else setCities([]); });
     // Memory, only if the traveller switched it on earlier: recalled labels preselect options.
     const owner = loadOwner();
-    if (owner) api.memory(owner).then(m => { setMemory(m); apply(m.preferences); }).catch(() => setMemory(null));
+    // A restarted server may have lost the consent record; the device re-sends the traveller's own earlier choice.
+    if (owner) (loadConsent() ? api.memoryConsent(owner,true) : api.memory(owner))
+      .then(m => { setMemory(m); apply(m.preferences); }).catch(() => setMemory(null));
   },[]);
   function apply(p:Preferences) {
     setF(x => ({...x,...(p.walking_speed ? {walk:p.walking_speed} : {}),...(p.transfer_buffer ? buffers[p.transfer_buffer] : {})}));
@@ -59,9 +61,9 @@ export function useDoor() {
   async function remember(on:boolean) {
     try {
       let owner = loadOwner();
-      if (!on) { if (owner) setMemory(await api.memoryConsent(owner,false)); return; }
+      if (!on) { storeConsent(false); if (owner) setMemory(await api.memoryConsent(owner,false)); return; }
       if (!owner) { owner = (await api.memoryOwner()).owner; storeOwner(owner); }
-      await api.memoryConsent(owner,true);
+      await api.memoryConsent(owner,true); storeConsent(true);
       await api.memorySet(owner,'walking_speed',f.walk);
       const b = bufferOf(f);
       setMemory(b ? await api.memorySet(owner,'transfer_buffer',b) : await api.memory(owner));
