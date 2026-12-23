@@ -1,9 +1,10 @@
-import type { CanvasView, DoorView, TripView } from '@doorfare/agent-orchestrator';
+import type { CanvasView, DoorView, ProgressView, RecoveryView, TripView } from '@doorfare/agent-orchestrator';
 
 // The browser talks only to the local workspace server on its own origin. It never
 // calls a model, a provider or any other host, and it never computes a value it shows.
 
 export type { DoorView, TripLeg, TripOption, TripView } from '@doorfare/agent-orchestrator';
+export type { ProgressView, RecoveryView, RecoveryOption } from '@doorfare/agent-orchestrator';
 export type { CanvasView, CanvasLeg, CanvasTransfer, Gauge, DelayRow, Stamp } from '@doorfare/agent-orchestrator';
 export type Pending = Readonly<{approval:string;operation:'create'|'lockLeg';score:number;verdict:string;
   lockedBefore:number;lockedAfter:number}>;
@@ -25,6 +26,7 @@ export type DoorRequest = Readonly<{originCity:string;destinationCity:string;hom
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
 export type Preferences = Readonly<{transfer_buffer?:'standard'|'extra';walking_speed?:'standard'|'slower'}>;
 export type MemoryState = Readonly<{source:'local'|'hindsight'|'off';consent:boolean;used:boolean;note:string;preferences:Preferences}>;
+export type ClockReport = Readonly<{leg:string;event:'started'|'finished';time:string}>;
 export const api = {
   memoryOwner:() => post<{owner:string}>('/api/memory/owner',{}),
   memory:(owner:string) => post<MemoryState>('/api/memory',{owner}),
@@ -45,5 +47,9 @@ export const api = {
   decline:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/decline',{id,approval}),
   arrival:(id:string,time:string|null) => post<{turn:Pick<Turn,'stop'|'text'|'label'>;view:CanvasView}>('/api/arrival',{id,time}),
   book:(id:string,mode:'metro'|'intercity_bus'|'local_bus') => post<{turn:Turn;view:CanvasView}>('/api/book',{id,mode}),
+  recover:(id:string,delayMinutes:number) => post<{recovery:RecoveryView;view:CanvasView}>('/api/recover',{id,delayMinutes}),
+  recoverConfirm:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/recover/confirm',{id,approval}),
+  progress:(id:string,clocks:readonly ClockReport[]) => post<{progress:ProgressView;view:CanvasView}>('/api/progress',{id,clocks}),
+  activate:(id:string) => post<{outcome:Outcome;view:CanvasView}>('/api/activate',{id}),
   lab:(id:string,conditions:readonly Condition[],delayMinutes:number|null) => post<{view:CanvasView}>('/api/lab',{id,conditions,delayMinutes})
 };

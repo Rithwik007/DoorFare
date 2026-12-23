@@ -7,6 +7,8 @@ import { AskDock, ConfirmSheet } from './ask.tsx';
 import type { Message } from './ask.tsx';
 import { Hero, Ribbon } from './journey.tsx';
 import { ArrivalWhatIf, RunningLate } from './late.tsx';
+import { Replan } from './replan.tsx';
+import type { ClockReport, ProgressView, RecoveryView } from './api.ts';
 import { Checks, Fare } from './trust.tsx';
 
 type Mode = 'metro'|'intercity_bus'|'local_bus';
@@ -23,6 +25,8 @@ export function SampleNight() {
   const [error,setError] = useState<string|null>(null);
   const [conditions,setConditions] = useState<string[]>([]);
   const [delay,setDelay] = useState<number|null>(null);
+  const [recovery,setRecovery] = useState<RecoveryView|null>(null);
+  const [progress,setProgress] = useState<ProgressView|null>(null);
   const next = useRef(1);
   const push = useCallback((m:Omit<Message,'id'>) => setMessages(ms => [...ms,{...m,id:next.current++}]),[]);
 
@@ -81,6 +85,28 @@ export function SampleNight() {
     const r = await run(() => api.lab(session,values(ids),minutes));
     if (r) { setView(r.view); setConditions([...ids]); setDelay(minutes); }
   }
+  async function replan(minutes:number) {
+    if (!session) return;
+    const r = await run(() => api.recover(session,minutes));
+    if (r) { setView(r.view); setRecovery(r.recovery); }
+  }
+  async function pick(approval:string) {
+    if (!session) return;
+    const r = await run(() => api.recoverConfirm(session,approval));
+    if (!r) return;
+    setView(r.view); setRecovery(null);
+    push({role:'event',text:r.outcome.status === 'applied' ? 'Plan updated. Your booked bus is unchanged.' : 'Nothing changed: '+r.outcome.code.replaceAll('_',' ')});
+  }
+  async function reportProgress(reports:readonly ClockReport[]) {
+    if (!session) return;
+    const r = await run(() => api.progress(session,reports));
+    if (r) { setView(r.view); setProgress(r.progress); if (r.progress.recovery) setRecovery(r.progress.recovery); }
+  }
+  async function startTrip() {
+    if (!session) return;
+    const r = await run(() => api.activate(session));
+    if (r) { setView(r.view); push({role:'event',text:r.outcome.status === 'rejected' ? 'Could not start: '+r.outcome.code.replaceAll('_',' ') : 'Trip started.'}); }
+  }
   const jump = (id:string) => document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
 
   return (
@@ -103,6 +129,8 @@ export function SampleNight() {
             <RunningLate key="late" view={view} busy={busy} conditions={conditions}
               onReport={m => void lab(conditions,m)}
               onCondition={id => void lab(conditions.includes(id) ? conditions.filter(c => c !== id) : [...conditions,id],delay)}/>,
+ <Replan key="replan" view={view} busy={busy} result={recovery} onAsk={m => void replan(m)} onPick={a => void pick(a)} onStart={() => void startTrip()}
+              progress={progress} onProgress={x => void reportProgress(x)}/>,
             <ArrivalWhatIf key="arrival" view={view} busy={busy} onArrival={t => void arrival(t)}/>,
             <div key="pair" className="grid gap-5 md:grid-cols-[1.25fr_1fr]"><Checks view={view}/><Fare view={view}/></div>
           ].map(node => (

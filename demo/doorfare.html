@@ -167,6 +167,7 @@ const modules = {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.replace = replace;
+exports.replaceAll = replaceAll;
 exports.execute = execute;
 const journey_ts_1 = require("./journey.ts");
 const leg_ts_1 = require("./leg.ts");
@@ -200,6 +201,25 @@ function replace(current, change, revision) {
     const proposed = substitute(current, old, next, revision);
     return proposed.ok ? (0, result_ts_1.ok)(Object.freeze({ old, proposed: proposed.value })) : proposed;
 }
+function replaceAll(current, changes, revision) {
+    const olds = [];
+    for (const change of changes) {
+        const old = current.legs.find(item => item.id === change.legId);
+        if (!old)
+            return (0, result_ts_1.fail)('leg_not_found');
+        if (old.lock !== null)
+            return (0, result_ts_1.fail)('locked_leg');
+        const next = change.replacement;
+        if (next.id !== old.id)
+            return (0, result_ts_1.fail)('replacement_id');
+        if (!fresh(next) || JSON.stringify(next.reservation) !== JSON.stringify(old.reservation))
+            return (0, result_ts_1.fail)('fresh_leg_required');
+        olds.push(old);
+    }
+    const legs = current.legs.map(item => changes.find(c => c.legId === item.id)?.replacement ?? item);
+    const proposed = checked((0, journey_ts_1.assemble)(current.id, revision, current.plan, legs));
+    return proposed.ok ? (0, result_ts_1.ok)(Object.freeze({ proposed: proposed.value, olds: Object.freeze(olds) })) : proposed;
+}
 function execute(id, current, payload) {
     if (payload.expectedRevision !== (current?.revision ?? 0))
         return (0, result_ts_1.fail)('revision_conflict');
@@ -216,6 +236,15 @@ function execute(id, current, payload) {
     if (payload.op === 'replaceLeg') {
         const changed = replace(current, payload, nextRevision);
         return changed.ok ? (0, result_ts_1.ok)(changed.value.proposed) : changed;
+    }
+    if (payload.op === 'replaceLegs') {
+        const changed = replaceAll(current, payload.replacements, nextRevision);
+        return changed.ok ? (0, result_ts_1.ok)(changed.value.proposed) : changed;
+    }
+    if (payload.op === 'activate') {
+        if (current.plan !== 'draft')
+            return (0, result_ts_1.fail)('plan_state');
+        return checked((0, journey_ts_1.assemble)(current.id, nextRevision, 'active', current.legs));
     }
     const old = current.legs.find(item => item.id === payload.legId);
     if (!old)
@@ -436,7 +465,9 @@ function weekday(day) {
 "./commands.ts": function(exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.maxReplacements = void 0;
 exports.replacementOf = replacementOf;
+exports.replacementsOf = replacementsOf;
 exports.readCommand = readCommand;
 const leg_ts_1 = require("./leg.ts");
 const keys_ts_1 = require("./keys.ts");
@@ -451,6 +482,24 @@ function replacementOf(input) {
     if (!next.ok)
         return next;
     return (0, result_ts_1.ok)(Object.freeze({ legId: id.value, replacement: next.value }));
+}
+exports.maxReplacements = 8;
+function replacementsOf(input) {
+    if (!(0, wire_ts_1.list)(input) || input.length === 0 || input.length > exports.maxReplacements)
+        return (0, result_ts_1.fail)('replacement_set');
+    const out = [], seen = new Set();
+    for (const raw of input) {
+        if (!(0, wire_ts_1.record)(raw) || !(0, result_ts_1.hasFields)(raw, 'legId', 'replacement'))
+            return (0, result_ts_1.fail)('replacement_set');
+        const change = replacementOf(raw);
+        if (!change.ok)
+            return change;
+        if (seen.has(change.value.legId))
+            return (0, result_ts_1.fail)('duplicate_replacement');
+        seen.add(change.value.legId);
+        out.push(change.value);
+    }
+    return (0, result_ts_1.ok)(Object.freeze(out));
 }
 function readCommand(input) {
     if (!(0, wire_ts_1.record)(input))
@@ -486,6 +535,17 @@ function readCommand(input) {
                 return (0, result_ts_1.fail)('command_shape');
             const change = replacementOf(input);
             return change.ok ? command({ op, expectedRevision, ...change.value }) : change;
+        }
+        case 'replaceLegs': {
+            if (!(0, result_ts_1.hasFields)(input, ...fields, 'replacements'))
+                return (0, result_ts_1.fail)('command_shape');
+            const set = replacementsOf(input.replacements);
+            return set.ok ? command({ op, expectedRevision, replacements: set.value }) : set;
+        }
+        case 'activate': {
+            if (!(0, result_ts_1.hasFields)(input, ...fields))
+                return (0, result_ts_1.fail)('command_shape');
+            return command({ op, expectedRevision });
         }
         case 'lockLeg': {
             if (!(0, result_ts_1.hasFields)(input, ...fields, 'legId', 'reservation'))
@@ -944,7 +1004,7 @@ function identityKey(input) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.preview = exports.applyCommand = exports.newSession = exports.journeyTotal = exports.parseJourney = exports.parseLeg = exports.parseReservation = exports.defaults = exports.verifiedKey = exports.identityKey = exports.parseIncomplete = exports.parseVerified = exports.parsePlaceKey = exports.parseRequestId = exports.parseLegId = exports.parseJourneyId = exports.describeLabel = exports.parseLabelled = exports.combineAges = exports.ageAt = exports.describeBasis = exports.parseEvidence = exports.strictlyCheaper = exports.parseTotal = exports.sumComponents = exports.formatAmount = exports.parseComponent = exports.parseAmount = exports.addPaise = exports.parsePaise = exports.renderObservation = exports.parseObservation = exports.renderService = exports.canTransfer = exports.subtractSeconds = exports.addSeconds = exports.compareInstants = exports.align = exports.parseEdit = exports.parseService = exports.MAX_WALK_SECONDS = exports.roundWalk = exports.formatElapsed = exports.parseElapsed = exports.parseSeconds = exports.seconds = exports.daysBetween = exports.shiftDay = exports.parseDay = exports.toolingReady = void 0;
-exports.renderReplay = exports.replayView = exports.renderExplanation = exports.explainArrivalError = exports.explainPlan = exports.arrivalError = exports.fareEquation = exports.comparePlans = exports.explainBackup = exports.explainConnection = exports.explainSources = exports.sourceName = exports.durationText = exports.assembleSample = exports.plan = exports.rankPaths = exports.assessConnection = exports.resolveArrival = exports.firstMile = exports.checkCalendar = exports.weekday = exports.parseSample = void 0;
+exports.renderReplay = exports.replayView = exports.clockText = exports.renderExplanation = exports.explainArrivalError = exports.explainPlan = exports.arrivalError = exports.fareEquation = exports.comparePlans = exports.explainBackup = exports.explainConnection = exports.explainSources = exports.sourceName = exports.durationText = exports.assembleSample = exports.plan = exports.rankPaths = exports.assessConnection = exports.resolveArrival = exports.firstMile = exports.checkCalendar = exports.weekday = exports.parseSample = exports.previewReplacements = void 0;
 exports.toolingReady = true;
 var calendar_ts_1 = require("./calendar.ts");
 Object.defineProperty(exports, "parseDay", { enumerable: true, get: function () { return calendar_ts_1.parseDay; } });
@@ -1007,6 +1067,7 @@ var session_ts_1 = require("./session.ts");
 Object.defineProperty(exports, "newSession", { enumerable: true, get: function () { return session_ts_1.newSession; } });
 Object.defineProperty(exports, "applyCommand", { enumerable: true, get: function () { return session_ts_1.applyCommand; } });
 Object.defineProperty(exports, "preview", { enumerable: true, get: function () { return session_ts_1.preview; } });
+Object.defineProperty(exports, "previewReplacements", { enumerable: true, get: function () { return session_ts_1.previewReplacements; } });
 var sample_ts_1 = require("./sample.ts");
 Object.defineProperty(exports, "parseSample", { enumerable: true, get: function () { return sample_ts_1.parseSample; } });
 var calendar_ts_2 = require("./calendar.ts");
@@ -1039,6 +1100,7 @@ var explain_ts_2 = require("./explain.ts");
 Object.defineProperty(exports, "explainPlan", { enumerable: true, get: function () { return explain_ts_2.explainPlan; } });
 Object.defineProperty(exports, "explainArrivalError", { enumerable: true, get: function () { return explain_ts_2.explainArrivalError; } });
 Object.defineProperty(exports, "renderExplanation", { enumerable: true, get: function () { return explain_ts_2.renderExplanation; } });
+Object.defineProperty(exports, "clockText", { enumerable: true, get: function () { return explain_ts_2.clockText; } });
 var replay_view_ts_1 = require("./replay-view.ts");
 Object.defineProperty(exports, "replayView", { enumerable: true, get: function () { return replay_view_ts_1.replayView; } });
 Object.defineProperty(exports, "renderReplay", { enumerable: true, get: function () { return replay_view_ts_1.renderReplay; } });
@@ -2124,6 +2186,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.newSession = newSession;
 exports.applyCommand = applyCommand;
 exports.preview = preview;
+exports.previewReplacements = previewReplacements;
 const actions_ts_1 = require("./actions.ts");
 const commands_ts_1 = require("./commands.ts");
 const journey_ts_1 = require("./journey.ts");
@@ -2223,6 +2286,40 @@ function preview(session, input) {
         arrival: Object.freeze({ before: old.arrival, after: replacement.arrival })
     });
     return (0, result_ts_1.ok)(Object.freeze({ baseRevision: current.revision, proposed, difference }));
+}
+function previewReplacements(session, input) {
+    if (!LocalSession.valid(session))
+        return (0, result_ts_1.fail)('invalid_session');
+    if (!(0, wire_ts_1.record)(input) || !(0, result_ts_1.hasFields)(input, 'journeyId', 'replacements'))
+        return (0, result_ts_1.fail)('preview_shape');
+    const id = (0, keys_ts_1.parseJourneyId)(input.journeyId);
+    if (!id.ok)
+        return id;
+    const set = (0, commands_ts_1.replacementsOf)(input.replacements);
+    if (!set.ok)
+        return set;
+    const current = session.journeys.find(j => j.id === id.value);
+    if (!current)
+        return (0, result_ts_1.fail)('revision_conflict');
+    const lockedMember = set.value.find(c => current.legs.find(l => l.id === c.legId)?.lock);
+    if (lockedMember)
+        return Object.freeze({ ...(0, result_ts_1.fail)('locked_leg'), legId: lockedMember.legId, lockedAffected: true });
+    const changed = (0, actions_ts_1.replaceAll)(current, set.value, current.revision);
+    if (!changed.ok)
+        return changed;
+    const before = (0, journey_ts_1.journeyTotal)(current);
+    if (!before.ok)
+        return before;
+    const after = (0, journey_ts_1.journeyTotal)(changed.value.proposed);
+    if (!after.ok)
+        return after;
+    const changes = Object.freeze(set.value.map((c, i) => Object.freeze({
+        legId: c.legId,
+        departure: Object.freeze({ before: changed.value.olds[i]?.departure?.value ?? null, after: c.replacement.departure?.value ?? null }),
+        arrival: Object.freeze({ before: changed.value.olds[i]?.arrival?.value ?? null, after: c.replacement.arrival?.value ?? null })
+    })));
+    return (0, result_ts_1.ok)(Object.freeze({ baseRevision: current.revision, proposed: changed.value.proposed, lockedAffected: false,
+        changes, before: before.value, after: after.value }));
 }
 },
 "./states.ts": function(exports, require) {

@@ -190,6 +190,8 @@ export function recordTool(last:Ledger|null,ctx:ToolContext,turn:number,name:Too
 }
 
 export { start, say, confirm, decline, resume, stopPrefixes } from './conversation.ts';
+export { acceptRecovery, activateTrip, checkProgress, previewRecovery, reportsFromClock } from './recovery.ts';
+export type { ProgressView, RecoveryOption, RecoveryView } from './recovery.ts';
 export { memoryRepository, openSqliteRepository, StoreFailure, validStream } from '@doorfare/storage';
 export type { Entry, Repository } from '@doorfare/storage';
 export type { Conversation, Pending, TurnResult, TurnRecord, Outcome } from './conversation.ts';

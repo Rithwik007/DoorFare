@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { answerDoor, canvasView, confirm, decline, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+import { acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
   tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Memory, Provider, Repository, Timetable } from '@doorfare/agent-orchestrator';
 
@@ -244,10 +244,14 @@ export function createApp(options:AppOptions) {
               lockedBefore:p.lockedBefore,lockedAfter:p.lockedAfter}},view:view(entry)}};
         }
         case '/api/confirm':
-        case '/api/decline': {
+        case '/api/decline':
+        case '/api/recover/confirm':
+        case '/api/activate': {
           const approval = field(body,'approval');
-          if (typeof approval !== 'string') return fail(400,'invalid_approval');
-          const r = path === '/api/confirm' ? confirm(entry.conv,approval) : decline(entry.conv,approval);
+          if (path !== '/api/activate' && typeof approval !== 'string') return fail(400,'invalid_approval');
+          const a = String(approval);
+          const r = path === '/api/confirm' ? confirm(entry.conv,a) : path === '/api/decline' ? decline(entry.conv,a)
+            : path === '/api/recover/confirm' ? acceptRecovery(entry.conv,a) : activateTrip(entry.conv);
           // Commit before acknowledging: new history entries reach the store first. If the store
           // refuses (another writer, or it is gone), the session stays as it was.
           if (options.repository && typeof id === 'string') {
@@ -256,6 +260,25 @@ export function createApp(options:AppOptions) {
           }
           entry.conv = r.conversation;
           return {status:200,body:{outcome:r.outcome,view:view(entry)}};
+        }
+        case '/api/progress': {
+          // The traveller's own "I'm here" reports. No location is accepted: legs and times only.
+          const clocks = field(body,'clocks');
+          const reports = clocks === undefined ? field(body,'reports') : reportsFromClock(entry.conv,clocks);
+          if (!Array.isArray(reports) || reports.length > 64) return fail(400,'invalid_reports');
+          const r = checkProgress(entry.conv,reports);
+          if (!r.ok) return fail(422,r.code);
+          entry.conv = r.conversation;
+          return {status:200,body:{progress:r.view,view:view(entry)}};
+        }
+        case '/api/recover': {
+          // "My bus is running late": whole minutes, preview only. Nothing is written here.
+          const minutes = field(body,'delayMinutes');
+          if (!(typeof minutes === 'number' && Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 360)) return fail(400,'invalid_delay');
+          const r = previewRecovery(entry.conv,minutes);
+          if (!r.ok) return fail(422,r.code);
+          entry.conv = r.conversation;
+          return {status:200,body:{recovery:r.view,view:view(entry)}};
         }
         default: return fail(404,'unknown_route');
       }

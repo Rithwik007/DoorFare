@@ -52,8 +52,12 @@ export function Hero({view,onReset,actions}:{view:CanvasView;onReset:()=>void;ac
       </div>
       <div className="perforation my-5"/>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <span>City bus <b className="font-semibold">{view.plan.service}</b> at <b className="font-semibold">{view.plan.departure}</b></span>
-        {view.plan.backup ? <span className="text-mute">backup {view.plan.backup.service} at {view.plan.backup.departure}</span> : null}
+        {view.recovered && !view.whatIf ? (
+          <span>City bus <b className="font-semibold">{view.recovered.service}</b> at <b className="font-semibold">{view.recovered.departure}</b> <span className="text-warn">· re-planned for a late bus</span></span>
+        ) : <>
+          <span>City bus <b className="font-semibold">{view.plan.service}</b> at <b className="font-semibold">{view.plan.departure}</b></span>
+          {view.plan.backup ? <span className="text-mute">backup {view.plan.backup.service} at {view.plan.backup.departure}</span> : null}
+        </>}
         <span className="ml-auto text-mute">{view.fare.total ?? 'Fare unknown'} <span className="text-faint">indicative</span></span>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">{actions}</div>
@@ -138,7 +142,7 @@ export function Ribbon({view,onBook}:{view:CanvasView;onBook:(l:CanvasLeg)=>void
             <Stop key={'s'+leg.key} time={time?.display ?? '—'} exact={time?.clock} name={leg.from} first={i === 0} whatIf={time?.whatIf}
               nextDay={time?.nextDay} caption={i === 0 ? 'Start' : time?.nextDay && legs[i-1]?.mode === 'intercity_bus' ? 'Next morning' : undefined}/>,
             <Segment key={'g'+leg.key} leg={leg} onBook={onBook}>
-              {isTransfer && onward ? (
+              {isTransfer && onward && !view.recovered ? (
                 <motion.div initial={{opacity:0,y:6}} whileInView={{opacity:1,y:0}} viewport={{once:true}}
                   className={'mt-2 rounded-2xl border p-3 text-[13px] leading-relaxed ' + (onward.fragile ? 'border-warn/30 bg-warn/[.07]' : 'border-line')}>
                   <p><b className={onward.fragile ? 'text-warn' : 'text-ok'}>{onward.fragile ? 'Tight connection.' : 'Comfortable connection.'}</b>{' '}

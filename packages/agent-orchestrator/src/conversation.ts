@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { record, restore } from '@doorfare/storage';
 import type { Entry } from '@doorfare/storage';
+import type { RecoveryPending } from './recovery.ts';
 import type { Sample } from '@doorfare/core';
 import { createContext, discardDraft, revision, saved, withSession } from './context.ts';
 import type { ToolContext } from './context.ts';
@@ -39,6 +40,8 @@ export type Conversation = Readonly<{
   used:readonly Used[]; requests:number; records:readonly TurnRecord[];
   // Every command that reached core, in order, with core's outcome (Tasks 17 and 18).
   history:readonly Entry[];
+  // Recovery options on offer after a reported delay; each is confirmed separately (decision 0014).
+  recovery:RecoveryPending|null;
 }>;
 export type Outcome = Readonly<{status:'applied'|'replayed'|'rejected'|'declined';code:string}>;
 
@@ -50,7 +53,7 @@ function hash(value:unknown) {
 }
 
 // The host re-reads current facts. A new session revision retires every earlier plan.
-function refresh(ctx:ToolContext, last:Ledger, turn:number, arrival:string|null) {
+export function refreshLedger(ctx:ToolContext, last:Ledger, turn:number, arrival:string|null) {
   const plan = recordTool(last,ctx,turn,'planJourney',{arrival});
   if (!plan.ok) return plan;
   if (!saved(plan.context)) return plan;
@@ -61,7 +64,7 @@ export function start(sample:Sample, host:Parameters<typeof createContext>[1]): 
   const ctx = createContext(sample,host);
   const first = recordTool(null,ctx,1,'planJourney',{arrival:null});
   if (!first.ok) throw new TypeError('invalid_sample');
-  return freeze({ctx:first.context,ledger:first.ledger,turn:1,arrival:null,pending:null,used:[],requests:0,records:[],history:[]});
+  return freeze({ctx:first.context,ledger:first.ledger,turn:1,arrival:null,pending:null,used:[],requests:0,records:[],history:[],recovery:null});
 }
 
 // Restart: replay the stored commands into a fresh core session, then re-read the facts.
@@ -76,7 +79,7 @@ export function resume(sample:Sample, host:Parameters<typeof createContext>[1], 
   const view = saved(first.context) ? recordTool(first.ledger,first.context,1,'readItinerary',{planHandle:first.ledger.planHandle}) : first;
   if (!view.ok) return {ok:false,code:'invalid_sample'};
   return {ok:true,value:freeze({ctx:view.context,ledger:view.ledger,turn:1,arrival:null,pending:null,
-    used:back.approvals.map(a => freeze({...a})),requests:0,records:[],history:[...history]})};
+    used:back.approvals.map(a => freeze({...a})),requests:0,records:[],history:[...history],recovery:null})};
 }
 
 type Asked = Readonly<{ok:true;value:unknown}|{ok:false;code:'provider_timeout'|'provider_error'}>;
@@ -128,7 +131,7 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
   }
 
   if (ledger.revision !== revision(ctx)) {
-    const again = refresh(ctx,ledger,turn,arrival);
+    const again = refreshLedger(ctx,ledger,turn,arrival);
     if (!again.ok) return done('internal_invariant',0);
     ctx = again.context; ledger = again.ledger;
   }
@@ -242,7 +245,7 @@ export function confirm(conv:Conversation, approval:string) {
   const history = [...conv.history,sent.entry];
   if (response.outcome === 'rejected')
     return finish(conv,'confirm',{status:'rejected',code:response.reason},{ctx:next,pending:null,used:used2,history});
-  const view = refresh(next,conv.ledger,conv.turn,conv.arrival);
+  const view = refreshLedger(next,conv.ledger,conv.turn,conv.arrival);
   if (!view.ok) return finish(conv,'confirm',{status:'applied',code:'ledger_refresh_failed'},{ctx:next,pending:null,used:used2,history});
   return finish(conv,'confirm',{status:'applied',code:'applied'},
     {ctx:view.context,ledger:view.ledger,pending:null,used:used2,history});

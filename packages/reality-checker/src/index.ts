@@ -20,3 +20,8 @@ export type { ScreenCandidate, ScreeningPolicy } from './screening.ts';
 
 export { continuationCodes, defaultDelayOffsets, defaultFragility, delayKinds, listContinuations, simulateDelays } from './delays.ts';
 export type { DelayOptions, DelayError, DelaySeries, TransferSimulation } from './delays.ts';
+
+export { proposeRecovery, recoveryCodes } from './recovery.ts';
+export type { Recovery, RecoveryError, RecoveryProposal } from './recovery.ts';
+export { progressStatus } from './progress.ts';
+export type { Progress, ProgressError, ProgressOptions, ProgressReport } from './progress.ts';

@@ -38,6 +38,27 @@ export function replace(current: Journey, change: Replacement, revision: number)
   return proposed.ok ? ok(Object.freeze({ old, proposed: proposed.value })) : proposed;
 }
 
+// Decision 0014: check every member against the current journey, substitute them all, then
+// validate the resulting journey once (order, totals). An intermediate state never counts: moving
+// the local bus later is only valid together with the walk before it. Any failing member,
+// including a locked one, rejects the whole set. The result is one journey at one new revision.
+export function replaceAll(current: Journey, changes: readonly Replacement[], revision: number):
+  Result<Readonly<{ proposed: Journey; olds: readonly Leg[] }>, CommandError> {
+  const olds: Leg[] = [];
+  for (const change of changes) {
+    const old = current.legs.find(item => item.id === change.legId);
+    if (!old) return fail('leg_not_found');
+    if (old.lock !== null) return fail('locked_leg');
+    const next = change.replacement;
+    if (next.id !== old.id) return fail('replacement_id');
+    if (!fresh(next) || JSON.stringify(next.reservation) !== JSON.stringify(old.reservation)) return fail('fresh_leg_required');
+    olds.push(old);
+  }
+  const legs = current.legs.map(item => changes.find(c => c.legId === item.id)?.replacement ?? item);
+  const proposed = checked(assemble(current.id, revision, current.plan, legs));
+  return proposed.ok ? ok(Object.freeze({ proposed: proposed.value, olds: Object.freeze(olds) })) : proposed;
+}
+
 export function execute(id: JourneyId, current: Journey | null, payload: Payload): Result<Journey, CommandError> {
   // D12 row 4 also covers create on an existing journey and edits before create.
   if (payload.expectedRevision !== (current?.revision ?? 0)) return fail('revision_conflict');
@@ -53,6 +74,15 @@ export function execute(id: JourneyId, current: Journey | null, payload: Payload
   if (payload.op === 'replaceLeg') {
     const changed = replace(current, payload, nextRevision);
     return changed.ok ? ok(changed.value.proposed) : changed;
+  }
+  if (payload.op === 'replaceLegs') {
+    const changed = replaceAll(current, payload.replacements, nextRevision);
+    return changed.ok ? ok(changed.value.proposed) : changed;
+  }
+  // Activation changes the plan state only: same legs, same locks, one new revision.
+  if (payload.op === 'activate') {
+    if (current.plan !== 'draft') return fail('plan_state');
+    return checked(assemble(current.id, nextRevision, 'active', current.legs));
   }
   const old = current.legs.find(item => item.id === payload.legId);
   if (!old) return fail('leg_not_found');

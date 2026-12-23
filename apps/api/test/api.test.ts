@@ -322,3 +322,33 @@ test('R17 R32 A11 a restart resumes a session from SQLite; a store that refuses 
   assert.deepEqual([r.status,json(r).error],[409,'store_conflict']);
   assert.equal((json(await app.handle('POST','/api/view',{id:s.id})).view as Body).revision,0);
 });
+
+test('R28 R30 R31 recovery over the API: preview writes nothing, confirm commits once, start trip is explicit',async()=>{
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules});
+  const s = json(await app.handle('POST','/api/session',{}));
+  const save = ((json(await app.handle('POST','/api/say',{id:s.id,message:'Save this journey'})).turn as Body).pending as Body);
+  await app.handle('POST','/api/confirm',{id:s.id,approval:save.approval});
+  const lock = ((json(await app.handle('POST','/api/book',{id:s.id,mode:'intercity_bus'})).turn as Body).pending as Body);
+  await app.handle('POST','/api/confirm',{id:s.id,approval:lock.approval});
+  assert.equal((await app.handle('POST','/api/recover',{id:s.id,delayMinutes:0})).status,400);
+  const small = json(await app.handle('POST','/api/recover',{id:s.id,delayMinutes:2}));
+  assert.equal((small.recovery as Body).code,'no_change_needed');
+  const late = json(await app.handle('POST','/api/recover',{id:s.id,delayMinutes:10}));
+  const options = (late.recovery as Body).options as Body[];
+  assert.deepEqual(options.map(o => o.route),['KBS-3A','KBS-3C','347-C KBS-LMG-CKBR']);
+  assert.equal((late.view as Body).revision,2);
+  // Nothing in the response carries the replacement legs or the command.
+  assert.ok(!/replacements|expectedRevision|leg:onward/.test(JSON.stringify(late)));
+  const done = json(await app.handle('POST','/api/recover/confirm',{id:s.id,approval:options[0]?.approval}));
+  assert.deepEqual([(done.outcome as Body).status,(done.view as Body).revision,((done.view as Body).recovered as Body).service],['applied',3,'KBS-3A']);
+  const progress = json(await app.handle('POST','/api/progress',{id:s.id,reports:[{legId:'leg:metro',event:'started',at:{day:'2026-12-16',seconds:'59717'}}]}));
+  assert.deepEqual([(progress.progress as Body).status,(progress.progress as Body).behind],['behind','20 minutes']);
+  assert.equal((await app.handle('POST','/api/progress',{id:s.id,reports:'here'})).status,400);
+  // From the page: leg letters and wall clocks. Leg d is the overnight bus; 04:47 next morning is 10 minutes late.
+  // The plan already moved to the 05:05 bus above, so that delay now needs no change.
+  const clocked = json(await app.handle('POST','/api/progress',{id:s.id,clocks:[{leg:'d',event:'finished',time:'04:47'}]}));
+  assert.deepEqual([(clocked.progress as Body).behind,((clocked.progress as Body).recovery as Body).code],['10 minutes','no_change_needed']);
+  assert.equal((await app.handle('POST','/api/progress',{id:s.id,clocks:[{leg:'d',event:'finished',time:'4:47'}]})).status,400);
+  const start = json(await app.handle('POST','/api/activate',{id:s.id}));
+  assert.deepEqual([(start.outcome as Body).status,(start.view as Body).active,(start.view as Body).revision],['applied',true,4]);
+});

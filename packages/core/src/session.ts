@@ -1,5 +1,5 @@
-import { execute, replace } from './actions.ts';
-import { readCommand, replacementOf } from './commands.ts';
+import { execute, replace, replaceAll } from './actions.ts';
+import { readCommand, replacementOf, replacementsOf } from './commands.ts';
 import type { CommandError } from './commands.ts';
 import { journeyTotal } from './journey.ts';
 import type { Journey } from './journey.ts';
@@ -120,4 +120,32 @@ export function preview(session: Session, input: unknown) {
     arrival: Object.freeze({ before: old.arrival, after: replacement.arrival })
   });
   return ok(Object.freeze({ baseRevision: current.revision, proposed, difference }));
+}
+
+// Decision 0014: preview a whole replacement set with zero writes. A locked member blocks the
+// set and is named, exactly as acceptance would reject it.
+export function previewReplacements(session: Session, input: unknown) {
+  if (!LocalSession.valid(session)) return fail('invalid_session');
+  if (!record(input) || !hasFields(input,'journeyId','replacements')) return fail('preview_shape');
+  const id = parseJourneyId(input.journeyId);
+  if (!id.ok) return id;
+  const set = replacementsOf(input.replacements);
+  if (!set.ok) return set;
+  const current = session.journeys.find(j => j.id === id.value);
+  if (!current) return fail('revision_conflict');
+  const lockedMember = set.value.find(c => current.legs.find(l => l.id === c.legId)?.lock);
+  if (lockedMember) return Object.freeze({ ...fail('locked_leg'), legId: lockedMember.legId, lockedAffected: true });
+  const changed = replaceAll(current, set.value, current.revision);
+  if (!changed.ok) return changed;
+  const before = journeyTotal(current);
+  if (!before.ok) return before;
+  const after = journeyTotal(changed.value.proposed);
+  if (!after.ok) return after;
+  const changes = Object.freeze(set.value.map((c, i) => Object.freeze({
+    legId: c.legId,
+    departure: Object.freeze({ before: changed.value.olds[i]?.departure?.value ?? null, after: c.replacement.departure?.value ?? null }),
+    arrival: Object.freeze({ before: changed.value.olds[i]?.arrival?.value ?? null, after: c.replacement.arrival?.value ?? null })
+  })));
+  return ok(Object.freeze({ baseRevision: current.revision, proposed: changed.value.proposed, lockedAffected: false,
+    changes, before: before.value, after: after.value }));
 }

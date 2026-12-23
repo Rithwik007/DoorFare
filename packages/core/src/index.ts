@@ -36,7 +36,7 @@ export type { Lock, LockError } from './lock.ts';
 
 export type { CommandError } from './commands.ts';
 export type { Session, Response } from './session.ts';
-export { newSession, applyCommand, preview } from './session.ts';
+export { newSession, applyCommand, preview, previewReplacements } from './session.ts';
 
 export { parseSample } from './sample.ts';
 export type { Sample, SampleError, Onward } from './sample.ts';
@@ -61,6 +61,6 @@ export type { Plan as PlanResult } from './explain.ts';
 export { sourceName, explainSources, explainConnection, explainBackup, comparePlans,
   fareEquation, arrivalError } from './explain.ts';
 export type { Explanation, ExplanationInput, ReasonCode } from './explain.ts';
-export { explainPlan, explainArrivalError, renderExplanation } from './explain.ts';
+export { explainPlan, explainArrivalError, renderExplanation, clockText } from './explain.ts';
 export type { ReplayView } from './replay-view.ts';
 export { replayView, renderReplay } from './replay-view.ts';

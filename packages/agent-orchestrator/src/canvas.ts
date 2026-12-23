@@ -41,6 +41,8 @@ export type CanvasView = Readonly<{
   fare:Readonly<{total:string|null;status:string;quality:string;unpriced:number}>;
   alternatives:readonly Readonly<{route:string;departure:string;gate:string}>[];
   conditions:readonly string[]; reportedDelaySeconds:number|null;
+  // Set after a confirmed recovery (decision 0014): the saved local bus differs from the recorded one.
+  recovered:Readonly<{service:string;departure:string;gate:string}>|null; active:boolean;
 }>;
 
 // Reviewed local display names for the pinned sample's places. Shown on this machine only;
@@ -144,6 +146,17 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
   const fareRows = d.fare?.legs ?? [];
   const primary = d.primary, planning = d.arrival.planning;
 
+  // A confirmed recovery replaced the local bus: name it from its own timetable row.
+  const routeOf = (ref:string|undefined) => ctx.sample.onward.find(o => o.identity.reference === ref)?.route ?? null;
+  const savedOnward = saved(c)?.legs.find(l => l.id === 'leg:onward');
+  const recordedOnward = ctx.recording.journey.legs.find(l => l.id === 'leg:onward');
+  const savedRef = savedOnward?.identity?.kind === 'incomplete' ? savedOnward.identity.reference : undefined;
+  const recordedRef = recordedOnward?.identity?.kind === 'incomplete' ? recordedOnward.identity.reference : undefined;
+  const endLeg = saved(c)?.legs.find(l => l.id === 'leg:walk_end');
+  const recovered = savedOnward && savedRef !== recordedRef && savedOnward.departure && endLeg?.arrival
+    ? freeze({service:routeOf(savedRef) ?? 'Local bus',departure:clock(toWire(savedOnward.departure)?.value ?? {day:'',seconds:'0'},startDay).clock,
+      gate:clock(toWire(endLeg.arrival)?.value ?? {day:'',seconds:'0'},startDay).clock}) : null;
+
   const legs = journey.legs.map((leg,i):CanvasLeg => {
     const key = String.fromCharCode(97+i);
     const later = whatIf && ['leg:walk_transfer','leg:onward','leg:walk_end'].includes(leg.id);
@@ -155,7 +168,7 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
       if (leg.id === 'leg:onward') { depart = stamp(primary?.departure,startDay,true); arrive = null; }
       if (leg.id === 'leg:walk_end') { depart = null; arrive = stamp(primary?.gate,startDay,true,'up'); }
     }
-    if (leg.id === 'leg:onward') service = primary?.route ?? null;
+    if (leg.id === 'leg:onward') service = recovered && !whatIf ? recovered.service : primary?.route ?? null;
     const f = fareRows.find(r => r.legId === leg.id);
     let fare:CanvasLeg['fare'] = null;
     if (f && f.amount) {
@@ -212,6 +225,7 @@ export function canvasView(ctx:ToolContext, options:CanvasOptions):CanvasView {
     comparison:whatIf ? view.comparison : null, journeyText:view.journey, feasibility,
     fare:freeze({total:total && total.ok ? formatAmount(total.value) : null,status:d.fare?.status ?? 'nothing_priced',
       quality:d.fare?.evidenceQuality ?? 'indicative_only',unpriced:d.fare?.unpricedCount ?? 0}),
-    alternatives, conditions:(options.conditions ?? []).map(x => String(x.kind)), reportedDelaySeconds:reported
+    alternatives, conditions:(options.conditions ?? []).map(x => String(x.kind)), reportedDelaySeconds:reported,
+    recovered, active:saved(c)?.plan === 'active'
   });
 }
