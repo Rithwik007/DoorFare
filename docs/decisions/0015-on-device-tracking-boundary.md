@@ -1,6 +1,6 @@
 # 0015 · On-device tracking boundary
 
-**Status** — Proposed on 20 December 2026. Takes effect only after Rithwik approves it. P1 records that decision. Only the Milestone 5 tracking work is gated. Task 9 and all of Milestone 2 can proceed with supplied inputs. Decision 0014 remains reserved for Task 19.
+**Status** — Accepted by Rithwik on 23 December 2026 ("Yes, build it"), as recommended below; implemented by [0032](0032-on-device-gps.md). Proposed on 20 December 2026. P1 records that decision. Only the Milestone 5 tracking work is gated. Task 9 and all of Milestone 2 can proceed with supplied inputs. Decision 0014 remains reserved for Task 19.
 
 ## Context
 

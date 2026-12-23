@@ -356,3 +356,41 @@ test('R28 R30 R31 recovery over the API: preview writes nothing, confirm commits
   const start = json(await app.handle('POST','/api/activate',{id:s.id}));
   assert.deepEqual([(start.outcome as Body).status,(start.view as Body).active,(start.view as Body).revision],['applied',true,4]);
 });
+
+test('P4 R37 GPS support: only the plan stops leave the local file, and progress takes a stop name, never a position',async()=>{
+  const at = (m:number) => [10 + m/111_195, 20].map(v => v.toFixed(6)).join(',');
+  const cal = 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231';
+  const city = (a:string,b:string,rows:string[]) => compileTimetable({'stops.txt':`stop_id,stop_name,stop_lat,stop_lon\nA,${a},${at(0)}\nB,${b},${at(9000)}`,
+    'routes.txt':'route_id,route_short_name,route_type\nR,7K,3','trips.txt':'route_id,service_id,trip_id\n'+rows.map((_,i) => 'R,ALL,t'+i).join('\n'),
+    'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n'+rows.map((r,i) => {
+      const [d,x] = r.split('-'); return `t${i},${d},${d},A,1\nt${i},${x},${x},B,2`; }).join('\n'),'calendar.txt':cal},{name:a,attribution:'synthetic',licence:'test'});
+  const o = city('Home','Board',['16:00:00-16:20:00','16:30:00-16:50:00']), d = city('Drop','Door',['04:55:00-05:19:00','05:40:00-06:05:00']);
+  if (!o.ok || !d.ok) assert.fail('fixture');
+  // A synthetic stop file: generated points, held only in this test.
+  const point = (m:number) => [10 + m/111_195, 20] as const;
+  const file = {stops:{home:{name:'Home',points:[point(0)]},board:{name:'Board',points:[point(9000)]},elsewhere:{name:'Elsewhere',points:[point(50_000)]}}};
+  let clock = '16:10';
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,timetables:{o:o.value,d:d.value},
+    stopFile:c => c === 'o' ? file : null, now:() => ({date:'2026-12-16',time:clock})});
+  const got = json(await app.handle('POST','/api/stopfile',{city:'o',names:['Home','Board']}));
+  assert.deepEqual((got.stops as Body[]).map(s => s.name),['Home','Board'],'only the requested stops, never the whole file');
+  assert.equal((await app.handle('POST','/api/stopfile',{city:'d',names:['Drop']})).status,404);
+  assert.equal((await app.handle('POST','/api/stopfile',{city:'o',names:[]})).status,400);
+  const req = {originCity:'o',destinationCity:'d',home:'Home',board:'Board',date:'2026-12-16',departTime:'17:30',reportMinutes:30,drop:'Drop',
+    arriveTime:'04:37',arriveNextDay:true,destination:'Door',alightMinutes:10,busLabel:'X',busFareRupees:null};
+  // Plan: leave Home 16:30 (arrive Board 16:50, report by 17:00). At Home at 16:10 is 20 minutes ahead.
+  const early = json(await app.handle('POST','/api/door/progress',{...req,atStop:'Home'}));
+  assert.deepEqual((early.progress as Body),{stop:'Home',side:'origin',behindMinutes:-20,text:'At Home · 20 min ahead of plan.',suggestLateMinutes:null});
+  // At the drop-off at 05:00 next morning, planned 04:37: 23 minutes late, so offer a +23 min re-plan.
+  clock = '05:00';
+  const late = json(await app.handle('POST','/api/door/progress',{...req,atStop:'Drop'}));
+  assert.deepEqual([(late.progress as Body).behindMinutes,(late.progress as Body).suggestLateMinutes],[23,23]);
+  assert.equal((await app.handle('POST','/api/door/progress',{...req,atStop:'Nowhere'})).status,422);
+  // No position field is accepted anywhere in the request: the route only reads a stop name.
+  assert.equal((await app.handle('POST','/api/door/progress',{...req,atStop:{lat:1,lon:2}})).status,400);
+});
+
+test('P4 stop files stay out of git',()=>{
+  const tracked = execFileSync('git',['ls-files'],{cwd:new URL('../../../',import.meta.url),encoding:'utf8'});
+  assert.ok(!/^data\//m.test(tracked),'nothing under data/ is tracked');
+});

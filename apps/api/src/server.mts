@@ -53,7 +53,18 @@ if (!storeOff) {
   try { mkdirSync(state, {recursive:true}); repository = openSqliteRepository(join(state, 'sessions.db')); }
   catch { process.stderr.write('store_unavailable: sessions stay in memory\n'); }
 }
-const app = createApp({memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+// Local stop files for on-device GPS matching (decision 0032): data/stops/<city>.json, git-ignored.
+// Missing file = GPS off for that city. Built with tools/build-stopfile.mts from downloaded feeds.
+const stopFiles = new Map<string, unknown>();
+const stopFile = (city: string) => {
+  if (!/^[a-z0-9_-]+$/.test(city)) return null;
+  if (!stopFiles.has(city)) {
+    const f = join(root, 'data', 'stops', city + '.json');
+    try { stopFiles.set(city, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null); } catch { stopFiles.set(city, null); }
+  }
+  return stopFiles.get(city) as ReturnType<NonNullable<Parameters<typeof createApp>[0]['stopFile']>>;
+};
+const app = createApp({stopFile, memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
   ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');

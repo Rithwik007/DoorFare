@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { api } from './api.ts';
-import type { City, DoorRequest, DoorView, MemoryState, Preferences, TripLeg, TripOption } from './api.ts';
+import type { City, DoorProgress, DoorRequest, DoorView, MemoryState, Preferences, TripLeg, TripOption } from './api.ts';
+import { watchStops } from './gps.ts';
 import type { Message } from './ask.tsx';
 import { Lock, Moon, Shield } from './icons.tsx';
 import { StopField, modeColor, modeIcon, sameStation } from './plan.tsx';
@@ -108,7 +109,12 @@ export function useDoor() {
     } finally { setBusy(false); }
   }
   const forget = () => { clearSaved(); setSaved(null); setView(null); };
-  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget,memory,remember,choose,forgetMemory};
+  // Live progress from on-device GPS: only a matched stop name reaches the server (decision 0032).
+  const [live,setLive] = useState<DoorProgress|null>(null);
+  async function locate(atStop:string) {
+    try { setLive((await api.doorProgress(request(late),atStop)).progress); } catch { /* not a stop in this plan */ }
+  }
+  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget,memory,remember,choose,forgetMemory,live,locate};
 }
 export type Door = ReturnType<typeof useDoor>;
 
@@ -294,9 +300,49 @@ export function Results({d}:{d:Door}) {
             ))}
           </div>
         </div>
+        <LiveCard d={d}/>
         <p className="flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-faint"><Shield className="mt-0.5 shrink-0 text-ok"/>
           <span>Scheduled times, not live. Departures round down, arrivals up. {view.feeds.map(x => x.attribution).join(' · ')}.</span></p>
       </aside>
+    </div>
+  );
+}
+
+// "Use my location": opt-in, foreground only, matched on this device against the plan's own stops.
+function LiveCard({d}:{d:Door}) {
+  const [status,setStatus] = useState<'off'|'loading'|'watching'|'paused'|'denied'|'unavailable'|'no_file'>('off');
+  const stopRef = useState<{stop:(() => void)|null}>(() => ({stop:null}))[0];
+  useEffect(() => () => stopRef.stop?.(),[stopRef]);
+  const v = d.view;
+  if (!v) return null;
+  async function start() {
+    if (!v) return;
+    setStatus('loading');
+    const originNames = [...v.first.legs.flatMap(l => [l.from,l.to]),v.bus.from];
+    const destNames = [v.bus.to,...v.last.legs.flatMap(l => [l.from,l.to])];
+    const fetched = await Promise.all([api.stopFile(d.origin,originNames).catch(() => null),api.stopFile(d.dest,destNames).catch(() => null)]);
+    const stops = fetched.flatMap(r => r ? r.stops : []);
+    if (!stops.length) { setStatus('no_file'); return; }
+    stopRef.stop = watchStops(stops,name => void d.locate(name),s => setStatus(s));
+  }
+  const stop = () => { stopRef.stop?.(); stopRef.stop = null; setStatus('off'); };
+  const words:Record<string,string> = {loading:'Starting…',watching:'Watching while this page is open',paused:'Paused while the page is hidden',
+    denied:'Location permission was refused',unavailable:'This browser has no location service',no_file:'Location matching is not set up on this server'};
+  return (
+    <div className="glass p-5">
+      <p className="text-sm font-medium">Where am I?</p>
+      <p className="mt-0.5 text-xs text-mute">Optional. Your position is matched on this device and never sent; only the stop name is.</p>
+      {status === 'off' || status === 'denied' || status === 'unavailable' || status === 'no_file' ? (
+        <button type="button" className="chip mt-3 !text-xs" onClick={() => void start()}>Use my location while this page is open</button>
+      ) : <button type="button" className="chip mt-3 !text-xs" onClick={stop}>Stop using location</button>}
+      {status !== 'off' ? <p className="mt-2 text-xs text-faint" aria-live="polite">{words[status]}</p> : null}
+      {d.live ? (
+        <div className="mt-3 text-sm" aria-live="polite">
+          <p>{d.live.text}</p>
+          {d.live.suggestLateMinutes ? <button type="button" className="chip mt-2 !text-xs" onClick={() => void d.plan(d.live?.suggestLateMinutes ?? 0)}>
+            Re-plan the Bengaluru part for +{d.live.suggestLateMinutes} min</button> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

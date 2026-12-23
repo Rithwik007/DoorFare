@@ -12,7 +12,10 @@ test('N02 R33 the web app requests only its own /api origin and loads no remote 
     const urls = [...text.matchAll(/https?:\/\/[^\s'"`)]+/g)].map(m => m[0]).filter(u => !u.startsWith('http://www.w3.org/'));
     assert.deepEqual(urls,[],f);
     for (const m of text.matchAll(/fetch\(([^,)]+)/g)) assert.equal(m[1],'path',f+' fetch target');
-    assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.geolocation/.test(text),f);
+    assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(text),f);
+    // Location only in gps.ts, which matches on the device and never sends a position (0015, 0032).
+    if (f !== 'gps.ts') assert.ok(!/navigator\.geolocation|watchPosition|getCurrentPosition/.test(text),f+' reads location');
+    else assert.ok(!/fetch\(|api\.|localStorage|post\(/.test(text),'gps.ts must not send or store anything');
     // Device storage only in saved.ts, under one key.
     if (f !== 'saved.ts') assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text),f+' uses device storage');
   }

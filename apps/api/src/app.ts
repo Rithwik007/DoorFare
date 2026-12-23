@@ -21,7 +21,11 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   // Experiential memory behind its port (decision 0028). Off without it: "No memory used".
   memory?:Memory; memoryLabel?:string; newOwner?:()=>string;
   // Durable command history (Tasks 17 and 18). Without it sessions end with the process.
-  repository?:Repository}>;
+  repository?:Repository;
+  // Local stop-location file per city key, for on-device GPS matching (decision 0032). Never tracked.
+  stopFile?:(city:string)=>Readonly<{stops:Readonly<Record<string,Readonly<{name:string;points:readonly (readonly [number,number])[]}>>>}>|null}>;
+const stopKey = (s:string) => s.replace(/\s*-\s*Platform.*$/i,'').replace(/\s+(twd|towards)\s+.*$/i,'').trim()
+  .toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 
 const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   if (raw === undefined) return [];
@@ -123,7 +127,18 @@ export function createApp(options:AppOptions) {
       }
       return fail(404,'not_found');
     }
-    if (path === '/api/door' || path === '/api/door/ask') {
+    if (path === '/api/stopfile') {
+      // Only the named stops of the traveller's own plan, for matching on the device. Off without a local file.
+      const city = field(body,'city'), names = field(body,'names');
+      if (typeof city !== 'string' || !Object.hasOwn(options.timetables ?? {},city)) return fail(404,'unknown_city');
+      if (!Array.isArray(names) || names.length < 1 || names.length > 40 || !names.every(n => typeof n === 'string' && n.length <= 120))
+        return fail(400,'invalid_names');
+      const file = options.stopFile?.(city) ?? null;
+      if (!file) return fail(404,'no_stop_file');
+      const stops = [...new Set(names.map(stopKey))].flatMap(k => Object.hasOwn(file.stops,k) && file.stops[k] ? [file.stops[k]] : []);
+      return {status:200,body:{stops}};
+    }
+    if (path === '/api/door' || path === '/api/door/ask' || path === '/api/door/progress') {
       // Door to door around a booked bus. Rupees to paise happens here, on the host.
       const all = options.timetables ?? {};
       const [originCity,destinationCity] = ['originCity','destinationCity'].map(k => field(body,k));
@@ -169,6 +184,27 @@ export function createApp(options:AppOptions) {
         const r = planDoorToDoor(origin,destination,{...input,busFarePaise,walk} as Parameters<typeof planDoorToDoor>[2]);
         const now = (options.now ?? istNow)();
         if (!r.ok) return {status:422,body:{error:r.code}};
+        if (path === '/api/door/progress') {
+          // A stop name the device matched (never a position). Compare with the plan on the host clock.
+          const at = field(body,'atStop');
+          if (typeof at !== 'string' || at.length > 120) return fail(400,'invalid_stop');
+          const v = r.value, key = stopKey(at);
+          type Visit = {name:string;time:string;side:'origin'|'destination'};
+          const visits:Visit[] = [];
+          for (const l of v.first.legs) visits.push({name:l.from,time:l.depart.display,side:'origin'},{name:l.to,time:l.arrive.display,side:'origin'});
+          visits.push({name:v.bus.from,time:v.reportBy,side:'origin'},{name:v.bus.to,time:v.bus.arrive,side:'destination'});
+          for (const l of v.last.legs) visits.push({name:l.from,time:l.depart.display,side:'destination'},{name:l.to,time:l.arrive.display,side:'destination'});
+          const hit = visits.find(x => stopKey(x.name) === key);
+          if (!hit) return {status:422,body:{error:'stop_not_in_plan'}};
+          const minutes = (t:string) => { const m = /^(\d{2}):(\d{2})/.exec(t); return m ? Number(m[1])*60+Number(m[2]) : null; };
+          const planned = minutes(hit.time), clock = minutes((options.now ?? istNow)().time);
+          if (planned === null || clock === null) return fail(500,'internal_invariant');
+          // Signed difference on a 24-hour clock, taken within twelve hours either way.
+          const behind = ((clock - planned + 720) % 1440 + 1440) % 1440 - 720;
+          const text = 'At '+hit.name+' · '+(Math.abs(behind) <= 1 ? 'on plan.' : Math.abs(behind)+' min '+(behind > 0 ? 'behind plan.' : 'ahead of plan.'));
+          return {status:200,body:{progress:{stop:hit.name,side:hit.side,behindMinutes:behind,text,
+            suggestLateMinutes:hit.side === 'destination' && behind > 1 ? Math.min(600,behind) : null}}};
+        }
         const answer = intent ? {text:answerDoor(r.value,intent),intent:intent.intent,source:intentSource,lateMinutes:late} : null;
         return {status:200,body:{door:r.value,plannedAt:now.date+' '+now.time,answer}};
       } catch { return fail(500,'internal_invariant'); }

@@ -23,11 +23,15 @@ async function post<T>(path:string, body:object):Promise<T> {
 export type DoorRequest = Readonly<{originCity:string;destinationCity:string;home:string;board:string;date:string;departTime:string;
   reportMinutes:number;drop:string;arriveTime:string;arriveNextDay:boolean;destination:string;alightMinutes:number;busLabel:string;
   busFareRupees:number|null;lateMinutes:number;walk:'standard'|'slower'}>;
+export type StopPoints = Readonly<{name:string;points:readonly (readonly [number,number])[]}>;
+export type DoorProgress = Readonly<{stop:string;side:'origin'|'destination';behindMinutes:number;text:string;suggestLateMinutes:number|null}>;
 export type City = Readonly<{key:string;name:string;attribution:string;licence:string;validFrom:string;validTo:string}>;
 export type Preferences = Readonly<{transfer_buffer?:'standard'|'extra';walking_speed?:'standard'|'slower'}>;
 export type MemoryState = Readonly<{source:'local'|'hindsight'|'off';consent:boolean;used:boolean;note:string;preferences:Preferences}>;
 export type ClockReport = Readonly<{leg:string;event:'started'|'finished';time:string}>;
 export const api = {
+  stopFile:(city:string,names:readonly string[]) => post<{stops:StopPoints[]}>('/api/stopfile',{city,names}),
+  doorProgress:(r:DoorRequest,atStop:string) => post<{progress:DoorProgress}>('/api/door/progress',{...r,atStop}),
   memoryOwner:() => post<{owner:string}>('/api/memory/owner',{}),
   memory:(owner:string) => post<MemoryState>('/api/memory',{owner}),
   memoryConsent:(owner:string,on:boolean) => post<MemoryState>('/api/memory/consent',{owner,on}),
