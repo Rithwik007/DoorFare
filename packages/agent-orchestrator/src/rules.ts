@@ -95,6 +95,22 @@ function decide(p:Payload):Readonly<{steps:(p:Payload)=>Step[];reply:Reply;next?
   const extra = conditions.length ? {conditions} : {};
   const time = typedTime(text);
   const scenario = p.facts.some(f => f.label === 'planning arrival' && f.provenance === 'scenario');
+  // Host tools: memory and re-planning (decision 0031).
+  if (/\b(what do you (remember|know)|my preferences|remembered|in memory)\b/.test(text))
+    return {steps:() => [{kind:'call',tool:'readPreferences'}],reply:summary};
+  if (/\b(remember|prefer|always|usually)\b/.test(text)) {
+    const walking = /\b(walk|walking|walker|pace)\b/.test(text) || /\bslow/.test(text);
+    const value = /\bslow/.test(text) ? 'slower' : /\b(extra|more time|buffer|early|earlier)\b/.test(text) ? 'extra' : 'standard';
+    return {steps:() => [{kind:'call',tool:'writePreference',key:walking ? 'walking_speed' : 'transfer_buffer',value}],reply:summary};
+  }
+  const ordinal = /\boption\s*([1-3])\b/.exec(text) ?? /\b(first|second|third)\s+(?:option|one|bus)\b/.exec(text);
+  if (ordinal) {
+    const option = ({first:1,second:2,third:3} as Record<string,number>)[ordinal[1] ?? ''] ?? Number(ordinal[1]);
+    return {steps:() => [{kind:'call',tool:'acceptReplan',option}],reply:summary};
+  }
+  const lateBy = /(?<!\d)(\d{1,3})\s*(?:min|mins|minutes)\b/.exec(text);
+  if (lateBy && /\b(delay|delayed|late|stuck|traffic|running)\b/.test(text) && Number(lateBy[1]) >= 1 && Number(lateBy[1]) <= 360)
+    return {steps:() => [{kind:'call',tool:'replanUnlocked',delayMinutes:Number(lateBy[1])}],reply:summary};
   if (time) return {steps:() => [{kind:'call',tool:'planJourney',arrival:time}],reply:withBackup};
   if (/\b(recorded|original|reset|back|normal|undo)\b/.test(text) && scenario)
     return {steps:() => [{kind:'call',tool:'planJourney',arrival:null}],reply:summary};

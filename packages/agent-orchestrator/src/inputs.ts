@@ -62,7 +62,16 @@ export const inputSchemas = Object.freeze({
 });
 export type ToolName = keyof typeof inputSchemas;
 export type Args<N extends ToolName> = z.output<typeof inputSchemas[N]>;
+// Host tools (decisions 0014, 0028, 0031): run by the conversation host, not by callTool, because
+// they need host state (the saved trip's recovery options, the traveller's memory). The model may
+// choose them; every value they show comes from core and the checker, never from the model.
 export const pending = Object.freeze(['replanUnlocked','acceptReplan','readPreferences','writePreference'] as const);
+export const hostToolList = freeze([
+  {name:'replanUnlocked',description:'Re-plan the city bus and walks after the overnight bus is late by the minutes the traveller typed. Preview only; the booked bus never moves.'},
+  {name:'acceptReplan',description:'Present one re-plan option (1 to 3) for the traveller to confirm. Never applies it.'},
+  {name:'readPreferences',description:'Read the remembered buffer and walking-pace labels, if memory is on.'},
+  {name:'writePreference',description:'Propose remembering one label the traveller stated: transfer_buffer standard or extra, walking_speed standard or slower. The traveller confirms.'}
+]);
 const descriptions = {
   planJourney:'Plan the retained trip with a local arrival edit or null for recorded evidence.',
   explain:'Return the exact local explanations for a plan.',

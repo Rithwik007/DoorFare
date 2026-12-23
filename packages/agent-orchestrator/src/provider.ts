@@ -17,6 +17,11 @@ export const proposalSchema = z.union([
   z.strictObject({kind:z.literal('call'),tool:z.enum(['explain','readItinerary','createJourney'])}),
   z.strictObject({kind:z.literal('call'),tool:z.enum(['checkFeasibility','simulateDelays','listAlternatives']),conditions}),
   z.strictObject({kind:z.literal('call'),tool:z.literal('lockLeg'),leg:z.string().regex(/^leg_[a-z]{1,4}$/)}),
+  z.strictObject({kind:z.literal('call'),tool:z.literal('replanUnlocked'),delayMinutes:z.int().min(1).max(360)}),
+  z.strictObject({kind:z.literal('call'),tool:z.literal('acceptReplan'),option:z.int().min(1).max(3)}),
+  z.strictObject({kind:z.literal('call'),tool:z.literal('readPreferences')}),
+  z.strictObject({kind:z.literal('call'),tool:z.literal('writePreference'),key:z.enum(['transfer_buffer','walking_speed']),
+    value:z.enum(['standard','extra','slower'])}),
   z.strictObject({kind:z.literal('reply'),template:z.string().max(4096)})
 ]);
 export type Proposal = z.output<typeof proposalSchema>;

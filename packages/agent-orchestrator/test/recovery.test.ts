@@ -118,3 +118,41 @@ test('A12 R35 progress reports: behind before the bus is a risk only; a late arr
   assert.deepEqual(checkProgress(start(sample,host),[]),{ok:false,code:'nothing_saved'});
   assert.deepEqual(checkProgress(c,[r('nowhere','started',1)]),{ok:false,code:'unknown_leg'});
 });
+
+test('0031 the central agent re-plans, offers one option, reads and proposes preferences, all as host tools',async()=>{
+  const c = await savedAndLocked();
+  // "running 10 min late" → replanUnlocked(10): the same three options as the re-plan panel, nothing written.
+  const late = await say(c,'My bus is running 10 min late',localRules());
+  assert.equal(late.turn.stop,'confirmation_needed');
+  assert.deepEqual(late.turn.recovery?.options.map(o => o.route),['KBS-3A','KBS-3C','347-C KBS-LMG-CKBR']);
+  assert.match(late.turn.text,/Option 2: KBS-3C at 05:10, at the gate by 05:37:01\./);
+  assert.equal(rev(late.conversation),2);
+  // "take option 2" → acceptReplan(2): shown alone for the traveller to confirm; still nothing written.
+  const pick = await say(late.conversation,'ok take option 2',localRules());
+  assert.deepEqual([pick.turn.stop,pick.turn.recovery?.options.map(o => o.route),rev(pick.conversation)],['confirmation_needed',['KBS-3C'],2]);
+  const approval = pick.turn.recovery?.options[0]?.approval;
+  assert.ok(approval);
+  // Only the traveller's tap applies it.
+  const done = acceptRecovery(pick.conversation,approval);
+  assert.deepEqual([done.outcome.status,rev(done.conversation)],['applied',3]);
+  // Nothing on offer: choosing an option is a closed tool error, not a guess.
+  assert.equal((await say(start(sample,host),'take option 1',localRules())).turn.stop,'tool_error:no_recovery_on_offer');
+});
+
+test('0031 host tools refuse numbers and preferences the traveller did not state',async()=>{
+  const {scriptedProvider} = await import('../src/index.ts');
+  const c = await savedAndLocked();
+  // The model invents 25 minutes; the message says 10.
+  const invented = await say(c,'bus is 10 min late',scriptedProvider([{reply:() => ({kind:'call',tool:'replanUnlocked',delayMinutes:25})}]));
+  assert.equal(invented.turn.stop,'delay_not_in_message');
+  // The model proposes "extra buffers" for a message about walking slowly.
+  const wrong = await say(c,'remember that I walk slowly',scriptedProvider([{reply:() => ({kind:'call',tool:'writePreference',key:'transfer_buffer',value:'extra'})}]));
+  assert.equal(wrong.turn.stop,'preference_not_stated');
+  const right = await say(c,'remember that I walk slowly',localRules());
+  assert.deepEqual([right.turn.stop,right.turn.preference],['confirmation_needed',{key:'walking_speed',value:'slower'}]);
+  // Reading memory: only labels, and "No memory used" when there is none.
+  const none = await say(c,'what do you remember about me?',localRules());
+  assert.equal(none.turn.text,'No memory used. Nothing is remembered for you.');
+  const some = await say(c,'what do you remember about me?',localRules(),{memory:{used:true,preferences:{walking_speed:'slower',transfer_buffer:'extra'}}});
+  assert.equal(some.turn.text,'From memory: you prefer a slower walking pace and extra time at both ends.');
+});

@@ -17,6 +17,9 @@ export const instructions = [
   '{"kind":"call","tool":"checkFeasibility" | "simulateDelays" | "listAlternatives","conditions":[...]}  (conditions optional:',
   ' {"kind":"luggage","label":"carried"}, {"kind":"weather","label":"rain"|"heat"|"dry"}, {"kind":"late_night","enabled":true})',
   '{"kind":"call","tool":"lockLeg","leg":"leg_x"}  (leg alias from a fact labelled "travel mode · ...")',
+  '{"kind":"call","tool":"replanUnlocked","delayMinutes":N}  (the overnight bus is late by N minutes, exactly as the traveller typed)',
+  '{"kind":"call","tool":"acceptReplan","option":1|2|3}  (the traveller picked a re-plan option; they still confirm it)',
+  '{"kind":"call","tool":"readPreferences"} or {"kind":"call","tool":"writePreference","key":"transfer_buffer"|"walking_speed","value":"standard"|"extra"|"slower"}',
   '{"kind":"reply","template":"..."}',
   'Call a tool when the facts you need are missing. Then reply. In a reply template write every value as a slot {{fN}}',
   'using the fact id whose label matches; separate slots with spaces or punctuation. Use only these words: '+

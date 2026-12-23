@@ -331,6 +331,10 @@ test('R28 R30 R31 recovery over the API: preview writes nothing, confirm commits
   const lock = ((json(await app.handle('POST','/api/book',{id:s.id,mode:'intercity_bus'})).turn as Body).pending as Body);
   await app.handle('POST','/api/confirm',{id:s.id,approval:lock.approval});
   assert.equal((await app.handle('POST','/api/recover',{id:s.id,delayMinutes:0})).status,400);
+  // The chat agent reaches the same re-plan through its host tool, and the panel's confirm accepts its options.
+  const chat = json(await app.handle('POST','/api/say',{id:s.id,message:'my bus is running 10 min late'}));
+  assert.deepEqual([(chat.turn as Body).stop,(chat.turn as Body).tools,(((chat.turn as Body).recovery as Body).options as Body[]).length],
+    ['confirmation_needed',['replanUnlocked'],3]);
   const small = json(await app.handle('POST','/api/recover',{id:s.id,delayMinutes:2}));
   assert.equal((small.recovery as Body).code,'no_change_needed');
   const late = json(await app.handle('POST','/api/recover',{id:s.id,delayMinutes:10}));

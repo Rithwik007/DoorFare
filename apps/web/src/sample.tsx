@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.ts';
-import { loadSession, storeSession } from './saved.ts';
+import { loadOwner, loadSession, storeOwner, storeSession } from './saved.ts';
 import type { CanvasLeg, CanvasView, Condition, Pending } from './api.ts';
 import { AskDock, ConfirmSheet } from './ask.tsx';
 import type { Message } from './ask.tsx';
@@ -27,6 +27,19 @@ export function SampleNight() {
   const [delay,setDelay] = useState<number|null>(null);
   const [recovery,setRecovery] = useState<RecoveryView|null>(null);
   const [progress,setProgress] = useState<ProgressView|null>(null);
+  const [preference,setPreference] = useState<Readonly<{key:'transfer_buffer'|'walking_speed';value:string}>|null>(null);
+  async function rememberPreference() {
+    const p = preference;
+    if (!p) return;
+    setPreference(null);
+    const ok = await run(async () => {
+      let owner = loadOwner();
+      if (!owner) { owner = (await api.memoryOwner()).owner; storeOwner(owner); }
+      await api.memoryConsent(owner,true);
+      return api.memorySet(owner,p.key,p.value);
+    });
+    push({role:'event',text:ok ? 'Remembered on this server. Forget it any time under More options.' : 'Memory is off on this server, so nothing was stored.'});
+  }
   const next = useRef(1);
   const push = useCallback((m:Omit<Message,'id'>) => setMessages(ms => [...ms,{...m,id:next.current++}]),[]);
 
@@ -48,11 +61,14 @@ export function SampleNight() {
   async function send(text:string) {
     if (!session) return;
     push({role:'you',text});
-    const r = await run(() => api.say(session,text));
+    const r = await run(() => api.say(session,text,loadOwner()));
     if (!r) return;
     setView(r.view);
     push({role:'doorfare',text:r.turn.text,label:r.turn.label,stop:r.turn.stop});
     if (r.turn.pending) setPending({p:r.turn.pending,text:r.turn.text});
+    // Host tools: re-plan options appear in the re-plan panel; a preference waits for a tap.
+    if (r.turn.recovery) { setRecovery(r.turn.recovery); document.getElementById('replan')?.scrollIntoView({behavior:'smooth',block:'start'}); }
+    setPreference(r.turn.preference ?? null);
   }
   async function book(leg:CanvasLeg) {
     if (!session || leg.mode === 'walk' || leg.mode === 'personal_lift') return;
@@ -139,6 +155,13 @@ export function SampleNight() {
           <p className="pt-2 text-center text-[11px] text-faint">{view.banner}. No live tracking, bookings or seat availability.</p>
         </motion.main>
       ) : !error ? <div className="grid h-[50vh] place-items-center"><span className="serif animate-pulse text-3xl text-mute">Loading the sample…</span></div> : null}
+      {preference ? (
+        <div className="glass fixed inset-x-4 bottom-28 z-40 mx-auto flex max-w-[44rem] flex-wrap items-center gap-3 px-5 py-3 text-sm" role="dialog" aria-label="Remember a preference">
+          <span className="flex-1">Remember this preference on this server?</span>
+          <button type="button" className="rounded-full bg-ember px-4 py-1.5 font-semibold text-[#1b0f0a]" onClick={() => void rememberPreference()}>Remember</button>
+          <button type="button" className="chip" onClick={() => setPreference(null)}>Not now</button>
+        </div>
+      ) : null}
       <AskDock messages={messages} busy={busy} provider={provider} onSend={m => void send(m)}/>
       <ConfirmSheet pending={pending} onConfirm={() => void decide(true)} onDecline={() => void decide(false)}/>
     </div>

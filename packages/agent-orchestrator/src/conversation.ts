@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { record, restore } from '@doorfare/storage';
 import type { Entry } from '@doorfare/storage';
-import type { RecoveryPending } from './recovery.ts';
+import { previewRecovery } from './recovery.ts';
+import type { RecoveryPending, RecoveryView } from './recovery.ts';
+import { validPreference } from './memory.ts';
+import type { PreferenceKey, Preferences } from './memory.ts';
 import type { Sample } from '@doorfare/core';
 import { createContext, discardDraft, revision, saved, withSession } from './context.ts';
 import type { ToolContext } from './context.ts';
@@ -31,6 +34,8 @@ export type Pending = Readonly<{
 export type TurnResult = Readonly<{
   turn:number; stop:string; text:string; label:'recorded'|'what-if'; iterations:number;
   calls:readonly Call[]; pending:Pending|null;
+  // Host tools: re-plan options to confirm, or one preference the traveller may choose to remember.
+  recovery:RecoveryView|null; preference:Readonly<{key:PreferenceKey;value:string}>|null;
 }>;
 // Codes only. No message text, prompt, handle or provider payload is retained.
 export type TurnRecord = Readonly<{turn:number;kind:'say'|'confirm'|'decline';stop:string;iterations:number;calls:readonly Call[]}>;
@@ -106,7 +111,15 @@ function factText(l:Ledger, field:string) {
   return f.rendered;
 }
 
-type Options = Readonly<{timeoutMs?:number;maxIterations?:number}>;
+type Options = Readonly<{timeoutMs?:number;maxIterations?:number;
+  // What memory holds for this traveller, read by the host before the turn (decision 0028).
+  memory?:Readonly<{used:boolean;preferences:Preferences}>|null}>;
+const preferenceWords:Readonly<Record<string,string>> = freeze({'transfer_buffer standard':'the standard buffers',
+  'transfer_buffer extra':'extra time at both ends','walking_speed standard':'a standard walking pace','walking_speed slower':'a slower walking pace'});
+// A preference the model proposes must be one the traveller actually stated in this message.
+const statedIn:Readonly<Record<string,RegExp>> = freeze({'transfer_buffer standard':/\b(standard|normal|usual)\b/,
+  'transfer_buffer extra':/\b(extra|more time|buffer|early|earlier)\b/,'walking_speed standard':/\b(standard|normal|usual)\b/,
+  'walking_speed slower':/\b(slow|slower|slowly)\b/});
 const request = (message:string,provider:Provider) => ({message,policy:'slots_v1' as const,provider:provider.id,
   enabled:true as const,providerApproved:true as const,fieldsApproved:true as const,permission:true as const});
 
@@ -116,6 +129,7 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
   const turn = conv.turn+1;
   let ctx = discardDraft(conv.ctx), ledger = conv.ledger, arrival = conv.arrival, pending:Pending|null = null;
   let requests = conv.requests;
+  let recovery:RecoveryView|null = null, preference:TurnResult['preference'] = null, held = conv.recovery;
   const calls:Call[] = [];
   const seen = new Set<string>();
   const typed = typedTimes(message);
@@ -123,9 +137,9 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
   function done(stop:string, iterations:number, text?:string):
     Readonly<{conversation:Conversation;turn:TurnResult}> {
     const result:TurnResult = freeze({turn,stop,text:text ?? ledger.fallback,label:ledger.fallbackLabel,
-      iterations,calls:[...calls],pending});
+      iterations,calls:[...calls],pending,recovery,preference});
     const record:TurnRecord = freeze({turn,kind:'say' as const,stop,iterations,calls:[...calls]});
-    const conversation:Conversation = freeze({...conv,ctx,ledger,turn,arrival,pending,requests,
+    const conversation:Conversation = freeze({...conv,ctx,ledger,turn,arrival,pending,requests,recovery:held,
       records:[...conv.records,record]});
     return freeze({conversation,turn:result});
   }
@@ -150,6 +164,38 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
     const signature = JSON.stringify(proposal);
     if (seen.has(signature)) return done('repeated_call',i);
     seen.add(signature);
+    // Host tools. Their replies are fixed sentences filled by core and checker values.
+    if (proposal.tool === 'replanUnlocked') {
+      calls.push(freeze({tool:'replanUnlocked',code:null}));
+      if (!new RegExp('(?<!\\d)'+proposal.delayMinutes+'(?!\\d)').test(message)) return done('delay_not_in_message',i);
+      const r = previewRecovery(freeze({...conv,ctx,ledger,turn}),proposal.delayMinutes);
+      if (!r.ok) return done('tool_error:'+r.code,i);
+      held = r.conversation.recovery; recovery = r.view;
+      const options = r.view.options.map((o,n) => 'Option '+(n+1)+': '+o.route+' at '+o.departure+', at the gate by '+o.gate+'.').join(' ');
+      return r.view.options.length ? done('confirmation_needed',i,r.view.text+' '+options) : done('replied',i,r.view.text);
+    }
+    if (proposal.tool === 'acceptReplan') {
+      calls.push(freeze({tool:'acceptReplan',code:null}));
+      const chosen = held?.held[proposal.option-1];
+      if (!held || !chosen) return done('tool_error:no_recovery_on_offer',i);
+      const option = held.view.options.find(o => o.approval === chosen.approval);
+      recovery = option ? freeze({...held.view,options:[option]}) : null;
+      return done('confirmation_needed',i,'Option '+proposal.option+' is ready. Tap “Switch to this bus” to confirm; nothing changes until you do.');
+    }
+    if (proposal.tool === 'readPreferences') {
+      calls.push(freeze({tool:'readPreferences',code:null}));
+      const m = options.memory;
+      if (!m || !m.used) return done('replied',i,'No memory used. Nothing is remembered for you.');
+      const parts = Object.entries(m.preferences).map(([k,v]) => preferenceWords[k+' '+v]).filter(Boolean);
+      return done('replied',i,parts.length ? 'From memory: you prefer '+parts.join(' and ')+'.' : 'No memory used. Nothing is remembered for you.');
+    }
+    if (proposal.tool === 'writePreference') {
+      calls.push(freeze({tool:'writePreference',code:null}));
+      const k = proposal.key+' '+proposal.value;
+      if (!validPreference(proposal.key,proposal.value) || !statedIn[k]?.test(message.toLowerCase())) return done('preference_not_stated',i);
+      preference = freeze({key:proposal.key,value:proposal.value});
+      return done('confirmation_needed',i,'Remember that you prefer '+preferenceWords[k]+'? Only this label is stored, and only if memory is on. You can forget it any time.');
+    }
     const tool:ToolName = proposal.tool;
     // Only the host binds handles, request IDs, revisions and thresholds.
     const args:Record<string,unknown> = tool === 'planJourney' ? {} : {planHandle:ledger.planHandle};

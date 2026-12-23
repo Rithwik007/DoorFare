@@ -24,7 +24,7 @@ export type RecoveryView = Readonly<{
   delay:string; readyAt:string|null; slack:string|null; options:readonly RecoveryOption[]; text:string;
 }>;
 type Held = Readonly<{approval:string; baseRevision:number; content:string; delayMinutes:number; command:unknown}>;
-export type RecoveryPending = Readonly<{held:readonly Held[]}>;
+export type RecoveryPending = Readonly<{held:readonly Held[]; view:RecoveryView}>;
 
 const hash = (v:unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const words = (s:string) => { const p = parseSeconds(s.replace(/^-/,'')); return p.ok ? durationText(p.value) : 'unknown'; };
@@ -70,9 +70,10 @@ export function previewRecovery(conv:Conversation, delayMinutes:number):
       later:words(p.gateDelaySeconds),fare:fare.ok ? formatAmount(fare.value) : 'Unknown'}));
   }
   const first = options[0];
-  return {ok:true,conversation:freeze({...conv,recovery:freeze({held})}),view:view(conv,'proposals',delayMinutes,{readyAt:at(v.arrival),
+  const shown = view(conv,'proposals',delayMinutes,{readyAt:at(v.arrival),
     options,text:first ? 'Your local bus will have gone. Best option: '+first.route+' at '+first.departure+', at the gate by '+first.gate+
-      ' ('+first.later+' later). Your booked bus stays exactly as it is. Nothing changes until you confirm.' : 'No option passed the checks. Nothing was changed.'})};
+      ' ('+first.later+' later). Your booked bus stays exactly as it is. Nothing changes until you confirm.' : 'No option passed the checks. Nothing was changed.'});
+  return {ok:true,conversation:freeze({...conv,recovery:freeze({held,view:shown})}),view:shown};
 }
 
 function done(conv:Conversation, outcome:Outcome, patch:Partial<Conversation>) {

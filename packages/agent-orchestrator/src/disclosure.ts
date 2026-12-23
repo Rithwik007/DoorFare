@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { catalogue, freeze, sets } from './inputs.ts';
+import { catalogue, freeze, hostToolList, sets } from './inputs.ts';
 import { original, registry } from './ledger.ts';
 import type { Fact, Ledger } from './ledger.ts';
 
@@ -27,7 +27,7 @@ const fact=z.strictObject({
 });
 // Only action selection is exposed. Host-only schemas contain handles, private
 // reference patterns and authority-bearing fields, including request IDs.
-const tools=freeze(catalogue.map(({name,description})=>({name,description})));
+const tools=freeze([...catalogue.map(({name,description})=>({name,description})),...hostToolList.map(t=>({...t}))]);
 const payloadSchema=z.strictObject({
   system:z.literal(system),message:request.shape.message,
   facts:z.array(fact).max(192),reasonCodes:z.array(reason).max(96),

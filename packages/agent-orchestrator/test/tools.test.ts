@@ -192,8 +192,9 @@ test('R34 malformed, unknown, foreign and cross-session handles cannot resolve o
   for (const fact of ['coordinates','latitude','seatAvailability','booking','corridor','date','mode','liveFare'])
     bad(ctx,'planJourney',{arrival:null,[fact]:'unsupported'},'unsupported_request');
   bad(ctx,'planJourney',{arrival:'24:00'},'invalid_input');
+  // Host tools run in the conversation host (0031), never through callTool.
   for (const name of pending) assert.deepEqual(callTool(ctx,name,{}).result,
-    {ok:false,tool:name,code:'not_available_yet',field:'tool'});
+    {ok:false,tool:name,code:'host_only',field:'tool'});
   assert.deepEqual(callTool(ctx,'bookTicket',{}).result,
     {ok:false,tool:'unknown',code:'unsupported_request',field:'tool'});
 });

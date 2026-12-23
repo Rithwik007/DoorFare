@@ -20,7 +20,7 @@ export { outputSchemas } from './outputs.ts';
 
 export const failureCodes = Object.freeze([
   'invalid_input','unknown_handle','malformed_handle','wrong_owner','unsupported_request',
-  'scenario_not_committable','stale_revision','not_available_yet','internal_invariant'
+  'scenario_not_committable','stale_revision','not_available_yet','host_only','internal_invariant'
 ] as const);
 // Keep the schema and the name together so TypeScript narrows every handler's arguments.
 function tagged<N extends ToolName>(name:N) {
@@ -67,7 +67,7 @@ export function callTool(ctx:ToolContext, name:unknown, input:unknown): Readonly
   function fail(code:Failure['code'],field:string) {
     return Object.freeze({context:ctx,result:freeze(failure.parse({ok:false,tool,code,field}))});
   }
-  if (!isTool(tool)) return fail(tool === 'unknown' ? 'unsupported_request' : 'not_available_yet','tool');
+  if (!isTool(tool)) return fail(tool === 'unknown' ? 'unsupported_request' : 'host_only','tool');
   const active = tool;
   function success(data:unknown, codes:readonly string[], context = ctx) {
     const schema = z.strictObject({ok:z.literal(true),tool:z.literal(active),data:outputSchemas[active],reasonCodes:reasons});

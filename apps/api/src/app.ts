@@ -215,11 +215,15 @@ export function createApp(options:AppOptions) {
         case '/api/say': {
           const message = field(body,'message');
           if (typeof message !== 'string' || !message.trim() || message.length > 2000) return fail(400,'invalid_message');
-          const r = await say(entry.conv,message,options.provider(),options.timeoutMs ? {timeoutMs:options.timeoutMs} : {});
+          // Memory labels for the readPreferences tool, only for an owner who switched memory on.
+          const owner = field(body,'owner');
+          const remembered = options.memory && validOwner(owner) ? await options.memory.read(owner) : null;
+          const r = await say(entry.conv,message,options.provider(),{...(options.timeoutMs ? {timeoutMs:options.timeoutMs} : {}),
+            memory:remembered ? {used:remembered.used,preferences:remembered.preferences} : null});
           entry.conv = r.conversation;
           const t = r.turn, p = t.pending;
           return {status:200,body:{turn:{stop:t.stop,text:t.text,label:t.label,iterations:t.iterations,
-            tools:t.calls.map(c => c.tool),
+            tools:t.calls.map(c => c.tool),recovery:t.recovery,preference:t.preference,
             pending:p && {approval:p.approval,operation:p.operation,score:p.score,verdict:p.verdict,
               lockedBefore:p.lockedBefore,lockedAfter:p.lockedAfter}},view:view(entry)}};
         }
