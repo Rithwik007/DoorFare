@@ -36,10 +36,11 @@ One late evening only. Daytime and other days are not measured.
 3. **Asked only while someone is looking.** One shared request per network, at most every 20 seconds (the publisher asks for 15 to 30). The page asks every 30 seconds while a plan is open, the tab is visible and the trip is near. `DOORFARE_LIVE=off` turns it off.
 4. **What is called live.** The feed must be under 5 minutes old and the bus heard within 15 minutes. Otherwise the page says there is no recent signal and shows scheduled times.
 5. **Words instead of false precision.** "Due now" is never shown as a time. A bus not yet past your stop after its time is "at least N min late". Forecast times say "about", with advice to be there early. No departure is shown before the published time.
-6. **Doubts are shown as doubts.** A bus reported past your stop over ten minutes before it is due, or a TGSRTC bus matched more than 30 minutes late, reads "Tracker does not fit the timetable".
-7. **Connections.** When a live time is involved, the page says if the next connection would be missed or is under ten minutes. Nothing is re-planned by itself.
-8. **Panel fix.** The planned service is always listed and highlighted at the stops in the plan, also when a train calls at two stations of one town.
-9. **Typed names.** A place typed but not picked takes the first match, and the list says whether an entry is a whole town, a railway station or one stop.
+6. **Stuck trackers.** Of 708 APSRTC buses at least ten minutes overdue at their next stop, 16 to 20% still showed the same next stop 20 minutes later, nearly all of them still sending. The rest moved on or left the feed. When a bus is 20 minutes or more overdue at its next stop, the page says it may be closer than shown or have left already.
+7. **Doubts are shown as doubts.** A bus reported past your stop over ten minutes before it is due, or a TGSRTC bus matched more than 30 minutes late, reads "Tracker does not fit the timetable".
+8. **Connections.** When a live time is involved, the page says if the next connection would be missed or is under ten minutes. Nothing is re-planned by itself.
+9. **Panel fix.** The planned service is always listed and highlighted at the stops in the plan, also when a train calls at two stations of one town.
+10. **Typed names.** A place typed but not picked takes the first match, and the list says whether an entry is a whole town, a railway station or one stop.
 
 ## End-to-end check of the states built so far
 

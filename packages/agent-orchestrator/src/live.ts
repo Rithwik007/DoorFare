@@ -85,12 +85,16 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
     // A bus does not leave a stop before its published time.
     const leaves = boardAt === null ? null : Math.max(boardAt,departAt), late = leaves === null ? null : Math.max(0,Math.round((leaves-departAt)/60));
     // With no forecast, a bus last heard short of your stop after its time is late by at least that much.
+    // About one overdue tracker in six stays on the same stop for 20 minutes while still sending
+    // (decision 0039), so a long overdue next stop is a warning that the bus may be further along.
+    const nextDue = midnight+(trip.stops[at]?.arrive ?? 0), overdue = next.time <= feed.at+5 && u.seen-nextDue >= 1200;
     const starts = at === 0 && ref.board === 0;
     const atLeast = late === null && at <= ref.board ? Math.floor((u.seen-departAt)/60) : 0;
     known.push({leg:freeze({state:'live' as const,
       headline:atLeast >= 5 ? 'At least '+words(atLeast)+'late' : late === null ? (at === ref.board ? 'Due at '+name(ref.board)+' now' : 'On its way') : late < 3 ? starts ? 'Not left yet' : 'On time' : words(late)+'late',
-      detail:starts ? 'The bus starts here and its tracker is on.' : at === ref.board ? (late === null ? 'The source gives no exact time for this stop.' : 'It is on the way to your stop now.') : nextStop ? 'Next stop: '+nextStop+', '+(ref.board-at)+' before yours.' : null,
-      tone:(late ?? atLeast) >= 10 ? 'warn' as const : 'ok' as const,depart:leaves === null ? null : clock(leaves,'down'),arrive:alightAt === null ? null : clock(alightAt,'up'),late,nextStop,seen}),
+      detail:overdue ? at === ref.board ? 'It may have left already: trackers sometimes stick. Check with the bus station.'
+        : 'It is long overdue at '+(nextStop ?? 'its next stop')+', '+(ref.board-at)+' before yours. Trackers sometimes stick, so it may be closer than this.' : starts ? 'The bus starts here and its tracker is on.' : at === ref.board ? (late === null ? 'The source gives no exact time for this stop.' : 'It is on the way to your stop now.') : nextStop ? 'Next stop: '+nextStop+', '+(ref.board-at)+' before yours.' : null,
+      tone:overdue || (late ?? atLeast) >= 10 ? 'warn' as const : 'ok' as const,depart:leaves === null ? null : clock(leaves,'down'),arrive:alightAt === null ? null : clock(alightAt,'up'),late,nextStop,seen}),
       departAt:leaves ?? Math.max(departAt,atLeast >= 5 ? u.seen : 0),arriveAt:alightAt ?? arriveAt+Math.max(0,leaves === null ? atLeast*60 : leaves-departAt),expected:leaves !== null || alightAt !== null || atLeast >= 5});
   }
   // Would a late vehicle break the next change? Judged only when a live time is involved.

@@ -94,6 +94,13 @@ test('0039 "due now" with no forecast behind it is said in words, not as a time'
   // Heard at 09:48:40, still short of a 09:05 stop: 43 whole minutes late at least. Cila at 10:45 misses the 10:30.
   const later = T(9,50), w = await ask(later,[{id:'L1_1',calls:[[4,later-20],[9,T(10,45)]]}],undefined,undefined,'bela');
   assert.deepEqual([w.legs[0]?.headline,w.legs[0]?.depart,w.legs[0]?.tone,w.risks[0]?.missed],['At least 43 min late',null,'warn',true]);
+  assert.match(w.legs[0]?.detail ?? '',/may have left already/);
+  // Overdue at the stop before yours: Bela was due 09:00 and it was last heard at 09:29:40, short of it.
+  const app = createApp({sample,providerLabel:'fake',provider:localRules,region:{...region,routes:region.routes.map(r => ({...r}))},clock:() => T(9,30)*1000,
+    live:async () => readTripUpdates(feedOf(T(9,30),[{id:'L1_1',seen:T(9,29,40),calls:[[1,T(9,30)],[4,T(10,30)],[9,T(11,30)]]}]))});
+  const x = (((await app.handle('POST','/api/go/live',{legs:[{trip:0,date:'2026-12-23',board:1,alight:2}]})).body as Json).live as Json).legs as Leg[];
+  assert.deepEqual([x[0]?.headline,x[0]?.tone],['1 h 25 min late','warn']);
+  assert.match(x[0]?.detail ?? '',/long overdue at Arula Bus Station, 1 before yours.*may be closer/);
 });
 
 test('0039 a bus that has left your stop says so',async()=>{
