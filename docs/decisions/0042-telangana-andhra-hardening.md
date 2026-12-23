@@ -24,6 +24,8 @@
 9. **Slow answers.** Only the latest search may change the page.
 10. **Updates and outages.** A tab left open across an update says that the map could not load instead of going blank; any broken part shows a message with a reload button; the offline copy is never replaced by an error page; a missing script is a 404, not a web page.
 
+11. **Buses just after midnight.** Plan your night refused a 00:30 bus with 45 minutes to report as invalid, because the way there starts the evening before. It is now planned on that evening and the page says so.
+
 ## Known limits
 
 - Trips between remote villages can involve long waits. In the sample these were the best the timetables allow.

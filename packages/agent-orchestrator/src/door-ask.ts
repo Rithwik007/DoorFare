@@ -42,7 +42,7 @@ const end = (o:TripOption) => o.legs.at(-1)?.to ?? 'your destination';
 // the traveller's own entry). The sentence frame is fixed text.
 export function answerDoor(view:DoorView, intent:DoorIntent):string {
   const r1 = firstRide(view.first), l1 = firstRide(view.last);
-  const leave = 'Leave home by '+view.first.depart.display+(r1 && r1.kind === 'ride' ? ' and take the '+r1.route+' at '+r1.depart.display+' to '+r1.to : '')+'.';
+  const leave = 'Leave home by '+view.first.depart.display+(view.leaveNote ? ' '+view.leaveNote+',' : '')+(r1 && r1.kind === 'ride' ? ' and take the '+r1.route+' at '+r1.depart.display+' to '+r1.to : '')+'.';
   const arrive = 'You reach '+end(view.last)+' at '+view.last.arrive.display+(view.last.arrive.nextDay || view.bus.nextDay ? ' next morning' : '')+'.';
   switch (intent.intent) {
     case 'leave': return leave+' Be at '+view.bus.from+' by '+view.reportBy+'.';

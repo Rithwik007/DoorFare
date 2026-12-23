@@ -112,3 +112,21 @@ test('R23 answers are built only from the plan; a model may choose the intent, n
   assert.equal(safeToSend('I am near '+pair+' and late'),false);
   assert.equal(safeToSend('bus is 40 min late'),true);
 });
+
+test('0042 a bus just after midnight: you leave home the evening before, and the plan says so',()=>{
+  // Report 45 min before a 00:30 bus is 23:45 the evening before. The last useful train is the 23:10,
+  // in at 23:24, out on the street at 23:26; leaving the street at 23:06. 19 minutes spare.
+  const late = compile({'stops.txt':`stop_id,stop_name,stop_lat,stop_lon\nH,Home,${at(0)}\nB,Board,${at(9000)}`,'routes.txt':'route_id,route_short_name,route_type\nR,C1_RED,1',
+    'trips.txt':'route_id,service_id,trip_id\nR,ALL,a\nR,ALL,b\nR,ALL,c','stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\n'+[times('a','H','B','23:10:00','23:24:00'),times('b','H','B','23:50:00','24:04:00'),times('c','H','B','06:00:00','06:14:00')].join('\n'),'calendar.txt':cal},
+    {name:'Late',attribution:'synthetic',licence:'test'});
+  if (!late.ok) assert.fail('fixture');
+  const plan = (departTime:string, reportMinutes:number) => { const r = planDoorToDoor(late.value,dest,{...base,departTime,reportMinutes,arriveNextDay:false,arriveTime:'04:37'}); return r.ok ? [r.value.first.depart.display,r.value.first.arrive.display,r.value.reportBy,r.value.spareAtBoarding,r.value.leaveNote] : r.code; };
+  assert.deepEqual(plan('00:30',45),['23:06','23:26','23:45','19 min','the evening before, 2026-12-15']);
+  // Reporting at 00:20, after midnight: the 23:50 train is in at 00:04 and out at 00:06, 14 minutes spare.
+  assert.deepEqual(plan('00:50',30),['23:46','00:06','00:20','14 min','the evening before, 2026-12-15']);
+  // A morning bus with trains that morning is planned on its own day.
+  assert.equal(planDoorToDoor(late.value,dest,{...base,departTime:'07:00',reportMinutes:30,arriveNextDay:true}).ok && plan('07:00',30),'bus_arrives_before_departure');
+  const morning = planDoorToDoor(late.value,dest,{...base,departTime:'07:00',reportMinutes:30});
+  assert.deepEqual(morning.ok && [morning.value.first.depart.display,morning.value.leaveNote],['05:56',null]);
+  assert.deepEqual(planDoorToDoor(late.value,dest,{...base,date:'2026-02-31'}),{ok:false,code:'invalid_input'});
+});

@@ -1,5 +1,5 @@
 import { addPaise, formatAmount, parseAmount } from '@doorfare/core';
-import { latestStart, shiftDate, stopsNamed } from '@doorfare/timetable';
+import { latestStart, realDate, shiftDate, stopsNamed } from '@doorfare/timetable';
 import type { Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
 import { planTrip } from './trip.ts';
@@ -19,6 +19,8 @@ export type DoorInput = Readonly<{
 }>;
 export type DoorView = Readonly<{
   first:TripOption; reportBy:string; spareAtBoarding:string;
+  // Set when you leave home on the day before the bus's own date.
+  leaveNote:string|null;
   bus:Readonly<{label:string; from:string; to:string; date:string; depart:string; arrive:string; arriveDate:string;
     nextDay:boolean; fare:string|null}>;
   last:TripOption; lastFrom:string; laterOptions:readonly TripOption[];
@@ -55,18 +57,30 @@ export function planDoorToDoor(origin:Timetable, destination:Timetable, q:DoorIn
 
   // First mile: latest start that reaches the boarding point by the reporting time.
   const deadline = depart - q.reportMinutes*60;
-  if (deadline < 0) return {ok:false,code:'invalid_input'};
+  if (!realDate(q.date)) return {ok:false,code:'invalid_input'};
   // Station entry and exit at metro ends count: reach the platform earlier, and the street by the deadline.
   const homeStops = stopsNamed(origin,q.home), boardStops = stopsNamed(origin,q.board);
   const metro = (ids:readonly number[]) => ids.every(i => origin.stops[i]?.mode === 'metro');
   const entry = metro(homeStops) ? origin.access?.entry ?? 0 : 0, exit = metro(boardStops) ? origin.access?.exit ?? 0 : 0;
-  const latest = latestStart(origin,{date:q.date,from:homeStops,to:boardStops,deadline:deadline-exit,walkScale:walkScales[q.walk ?? 'standard']});
-  if (!latest.ok) return {ok:false,code:latest.code === 'outside_feed' ? 'outside_feed' : 'invalid_input'};
-  if (latest.value === null) return {ok:false,code:'cannot_reach_boarding'};
-  if (latest.value - entry < 0) return {ok:false,code:'cannot_reach_boarding'};
-  const first = planTrip(origin,{from:q.home,to:q.board,date:q.date,time:clockOf(latest.value-entry),options:1,walk:q.walk ?? 'standard'});
-  if (!first.ok || !first.value.options[0]) return {ok:false,code:first.ok ? 'cannot_reach_boarding' : first.code === 'outside_feed' ? 'outside_feed' : 'cannot_reach_boarding'};
-  const firstOption = first.value.options[0];
+  // The way to the bus on one service day, `by` seconds into it.
+  type First = Readonly<{ok:true;option:TripOption;date:string;spare:number}|{ok:false;code:'outside_feed'|'invalid_input'|'cannot_reach_boarding'}>;
+  const reach = (date:string, by:number):First => {
+    if (by < 0) return {ok:false,code:'cannot_reach_boarding'};
+    const latest = latestStart(origin,{date,from:homeStops,to:boardStops,deadline:by-exit,walkScale:walkScales[q.walk ?? 'standard']});
+    if (!latest.ok) return {ok:false,code:latest.code === 'outside_feed' ? 'outside_feed' : 'invalid_input'};
+    if (latest.value === null || latest.value-entry < 0 || latest.value-entry >= 86_400) return {ok:false,code:'cannot_reach_boarding'};
+    const trip = planTrip(origin,{from:q.home,to:q.board,date,time:clockOf(latest.value-entry),options:1,walk:q.walk ?? 'standard'});
+    const option = trip.ok ? trip.value.options[0] : undefined;
+    if (!option) return {ok:false,code:!trip.ok && trip.code === 'outside_feed' ? 'outside_feed' : 'cannot_reach_boarding'};
+    // The spare time at the boarding point: the deadline minus the first mile's (rounded-up) arrival.
+    const there = secondsOf(option.arrive.display);
+    return {ok:true,option,date,spare:there === null ? 0 : by-there-(option.arrive.nextDay ? 86_400 : 0)};
+  };
+  // For a bus just after midnight the way there belongs to the evening before (decision 0042).
+  let way = reach(q.date,deadline);
+  if (!way.ok && way.code === 'cannot_reach_boarding' && deadline < 14_400) way = reach(shiftDate(q.date,-1),deadline+86_400);
+  if (!way.ok) return {ok:false,code:way.code};
+  const firstOption = way.option;
 
   // Last mile: from the drop-off, after getting off and out of the bus station.
   const arriveDate = q.arriveNextDay ? shiftDate(q.date,1) : q.date;
@@ -84,10 +98,9 @@ export function planDoorToDoor(origin:Timetable, destination:Timetable, q:DoorIn
     if (!sum.ok) return {ok:false,code:'invalid_input'};
     total = sum.value as unknown as number; known = true;
   }
-  // The spare time at the boarding point: deadline minus the first mile's (rounded-up) arrival.
-  const reachedBy = secondsOf(firstOption.arrive.display) ?? deadline;
   return {ok:true,value:freeze({
-    first:firstOption, reportBy:clockOf(deadline), spareAtBoarding:words(Math.max(0,deadline-reachedBy)),
+    first:firstOption, reportBy:clockOf((deadline+86_400)%86_400), spareAtBoarding:words(Math.max(0,way.spare)),
+    leaveNote:way.date === q.date ? null : 'the evening before, '+way.date,
     bus:freeze({label:q.busLabel.trim() || 'Your booked bus',from:q.board,to:q.drop,date:q.date,depart:q.departTime,arrive:q.arriveTime,
       arriveDate,nextDay:q.arriveNextDay,fare:q.busFarePaise === null ? null : money(q.busFarePaise)}),
     last:lastOption, lastFrom:clockOf(lastStart), laterOptions:last.value.options.slice(1),
