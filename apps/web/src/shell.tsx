@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { onSlow } from './api.ts';
 import { Database, Flask, Gauge, Home, Route } from './icons.tsx';
 
 // App shell (docs/design/dashboard.md): a dark navigation rail on desktop, a bottom tab bar on
@@ -87,6 +89,7 @@ export function Topbar({page,actions}:{page:Page;actions?:ReactNode}) {
       </div>
       {/* The sidebar carries this on wide screens; phones get it here so every result page shows it. */}
       <p className="border-t border-line px-4 py-1 text-center text-[11px] text-mute lg:hidden">Scheduled times, not live · boarding unverified</p>
+      <WakeNote/>
     </header>
   );
 }
@@ -105,5 +108,18 @@ export function MobileTabs({page,go}:{page:Page;go:(p:Page)=>void}) {
         );
       })}
     </nav>
+  );
+}
+
+// Shown while any API request has been open for more than 4 s: the free host is waking up.
+function WakeNote() {
+  const [n,setN] = useState(0);
+  useEffect(() => onSlow(setN),[]);
+  return (
+    <AnimatePresence>
+      {n > 0 ? <motion.p role="status" initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} exit={{opacity:0,height:0}}
+        className="overflow-hidden border-t border-line bg-sunk px-4 py-1.5 text-center text-[12px] text-mute">
+        Waking the server… the free host sleeps when idle, so this can take up to a minute.</motion.p> : null}
+    </AnimatePresence>
   );
 }

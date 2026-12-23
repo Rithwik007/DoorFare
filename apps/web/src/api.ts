@@ -13,11 +13,25 @@ export type Turn = Readonly<{stop:string;text:string;label:'recorded'|'what-if';
 export type Outcome = Readonly<{status:'applied'|'replayed'|'rejected'|'declined';code:string}>;
 export type Condition = Readonly<{kind:'luggage';label:'carried'}|{kind:'weather';label:'rain'|'heat'}|{kind:'late_night';enabled:true}>;
 
+// Waking note (decision 0035): the API host sleeps when idle and takes up to a minute to wake.
+// Any request still open after 4 s counts as slow; the shell shows a note while one is.
+let slow = 0;
+const watchers = new Set<(n:number) => void>();
+export function onSlow(fn:(n:number) => void):() => void { watchers.add(fn); return () => { watchers.delete(fn); }; }
+const tell = () => { for (const fn of watchers) fn(slow); };
+
 async function post<T>(path:string, body:object):Promise<T> {
-  const res = await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-  const data = await res.json() as T & {error?:string};
-  if (!res.ok) throw new Error(data.error ?? 'request_failed');
-  return data;
+  let counted = false;
+  const timer = setTimeout(() => { counted = true; slow++; tell(); },4000);
+  try {
+    const res = await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    const data = await res.json() as T & {error?:string};
+    if (!res.ok) throw new Error(data.error ?? 'request_failed');
+    return data;
+  } finally {
+    clearTimeout(timer);
+    if (counted) { slow--; tell(); }
+  }
 }
 
 export type DoorRequest = Readonly<{originCity:string;destinationCity:string;home:string;board:string;date:string;departTime:string;

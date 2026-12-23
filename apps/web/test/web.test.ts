@@ -51,3 +51,26 @@ test('N02 the offline worker caches only same-origin app files, never API answer
   assert.equal(manifest.start_url,'./');
   assert.ok(manifest.icons.every(i => !/^https?:/.test(i.src)));
 });
+
+test('N02 Vercel serves the built page and forwards only /api to the Render API (decision 0035)',()=>{
+  const v = JSON.parse(readFileSync(new URL('../../../vercel.json',import.meta.url),'utf8')) as
+    {outputDirectory:string;buildCommand:string;installCommand:string;rewrites:{source:string;destination:string}[];headers:{source:string;headers:{key:string;value:string}[]}[]};
+  assert.equal(v.outputDirectory,'apps/web/dist');
+  assert.equal(v.buildCommand,'npm run build:web');
+  assert.match(v.installCommand,/^npm ci --ignore-scripts/);
+  // The page keeps calling its own origin; Vercel proxies, so connect-src 'self' still holds.
+  const remote = v.rewrites.filter(r => /^https?:/.test(r.destination));
+  assert.deepEqual(remote,[{source:'/api/:path*',destination:'https://doorfare.onrender.com/api/:path*'}]);
+  assert.ok(v.rewrites.every(r => r.destination.startsWith('https://') || r.destination === '/index.html'));
+  const noCache = (f:string) => v.headers.some(h => h.source === f && h.headers.some(x => x.key === 'Cache-Control' && x.value === 'no-cache'));
+  assert.ok(noCache('/sw.js') && noCache('/precache.json'),'worker and its file list must not be cached by the CDN');
+});
+
+test('N02 a request open for over 4 s shows the waking note, and it clears when the request ends',()=>{
+  const api = files.find(x => x.f === 'api.ts')?.text ?? '';
+  assert.match(api,/setTimeout\(\(\) => \{ counted = true; slow\+\+; tell\(\); \},4000\)/);
+  assert.match(api,/finally \{\s*clearTimeout\(timer\);\s*if \(counted\) \{ slow--; tell\(\); \}/);
+  const shell = files.find(x => x.f === 'shell.tsx')?.text ?? '';
+  assert.match(shell,/<WakeNote\/>/);
+  assert.match(shell,/Waking the server/);
+});

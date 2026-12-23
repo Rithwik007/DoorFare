@@ -23,3 +23,5 @@
 - Real-model trial done with your Gemini key (docs/model-trial.md): default model gemini-3.5-flash-lite; a "leave home by" fact added; reply word list widened with plain words. Free-tier 429/503 errors fall back to checked answers.
 - Hindsight trial done (docs/memory.md): runs locally on loopback with your Gemini key; the deployed site still uses the local store (Hindsight needs several GB and its own database). You can turn Avast HTTPS scanning back on.
 - 0033 (Proposed): memory online uses keyed bank aliases from a Render-generated secret and re-sends your earlier consent after a restart. Hindsight online is self-hosted for free: a second Render service (slim image, Gemini for its model calls, key-locked) plus a free Neon Postgres you create; tested locally with the same settings. GPS online needs the two packed stop files uploaded as Render secret files (docs/deploy.md).
+
+- **0035 Vercel front end** · Page on Vercel, API on Render through a `/api` rewrite. Default chosen because it keeps the page same-origin. Review: whether to keep both addresses.

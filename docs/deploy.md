@@ -72,3 +72,13 @@ Save, then redeploy. The start-up log line should end with `gps stops: hyderabad
 - **Sleep.** The instance sleeps when idle, and the next request waits for it to start.
 - **Sessions reset.** Sessions (SQLite) start empty after a sleep. The plan saved on the device still opens.
 - **No live data.** Times are scheduled timetables, not live, and boarding is never verified.
+
+## 6. Optional: the page on Vercel (decision 0035)
+
+The Render service sleeps when idle, so a cold visit shows Render's wake-up screen. Vercel can serve the page instead, so it opens at once; API calls are forwarded to Render.
+
+1. Sign in at vercel.com with GitHub → **Add New → Project** → import the DoorFare repository.
+2. Leave every setting as detected. `vercel.json` sets the install command, build command and output folder. Add no environment variables: the page holds no secrets.
+3. Deploy. Open the `*.vercel.app` address it gives you.
+
+If the Render service name ever changes, update the destination in `vercel.json`.
