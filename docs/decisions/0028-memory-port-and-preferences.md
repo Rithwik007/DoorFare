@@ -57,3 +57,7 @@ Option 2.
 ## Blocks
 
 Nothing. A real Hindsight trial needs Python 3.11+, the pinned package and a local model. That is a download for the owner to choose.
+
+## Amendment, 23 December 2026
+
+The manual trial ran against a real Hindsight 1.3.3 server on loopback, with Gemini as its model. The three HTTP paths were correct and metadata survived recall. A derived item without DoorFare metadata was ignored, and verified deletion worked. See [docs/memory.md](../memory.md).
