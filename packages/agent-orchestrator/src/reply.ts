@@ -11,7 +11,10 @@ const glue='a an the your you can should would will may if it is are be to from 
   'recommended backup estimated scheduled onward fare indicative total score checks passed failed unknown '+
   'transfer allowance time spare later earlier about next option change destination start reach '+
   // Decision 0023: non-quantity words for delay, lock and save replies.
-  'delay delays breaks holds miss missed connection save saved lock locked booked nothing not no this that of here';
+  'delay delays breaks holds miss missed connection save saved lock locked booked nothing not no this that of here '+
+  // Decision 0031: explanatory words for real-model replies. Words only: numerals and number words stay forbidden.
+  'because so but still only too enough tight comfortable early late plan trip journey leave home door stop station '+
+  'risky safe rain luggage night morning after before need there yes help helps feasibility verdict'
 const words='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen '+
   'sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand '+
   'million billion lakh crore dozen half quarter double triple first second third fourth fifth';

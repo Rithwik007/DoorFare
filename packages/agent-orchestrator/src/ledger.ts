@@ -1,4 +1,4 @@
-import { durationText, formatAmount, formatElapsed, parseAmount, parseSeconds, parseService,
+import { clockText, durationText, formatAmount, formatElapsed, parseAmount, parseSeconds, parseService,
   renderService, replayView } from '@doorfare/core';
 import type { Amount, Seconds, ServiceInstant } from '@doorfare/core';
 import { revision } from './context.ts';
@@ -73,7 +73,8 @@ const endpoints = {
 };
 export const registry = freeze({
   planJourney:{
-    'arrival.planning.value':'planning arrival','ready.value':'ready for the onward bus',
+    // 0031: the leave-home time, so a model asked "when do I leave?" has the right slot to use.
+    'leaveBy.value':'leave home by','arrival.planning.value':'planning arrival','ready.value':'ready for the onward bus',
     'earliest.departure.value':'earliest feasible departure','primary.route':'recommended service',
     'primary.departure.value':'recommended departure','primary.gate.value':'estimated gate arrival',
     'backup.route':'backup service','backup.departure.value':'backup departure',
@@ -174,6 +175,10 @@ function collect(state:State, ctx:ToolContext, result:Success, options:Options):
       const replay=replayView(ctx.sample,entry.arrival);
       const row=replay.ok && replay.value.rows[edited?1:0];
       if (!row) throw Error('replay');
+      // The leave-home time is on the departure day, so its clock comes from core's formatter for that day.
+      const leave=parseService({day:d.leaveBy.value.day,seconds:d.leaveBy.value.seconds});
+      if (!leave.ok) throw Error('leave');
+      instant('leaveBy.value',labels['leaveBy.value'],d.leaveBy.value,clockText(leave.value,ctx.sample.day));
       if (d.arrival.planning) instant('arrival.planning.value',labels['arrival.planning.value'],d.arrival.planning.value,row.arrival);
       if (d.ready) instant('ready.value',labels['ready.value'],d.ready.value,row.ready);
       if (d.earliest) instant('earliest.departure.value',labels['earliest.departure.value'],d.earliest.departure.value,row.earliestDeparture);

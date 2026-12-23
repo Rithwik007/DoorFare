@@ -12,7 +12,9 @@ const deny=(code:Denial)=>Object.freeze({ok:false as const,code});
 const request=z.strictObject({
   message:z.string().min(1).max(4096), policy:z.literal('slots_v1'),
   provider:z.enum(['scripted','local_rules','ollama','openai','groq','gemini']),
-  enabled:z.literal(true),providerApproved:z.literal(true),fieldsApproved:z.literal(true),permission:z.literal(true)
+  enabled:z.literal(true),providerApproved:z.literal(true),fieldsApproved:z.literal(true),permission:z.literal(true),
+  // Tool names already run for this message (decision 0031), so a model replies instead of repeating them.
+  called:z.array(z.string().regex(/^[a-zA-Z]{1,32}$/)).max(12).optional()
 });
 const system='Use only current fact slots in double braces for all quantities, places and services. '+
   'Use the fact id, never the value or alias. Match the label and provenance. '+
@@ -32,6 +34,7 @@ const payloadSchema=z.strictObject({
   system:z.literal(system),message:request.shape.message,
   facts:z.array(fact).max(192),reasonCodes:z.array(reason).max(96),
   verdictCodes:z.array(sets.verdict).max(8),
+  called:z.array(z.string().regex(/^[a-zA-Z]{1,32}$/)).max(12),
   tools:z.array(z.strictObject({name:z.string(),description:z.string()})).length(tools.length)
     .refine(v=>v.every((t,i)=>t.name===tools[i]?.name && t.description===tools[i]?.description))
 });
@@ -98,7 +101,7 @@ export function buildPayload(candidate:unknown,input:unknown) {
       return deny(inspect(candidate,source)??'payload_not_allowlisted');
     const parsed=request.safeParse(input);
     if (!parsed.success) return deny(inspect(input)??'payload_not_allowlisted');
-    const {message}=parsed.data;
+    const {message,called=[]}=parsed.data;
     const leak=sensitive(message);
     if (leak) return deny(leak);
     if (!message.trim()) return deny('payload_not_allowlisted');
@@ -106,7 +109,7 @@ export function buildPayload(candidate:unknown,input:unknown) {
     const active=source.facts.filter(f=>!f.stale && f.planHandle===source.planHandle && f.revision===source.revision);
     if (!active.every(allow)) return deny('payload_not_allowlisted');
     const codes=(kind:'reason'|'verdict')=>[...new Set(active.filter(f=>f.kind===kind).map(f=>f.rendered))];
-    const result=payloadSchema.safeParse({system,message,tools,facts:active.map(project),
+    const result=payloadSchema.safeParse({system,message,tools,called:[...new Set(called)],facts:active.map(project),
       reasonCodes:codes('reason'),verdictCodes:codes('verdict')});
     if (!result.success) return deny('payload_not_allowlisted');
     const invalid=inspect(result.data);

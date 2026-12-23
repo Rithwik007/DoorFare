@@ -21,7 +21,12 @@ export const instructions = [
   '{"kind":"call","tool":"acceptReplan","option":1|2|3}  (the traveller picked a re-plan option; they still confirm it)',
   '{"kind":"call","tool":"readPreferences"} or {"kind":"call","tool":"writePreference","key":"transfer_buffer"|"walking_speed","value":"standard"|"extra"|"slower"}',
   '{"kind":"reply","template":"..."}',
-  'Call a tool when the facts you need are missing. Then reply. In a reply template write every value as a slot {{fN}}',
+  'First look at the facts you were given: they usually already answer the question, so reply straight away.',
+  'Call a tool only when a needed fact is missing, at most once per tool per question. After a call the new facts are',
+  'already in your list, so your next answer must be a reply. Never call a tool listed in alreadyCalled.',
+  'For a question unrelated to this trip, reply with a template that restates the plan using its slots.',
+  'Example reply: {"kind":"reply","template":"Take {{f7}} at {{f8}} and reach the gate at {{f9}}."}',
+  'In a reply template write every value as a slot {{fN}}',
   'using the fact id whose label matches; separate slots with spaces or punctuation. Use only these words: '+
     replyVocabulary.join(' ')+'.',
   'Any other word or any digit makes the host reject your reply and show its checked explanation instead.'
@@ -35,7 +40,7 @@ export function chatProvider(options:Readonly<{id:'ollama'|'openai'|'groq'|'gemi
     propose:async (payload:Payload) => {
       const body = JSON.stringify({model,temperature:0,stream:false,response_format:{type:'json_object'},
         messages:[{role:'system',content:instructions+'\n'+payload.system},
-          {role:'user',content:JSON.stringify({message:payload.message,facts:payload.facts,
+          {role:'user',content:JSON.stringify({message:payload.message,alreadyCalled:payload.called,facts:payload.facts,
             reasonCodes:payload.reasonCodes,verdictCodes:payload.verdictCodes,tools:payload.tools})}]});
       const headers:Record<string,string> = {'content-type':'application/json'};
       if (apiKey) headers.authorization = 'Bearer '+apiKey;

@@ -1,6 +1,10 @@
 {
   "planJourney": {
-    "": ["planHandle","status","arrival","ready","earliest","primary","backup","fare"],
+    "": ["planHandle","status","leaveBy","arrival","ready","earliest","primary","backup","fare"],
+    "leaveBy": ["value","evidence","age"],
+    "leaveBy.value": ["day","seconds"],
+    "leaveBy.evidence": ["basis","source","observedAt"],
+    "leaveBy.evidence.observedAt": ["epochSeconds"],
     "arrival": ["mode","planning","listing","timetable","disagreement"],
     "arrival.planning": ["value","evidence","age"],
     "arrival.planning.value": ["day","seconds"],

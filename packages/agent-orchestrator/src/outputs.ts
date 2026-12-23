@@ -39,7 +39,7 @@ const fare = strict({
 const trip = strict({tripRef:key,route,departure:reading,gate:reading});
 const candidate = strict({route,departure:reading,gate:reading}).nullable();
 const plan = strict({
-  planHandle, status:z.enum(coreSets.PlanResult), arrival, ready:reading.nullable(),
+  planHandle, status:z.enum(coreSets.PlanResult), leaveBy:reading, arrival, ready:reading.nullable(),
   earliest:candidate, primary:candidate, backup:candidate, fare:fare.nullable()
 });
 const explained = <T extends z.ZodType>(facts:T) =>

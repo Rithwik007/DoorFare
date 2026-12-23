@@ -120,8 +120,8 @@ const preferenceWords:Readonly<Record<string,string>> = freeze({'transfer_buffer
 const statedIn:Readonly<Record<string,RegExp>> = freeze({'transfer_buffer standard':/\b(standard|normal|usual)\b/,
   'transfer_buffer extra':/\b(extra|more time|buffer|early|earlier)\b/,'walking_speed standard':/\b(standard|normal|usual)\b/,
   'walking_speed slower':/\b(slow|slower|slowly)\b/});
-const request = (message:string,provider:Provider) => ({message,policy:'slots_v1' as const,provider:provider.id,
-  enabled:true as const,providerApproved:true as const,fieldsApproved:true as const,permission:true as const});
+const request = (message:string,provider:Provider,called:readonly string[] = []) => ({message,policy:'slots_v1' as const,provider:provider.id,
+  enabled:true as const,providerApproved:true as const,fieldsApproved:true as const,permission:true as const,called:[...called]});
 
 export async function say(conv:Conversation, message:string, provider:Provider, options:Options = {}):
   Promise<Readonly<{conversation:Conversation;turn:TurnResult}>> {
@@ -150,7 +150,7 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
     ctx = again.context; ledger = again.ledger;
   }
   for (let i = 1; i <= limit; i++) {
-    const built = buildPayload(ledger,request(message,provider));
+    const built = buildPayload(ledger,request(message,provider,calls.map(c => c.tool)));
     if (!built.ok) return done('disclosure_denied:'+built.code,i-1);
     const answer = await ask(provider,built.payload,timeoutMs);
     if (!answer.ok) return done(answer.code,i);

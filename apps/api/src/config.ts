@@ -7,7 +7,7 @@ export type ConfigError = 'unknown_provider'|'missing_model'|'missing_key'|'inse
 
 // Sensible default models so a key alone is enough.
 const defaultModels:Readonly<Record<'ollama'|'openai'|'groq'|'gemini',string>> = {
-  ollama:'', openai:'gpt-4o-mini', groq:'llama-3.3-70b-versatile', gemini:'gemini-flash-latest'
+  ollama:'', openai:'gpt-4o-mini', groq:'llama-3.3-70b-versatile', gemini:'gemini-3.5-flash-lite'
 };
 const defaults:Readonly<Record<'ollama'|'openai'|'groq'|'gemini',string>> = {
   ollama:'http://127.0.0.1:11434/v1', openai:'https://api.openai.com/v1',

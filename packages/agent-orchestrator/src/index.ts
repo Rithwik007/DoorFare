@@ -92,7 +92,7 @@ export function callTool(ctx:ToolContext, name:unknown, input:unknown): Readonly
       const ledger = fareLedger(ctx.recording.journey,ctx.recording.fares);
       if (!ledger.ok) return fail('internal_invariant','fare');
       const explanation = explainPlan(ctx.sample,view);
-      return success({planHandle:handle,status:view.status,arrival:view.arrival,ready:view.ready,
+      return success({planHandle:handle,status:view.status,leaveBy:view.first.leaveBy,arrival:view.arrival,ready:view.ready,
         earliest:option(view.earliest),primary:option(view.primary),backup:option(view.backup),
         fare:view.primary ? ledger.value : null},[explanation.sources.code,explanation.connection.code],context);
     }
