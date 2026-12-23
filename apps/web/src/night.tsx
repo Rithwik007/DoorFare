@@ -243,7 +243,7 @@ export function Tonight({d,go}:{d:Door;go:(p:'plan')=>void}) {
       </motion.div>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat index={0} label="Leave home by" value={first.depart.display} caption={view.leaveNote ? view.leaveNote+' · '+f.home : f.home} icon={<Home/>}/>
-        <Stat index={1} label="Report by" value={view.reportBy} caption={view.bus.from+' · '+view.spareAtBoarding+' spare'} icon={<Clock/>}/>
+        <Stat index={1} label="Report by" value={view.reportBy} caption={view.bus.from+' · '+(view.spareAtBoarding === 'just in time' ? 'just in time' : view.spareAtBoarding+' spare')} icon={<Clock/>}/>
         <Stat index={2} label="At the door" value={last.arrive.display} tone={doorTone} caption={'next morning · '+f.destination} icon={<DoorIcon/>}/>
         <Stat index={3} label="Fare" value={view.fare.text} caption={view.fare.complete ? 'all parts priced' : '+ unpriced parts · unknown, not zero'} icon={<Wallet/>}/>
       </div>
