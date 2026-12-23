@@ -50,3 +50,5 @@ The technology proposal and its trade-offs are in [decision 0001](decisions/0001
 | Database, OpenTripPlanner or Android SDK | Stage 4 scope and routing review | Milestone 1 explicitly excludes these. |
 
 These are candidates only. Apply the dependency review rule before adding any of them.
+
+- 2026-12-23 · pptxgenjs 4.0.1 (MIT, npm) installed in a scratch folder outside the repository to build `presentation/DoorFare-Guide-Review.pptx` with `presentation/build-guide-deck.cjs`; slides rendered and exported to PDF through the locally installed PowerPoint for checking. Not a project dependency.
