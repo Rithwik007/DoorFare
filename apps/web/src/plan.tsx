@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api.ts';
 import type { City, TripLeg, TripOption, TripView } from './api.ts';
-import { Bus, Metro, Walk } from './icons.tsx';
+import { ArrowRight, Bus, Metro, Route, Swap, Walk } from './icons.tsx';
+import { Badge, Card, Empty, Field, Skeleton } from './ui.tsx';
 
 // Plan any trip on a public timetable. The server searches and formats every time;
 // this page only collects the question and lays out the answer.
@@ -34,7 +35,7 @@ export function StopField({label,city,value,onChange}:{label:string;city:string;
   const pick = (v:string) => { setText(v); onChange(v); setOpen(false); };
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-[11px] tracking-[.16em] text-faint uppercase">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-ink">{label}</label>
       <input id={id} role="combobox" aria-expanded={open && items.length > 0} aria-controls={id+'-list'} aria-autocomplete="list"
         value={text} onChange={e => type(e.target.value)} onBlur={() => window.setTimeout(() => setOpen(false),120)}
         onKeyDown={e => {
@@ -43,18 +44,17 @@ export function StopField({label,city,value,onChange}:{label:string;city:string;
           if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); pick(items[active]?.name ?? ''); }
         }}
         placeholder="Type a stop name" autoComplete="off"
-        className={'w-full rounded-2xl border bg-white/[.04] px-4 py-3 text-[15px] placeholder:text-faint focus:outline-none '+
-          (value ? 'border-ember/50' : 'border-line focus:border-ember/60')}/>
+        className={'field '+(value ? '!border-ok/40 bg-ok-soft/30' : '')}/>
       <AnimatePresence>
         {open && items.length ? (
           <motion.ul id={id+'-list'} role="listbox" initial={{opacity:0,y:-4}} animate={{opacity:1,y:0}} exit={{opacity:0}}
-            className="glass absolute z-30 mt-1 max-h-64 w-full overflow-auto !rounded-2xl !bg-[#1a1533]/95 p-1">
+            className="absolute z-30 mt-1.5 max-h-64 w-full overflow-auto rounded-xl bg-surface p-1 shadow-xl ring-1 ring-line">
             {items.map((s,i) => (
               <li key={s.name} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); pick(s.name); }}
-                className={'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm '+(i === active ? 'bg-white/[.08] text-ink' : 'text-mute')}>
+                className={'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13.5px] '+(i === active ? 'bg-sunk text-ink' : 'text-mute')}>
                 <span>{s.name}</span>
                 <span className="flex gap-1">{s.modes.map(m => (
-                  <span key={m} className="rounded-full px-1.5 text-[10px]" style={{color:m === 'metro' ? 'var(--metro)' : 'var(--local)',background:'rgb(255 255 255 / .06)'}}>{m}</span>))}</span>
+                  <span key={m} className="rounded-full px-1.5 py-px text-[10.5px] font-medium ring-1 ring-current/20" style={{color:m === 'metro' ? 'var(--metro)' : 'var(--local)'}}>{m}</span>))}</span>
               </li>
             ))}
           </motion.ul>
@@ -66,49 +66,51 @@ export function StopField({label,city,value,onChange}:{label:string;city:string;
 
 export const modeIcon = (l:TripLeg) => l.kind === 'walk' ? Walk : l.mode === 'metro' ? Metro : Bus;
 // Metro lines in their own colours; buses sky blue; walking muted.
-const lineColours:Record<string,string> = {'Red line':'#ff6b6b','Green line':'#5fd38d','Blue line':'#5aa9ff','Yellow line':'#ffd166','Purple line':'#b18cff','Pink line':'#ff8fc7'};
+const lineColours:Record<string,string> = {'Red line':'#e5484d','Green line':'#12a150','Blue line':'#2e7cf6','Yellow line':'#c99400','Purple line':'#7a5af8','Pink line':'#d6409f'};
 export const modeColor = (l:TripLeg) => l.kind === 'walk' ? 'var(--walk)' : lineColours[l.route] ?? (l.mode === 'metro' ? 'var(--metro)' : 'var(--local)');
 export const sameStation = (l:TripLeg) => l.kind === 'walk' && l.from === l.to;
 
 function Option({o,index,open,onToggle}:{o:TripOption;index:number;open:boolean;onToggle:()=>void}) {
   const rides = o.legs.filter(l => l.kind === 'ride');
   return (
-    <motion.li layout initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.45,delay:index*.07,ease}} className="glass overflow-hidden">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="w-full px-5 py-4 text-left sm:px-6">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="serif text-[2.1rem] leading-none">
+    <motion.li layout initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.4,delay:index*.06,ease}}
+      className={'card card-hover overflow-hidden '+(index === 0 ? 'ring-1 ring-ember/30' : '')}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="w-full px-5 py-4 text-left">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="num text-[24px] leading-none">
             <span title={o.depart.exact}>{o.depart.display}</span><span className="mx-2 text-faint">→</span>
             <span className={index === 0 ? 'text-dawn' : ''} title={o.arrive.exact}>{o.arrive.display}</span>
-            {o.arrive.nextDay ? <span className="ml-1 align-top text-xs text-faint">+1 day</span> : null}
+            {o.arrive.nextDay ? <span className="ml-1 align-top text-[11px] text-faint">+1 day</span> : null}
           </p>
-          <p className="text-right text-sm text-mute">{o.duration}
-            <span className="block text-xs">{o.fare.text === 'Unknown' ? 'fare unknown' : <>{o.fare.text}{o.fare.complete ? '' : ' + bus fare'}</>}</span></p>
+          {index === 0 ? <Badge tone="brand">Fastest</Badge> : null}
+          <p className="ml-auto text-right text-[13px] text-mute"><b className="font-semibold text-ink">{o.duration}</b>
+            <span className="block text-[12px]">{o.fare.text === 'Unknown' ? 'fare unknown' : <>{o.fare.text}{o.fare.complete ? '' : ' + bus fare'}</>}</span></p>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {o.legs.map((l,i) => {
             const Icon = modeIcon(l);
             return (
               <span key={i} className="inline-flex items-center gap-1.5">
-                {i ? <span className="text-faint">›</span> : null}
-                <span className={'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs '+(l.kind === 'walk' ? 'text-mute' : 'bg-white/[.07] font-semibold')}
-                  style={{color:modeColor(l)}}>
+                {i ? <span className="text-line-strong">›</span> : null}
+                <span className={'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] '+(l.kind === 'walk' ? 'text-mute' : 'font-semibold text-white')}
+                  style={l.kind === 'walk' ? {} : {background:modeColor(l)}}>
                   <Icon/>{l.kind === 'walk' ? (l.note ? l.note : sameStation(l) ? 'change' : l.minutes) : l.route}
                 </span>
               </span>
             );
           })}
-          <span className="ml-auto text-xs text-faint">{rides.length === 1 ? 'direct' : (rides.length-1)+' change'+(rides.length > 2 ? 's' : '')}</span>
+          <span className="ml-auto text-[12px] text-faint">{rides.length === 1 ? 'direct' : (rides.length-1)+' change'+(rides.length > 2 ? 's' : '')}</span>
         </div>
       </button>
       <AnimatePresence initial={false}>
         {open ? (
-          <motion.ol initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:.35,ease}}
-            className="overflow-hidden border-t border-line px-5 sm:px-6">
+          <motion.ol initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:.3,ease}}
+            className="overflow-hidden border-t border-line bg-sunk/60 px-5">
             {o.legs.map((l,i) => (
-              <li key={i} className="grid grid-cols-[3.4rem_1rem_1fr] gap-3 py-2.5 first:pt-4 last:pb-4">
-                <span className="serif text-right text-xl leading-none" title={l.depart.exact}>{l.depart.display}</span>
+              <li key={i} className="grid grid-cols-[3.2rem_1rem_1fr] gap-3 py-2.5 first:pt-4 last:pb-4">
+                <span className="num text-right text-[14px]" title={l.depart.exact}>{l.depart.display}</span>
                 <span className="flex justify-center"><span className="mt-1 h-full w-[3px] rounded-full" style={{background:modeColor(l)}}/></span>
-                <span className="text-sm">
+                <span className="text-[13.5px]">
                   {l.kind === 'walk'
                     ? l.note === 'enter' ? <>Enter {l.from} station ({l.minutes})</> : l.note === 'exit' ? <>Exit to the street ({l.minutes})</> : sameStation(l) ? <>Change at <b className="font-medium">{l.to}</b> ({l.minutes} walk)</> : <>Walk {l.minutes} to <b className="font-medium">{l.to}</b></>
                     : <><b className="font-semibold" style={{color:modeColor(l)}}>{l.route}</b> towards {l.headsign || l.to}<br/>
@@ -157,65 +159,72 @@ export function PlanTrip() {
     finally { setBusy(false); }
   }
   const info = cities?.find(c => c.key === city);
+  const hyd = city === 'hyderabad' || city === 'hmrl' || city === 'tgsrtc';
   if (cities && !cities.length) return (
-    <section className="glass p-7"><h2 className="serif text-3xl">Plan a trip</h2>
-      <p className="mt-2 text-sm text-mute">No timetable is installed on this server. Run <code className="rounded bg-white/10 px-1.5">npm.cmd run build:timetable</code> (see docs/timetables.md).</p></section>
+    <Card index={0}><Empty icon={<Route/>} title="No timetable on this server" body="Run npm.cmd run build:timetable (see docs/timetables.md), then reload."/></Card>
   );
   return (
-    <div className="space-y-5">
-      <section className="glass p-6 sm:p-8" aria-labelledby="plan-title">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="plan-title" className="serif text-[2.4rem] leading-none">Plan a trip</h2>
+    <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="space-y-6">
+        <motion.figure initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.45,ease}} className="card relative h-40 overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.img key={hyd ? 'h' : 'b'} src={hyd ? './images/metro-hyderabad.jpg' : './images/bmtc-bengaluru.jpg'} alt=""
+              initial={{opacity:0,scale:1.06}} animate={{opacity:1,scale:1}} exit={{opacity:0}} transition={{duration:.6,ease}} className="absolute inset-0 h-full w-full object-cover"/>
+          </AnimatePresence>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0f1222]/90 to-transparent"/>
+          <figcaption className="absolute bottom-0 p-4 text-white">
+            <p className="text-[16px] font-semibold">{hyd ? 'Hyderabad: metro and city buses' : 'Bengaluru: BMTC city buses'}</p>
+            <p className="text-[12.5px] text-white/75">{hyd ? 'Get to your bus, from home to the bus station.' : 'From the drop-off to wherever you are going next.'}</p>
+          </figcaption>
+        </motion.figure>
+        <Card index={1} title="Find a route" subtitle={info ? info.name : 'Loading timetables…'} icon={<Route/>}>
           {cities && cities.length > 1 ? (
-            <div role="radiogroup" aria-label="Timetable" className="flex flex-wrap gap-1 rounded-full border border-line p-1 text-xs">
+            <div role="radiogroup" aria-label="Timetable" className="mb-4 flex flex-wrap gap-1.5">
               {cities.map(c => (
-                <button key={c.key} type="button" role="radio" aria-checked={c.key === city} onClick={() => choose(c.key)}
-                  className={'rounded-full px-3 py-1 transition '+(c.key === city ? 'bg-ink text-sky' : 'text-mute hover:text-ink')}>{c.name}</button>
+                <button key={c.key} type="button" role="radio" aria-checked={c.key === city} onClick={() => choose(c.key)} className="chip">{c.name}</button>
               ))}
             </div>
-          ) : <span className="text-xs text-mute">{info ? info.name : '…'}</span>}
-        </div>
-        <p className="mt-2 text-sm text-mute">{city === 'hyderabad' || city === 'hmrl' || city === 'tgsrtc' ? 'Get to your bus: metro and city buses together, from home to the bus station.' : 'Your overnight bus drops you somewhere. Tell us where, and where you\'re going next.'}</p>
-        <form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void plan(0); }}>
-          <StopField key={city+'f'} label="From" city={city} value={from} onChange={setFrom}/>
-          <StopField key={city+'t'} label="To" city={city} value={to} onChange={setTo}/>
-          <div>
-            <label htmlFor="trip-date" className="mb-1 block text-[11px] tracking-[.16em] text-faint uppercase">Date</label>
-            <input id="trip-date" type="date" value={date} onChange={e => setDate(e.target.value)}
-              className="w-full rounded-2xl border border-line bg-white/[.04] px-4 py-3 text-[15px] [color-scheme:dark] focus:border-ember/60 focus:outline-none"/>
-          </div>
-          <div>
-            <label htmlFor="trip-time" className="mb-1 block text-[11px] tracking-[.16em] text-faint uppercase">Ready to leave at</label>
-            <input id="trip-time" type="time" value={time} onChange={e => setTime(e.target.value)}
-              className="w-full rounded-2xl border border-line bg-white/[.04] px-4 py-3 text-[15px] [color-scheme:dark] focus:border-ember/60 focus:outline-none"/>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <button type="submit" disabled={busy}
-              className="rounded-full bg-ember px-6 py-3 text-sm font-semibold text-[#1b0f0a] transition hover:brightness-110 disabled:opacity-50">
-              {busy ? 'Searching…' : 'Find routes'}</button>
-            <button type="button" className="chip" onClick={() => { const f = from; setFrom(to); setTo(f); }}>Swap</button>
-          </div>
-        </form>
-      </section>
-      {error ? <p role="alert" className="glass px-5 py-3 text-sm text-bad">{error}</p> : null}
-      {trip ? (
-        <section aria-label="Trip options" className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 px-1">
-            <p className="mr-auto text-sm text-mute">{trip.from} → <span className="text-ink">{trip.to}</span>, leaving after {trip.after}</p>
-            <span className="text-xs text-faint">Running late?</span>
-            {[0,5,10,15].map(m => (
-              <button key={m} type="button" className="chip" aria-pressed={later === m} disabled={busy} onClick={() => void plan(m)}>{m ? '+'+m+' min' : 'on time'}</button>
-            ))}
-          </div>
-          <ul className="space-y-3">
-            {trip.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} onToggle={() => setOpen(open === i ? -1 : i)}/>)}
-          </ul>
-          <p className="px-1 text-[11px] leading-relaxed text-faint">
-            {trip.feed.attribution} · {trip.feed.licence} · timetable valid {trip.feed.validFrom}–{trip.feed.validTo}. Scheduled times, not live.
-            {trip.feed.fares ? ' Fares are the published single-journey fares.' : ' Fares are not published in this timetable.'}{/unofficial/i.test(trip.feed.attribution) ? ' Unofficial data: some timetables may be wrong.' : ''} Arrival times round up, departures down.
-          </p>
-        </section>
-      ) : null}
+          ) : null}
+          <form className="grid gap-4" onSubmit={e => { e.preventDefault(); void plan(0); }}>
+            <StopField key={city+'f'} label="From" city={city} value={from} onChange={setFrom}/>
+            <div className="-my-2 flex justify-center">
+              <button type="button" aria-label="Swap start and destination" onClick={() => { const f = from; setFrom(to); setTo(f); }}
+                className="grid h-8 w-8 place-items-center rounded-full bg-surface text-mute ring-1 ring-line transition hover:rotate-180 hover:text-ink"><Swap/></button>
+            </div>
+            <StopField key={city+'t'} label="To" city={city} value={to} onChange={setTo}/>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Date" htmlFor="trip-date"><input id="trip-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="field"/></Field>
+              <Field label="Leave at" htmlFor="trip-time"><input id="trip-time" type="time" value={time} onChange={e => setTime(e.target.value)} className="field"/></Field>
+            </div>
+            <button type="submit" disabled={busy} className="btn btn-primary w-full">{busy ? 'Searching…' : <>Find routes <ArrowRight/></>}</button>
+          </form>
+        </Card>
+      </div>
+      <div className="min-w-0 space-y-4">
+        {error ? <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-[13px] text-bad ring-1 ring-bad/20">{error}</p> : null}
+        {busy && !trip ? <div className="space-y-3">{[0,1,2].map(i => <Skeleton key={i} className="h-28 w-full !rounded-2xl"/>)}</div> : null}
+        {trip ? (
+          <section aria-label="Trip options" className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="mr-auto text-[14px]"><b className="font-semibold">{trip.from}</b> <span className="text-faint">→</span> <b className="font-semibold">{trip.to}</b>
+                <span className="text-mute"> · after {trip.after}</span></p>
+              <span className="text-[12.5px] text-mute">Running late?</span>
+              {[0,5,10,15].map(m => (
+                <button key={m} type="button" className="chip" aria-pressed={later === m} disabled={busy} onClick={() => void plan(m)}>{m ? '+'+m+' min' : 'On time'}</button>
+              ))}
+            </div>
+            <ul className="space-y-3">
+              {trip.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} onToggle={() => setOpen(open === i ? -1 : i)}/>)}
+            </ul>
+            <p className="px-1 text-[12px] leading-relaxed text-faint">
+              {trip.feed.attribution} · {trip.feed.licence} · valid {trip.feed.validFrom}–{trip.feed.validTo}. Scheduled times, not live.
+              {trip.feed.fares ? ' Fares are the published single-journey fares.' : ' Fares are not published in this timetable.'}{/unofficial/i.test(trip.feed.attribution) ? ' Unofficial data: some timetables may be wrong.' : ''} Arrival times round up, departures down.
+            </p>
+          </section>
+        ) : !busy && !error ? (
+          <Card index={2}><Empty icon={<Route/>} title="Search a route" body="Pick a timetable, choose two stops and a time. Options appear here, fastest first."/></Card>
+        ) : null}
+      </div>
     </div>
   );
 }

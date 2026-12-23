@@ -1,75 +1,66 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Pending } from './api.ts';
-import { Lock, Send, Shield, Spark } from './icons.tsx';
+import { Chat, Lock, Send, Shield, Spark } from './icons.tsx';
+import { Badge, ease } from './ui.tsx';
+
+// The copilot as an inline card, and the confirmation dialog for saving or locking.
+// Replies are rendered by the server from checked values; this file only lays them out.
 
 export type Message = Readonly<{id:number;role:'you'|'doorfare'|'event';text:string;label?:'recorded'|'what-if';stop?:string}>;
-const ease = [0.22, 1, 0.36, 1] as const;
-const ideas = ['When should I leave?','What if my bus reaches at 04:30?','What if I miss the city bus?','How much will it cost?','Why is the transfer tight?'];
+const ideas = ['When should I leave?','What if my bus reaches at 04:30?','My bus is running 10 min late','What if I miss the city bus?','How much will it cost?'];
 
 // Scenario values carry the renderer's per-value marker. Show one label per message instead.
 function marked(text:string) {
   const adjusted = text.includes('what-if adjusted · ');
   const scenario = adjusted || text.includes('what-if · ');
   const clean = text.replaceAll('what-if adjusted · ','').replaceAll('what-if · ','');
-  return <>{scenario ? <span className="mb-1 block w-fit rounded-full bg-warn/15 px-2 text-[10px] text-warn">{adjusted ? 'estimate with your conditions' : 'what-if'}</span> : null}{clean}</>;
+  return <>{scenario ? <span className="mb-1 block w-fit"><Badge tone="warn">{adjusted ? 'estimate with your conditions' : 'what-if'}</Badge></span> : null}{clean}</>;
 }
 
-export function AskDock({messages,busy,provider,onSend,suggestions = ideas}:{messages:readonly Message[];busy:boolean;provider:string;
-  onSend:(m:string)=>void;suggestions?:readonly string[]}) {
-  const [open,setOpen] = useState(false);
+export function ChatCard({messages,busy,provider,onSend,suggestions = ideas,id = 'ask'}:{messages:readonly Message[];busy:boolean;provider:string;
+  onSend:(m:string)=>void;suggestions?:readonly string[];id?:string}) {
   const [draft,setDraft] = useState('');
-  const end = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) end.current?.scrollIntoView({behavior:'smooth',block:'end'}); },[messages.length,busy,open]);
-  const send = (m:string) => { if (!m.trim() || busy) return; setOpen(true); onSend(m.trim()); setDraft(''); };
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const b = box.current; if (b) b.scrollTo({top:b.scrollHeight,behavior:'smooth'}); },[messages.length,busy]);
+  const send = (m:string) => { if (!m.trim() || busy) return; onSend(m.trim()); setDraft(''); };
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-3 sm:pb-5">
-      <div className="pointer-events-auto w-full max-w-[44rem]">
-        <AnimatePresence>
-          {open ? (
-            <motion.section aria-label="Conversation with DoorFare" initial={{opacity:0,y:20,scale:.98}} animate={{opacity:1,y:0,scale:1}}
-              exit={{opacity:0,y:20,scale:.98}} transition={{duration:.35,ease}} className="glass mb-2 flex max-h-[min(60vh,32rem)] flex-col overflow-hidden !bg-[#17132e]/85">
-              <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-                <p className="flex items-center gap-2 text-sm"><Spark className="text-ember"/>Ask DoorFare <span className="text-xs text-faint">{provider}</span></p>
-                <button type="button" onClick={() => setOpen(false)} className="text-xs text-faint hover:text-ink" aria-label="Close conversation">close</button>
+    <motion.section initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.45,delay:.3,ease}} className="card flex flex-col overflow-hidden" aria-label="Ask DoorFare">
+      <header className="flex items-center gap-3 border-b border-line px-5 py-4">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-ember-soft text-dawn"><Spark/></span>
+        <div className="min-w-0 flex-1"><h2 className="text-[15px] font-semibold">Ask DoorFare</h2><p className="truncate text-[12.5px] text-mute">{provider}</p></div>
+      </header>
+      <div ref={box} className="max-h-[22rem] min-h-[9rem] space-y-3 overflow-y-auto bg-sunk/60 px-4 py-4" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="flex flex-col items-center py-4 text-center text-[12.5px] text-mute"><Chat className="mb-2 text-[20px] text-faint"/>Ask in your own words. Answers use only checked times and fares.</div>
+        ) : null}
+        {messages.map(m => (
+          <motion.div key={m.id} initial={{opacity:0,y:8,scale:.98}} animate={{opacity:1,y:0,scale:1}} transition={{duration:.25,ease}}
+            className={m.role === 'you' ? 'flex justify-end' : m.role === 'event' ? 'flex justify-center' : 'flex'}>
+            {m.role === 'event' ? <span className="rounded-full bg-surface px-3 py-1 text-[11.5px] text-mute ring-1 ring-line">{m.text}</span> : (
+              <div className={'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed '+
+                (m.role === 'you' ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-surface ring-1 ring-line')}>
+                <p>{marked(m.text)}</p>
+                {m.stop && m.stop !== 'replied' && m.stop !== 'confirmation_needed' ? (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-faint"><Shield/>checked explanation</p>) : null}
+                {m.stop === 'confirmation_needed' ? <p className="mt-1 flex items-center gap-1 text-[11px] text-warn"><Lock/>waiting for your confirmation</p> : null}
               </div>
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
-                {messages.map(m => (
-                  <motion.div key={m.id} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.25}}
-                    className={m.role === 'you' ? 'flex justify-end' : m.role === 'event' ? 'flex justify-center' : 'flex'}>
-                    {m.role === 'event' ? <span className="rounded-full bg-white/[.06] px-3 py-1 text-[11px] text-mute">{m.text}</span> : (
-                      <div className={'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed ' +
-                        (m.role === 'you' ? 'rounded-br-md bg-ember text-[#1b0f0a]' : 'rounded-bl-md bg-white/[.06]')}>
-                        <p>{marked(m.text)}</p>
-                        {m.stop && m.stop !== 'replied' && m.stop !== 'confirmation_needed' ? (
-                          <p className="mt-1 flex items-center gap-1 text-[10px] text-faint"><Shield/>checked explanation</p>) : null}
-                        {m.stop === 'confirmation_needed' ? <p className="mt-1 flex items-center gap-1 text-[10px] text-warn"><Lock/>waiting for your confirmation</p> : null}
-                      </div>
-                    )}
-                  </motion.div>
-                ))}
-                {busy ? <div className="flex gap-1 px-1" aria-label="Thinking">{[0,1,2].map(i => (
-                  <motion.span key={i} className="h-1.5 w-1.5 rounded-full bg-mute" animate={{opacity:[.25,1,.25]}} transition={{repeat:Infinity,duration:1,delay:i*.15}}/>))}</div> : null}
-                <div ref={end}/>
-              </div>
-              <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
-                {suggestions.map(p => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="chip shrink-0 text-xs">{p}</button>)}
-              </div>
-            </motion.section>
-          ) : null}
-        </AnimatePresence>
-        <form onSubmit={e => { e.preventDefault(); send(draft); }} className="glass flex items-center gap-2 !rounded-full p-1.5 pl-5 focus-within:border-ember/60">
-          <Spark className="shrink-0 text-ember"/>
-          <label htmlFor="ask" className="sr-only">Ask DoorFare</label>
-          <input id="ask" ref={input} value={draft} onChange={e => setDraft(e.target.value)} onFocus={() => messages.length > 1 && setOpen(true)}
-            maxLength={500} autoComplete="off" placeholder="Ask about tonight's trip…"
-            className="min-w-0 flex-1 bg-transparent py-2 text-[15px] placeholder:text-faint focus:outline-none focus-visible:outline-none"/>
-          <button type="submit" disabled={busy || !draft.trim()} aria-label="Send"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ember text-[#1b0f0a] transition hover:scale-105 disabled:opacity-40"><Send/></button>
-        </form>
+            )}
+          </motion.div>
+        ))}
+        {busy ? <div className="flex gap-1 px-1" aria-label="Thinking">{[0,1,2].map(i => (
+          <motion.span key={i} className="h-1.5 w-1.5 rounded-full bg-mute" animate={{opacity:[.25,1,.25]}} transition={{repeat:Infinity,duration:1,delay:i*.15}}/>))}</div> : null}
       </div>
-    </div>
+      <div className="flex gap-1.5 overflow-x-auto border-t border-line px-3 py-2.5 scrollbar-none">
+        {suggestions.map(p => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="chip shrink-0 !text-[12px]">{p}</button>)}
+      </div>
+      <form onSubmit={e => { e.preventDefault(); send(draft); }} className="flex items-center gap-2 border-t border-line p-2.5">
+        <label htmlFor={id} className="sr-only">Ask DoorFare</label>
+        <input id={id} value={draft} onChange={e => setDraft(e.target.value)} maxLength={500} autoComplete="off" placeholder="Ask about tonight's trip…"
+          className="field !border-transparent !shadow-none focus:!border-transparent focus:!shadow-none"/>
+        <button type="submit" disabled={busy || !draft.trim()} aria-label="Send" className="btn btn-primary !h-10 !w-10 !p-0"><Send/></button>
+      </form>
+    </motion.section>
   );
 }
 
@@ -80,20 +71,19 @@ export function ConfirmSheet({pending,onConfirm,onDecline}:{pending:{p:Pending;t
   return (
     <AnimatePresence>
       {pending ? (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-6"
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f1222]/45 backdrop-blur-[2px] sm:items-center sm:p-6"
           initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onKeyDown={e => { if (e.key === 'Escape') onDecline(); }}>
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="glass w-full max-w-md !rounded-b-none !bg-[#1b1636]/95 p-6 sm:!rounded-b-[24px]"
-            initial={{y:80,opacity:0}} animate={{y:0,opacity:1}} exit={{y:80,opacity:0}} transition={{type:'spring',stiffness:340,damping:30}}>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-ember/15 text-ember"><Lock/></span>
-            <h2 id="sheet-title" className="serif mt-3 text-3xl">{create ? 'Save this trip first?' : 'Keep this leg fixed?'}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-mute">
+          <motion.div role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="w-full max-w-md rounded-t-2xl bg-surface p-6 shadow-2xl sm:rounded-2xl"
+            initial={{y:60,opacity:0,scale:.98}} animate={{y:0,opacity:1,scale:1}} exit={{y:60,opacity:0}} transition={{type:'spring',stiffness:380,damping:32}}>
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-ember-soft text-[18px] text-dawn"><Lock/></span>
+            <h2 id="sheet-title" className="mt-4 text-[18px] font-semibold tracking-tight">{create ? 'Save this trip first?' : 'Keep this leg fixed?'}</h2>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-mute">
               {create ? 'To mark a booking, DoorFare first saves this trip as yours. Nothing is booked or paid.'
-                : 'DoorFare will treat this service and departure as booked, and future replans will never move it. Nothing is booked or checked with the operator.'}
+                : 'DoorFare will treat this service and departure as booked, and future re-plans will never move it. Nothing is booked or checked with the operator.'}
             </p>
-            <div className="mt-6 flex gap-2">
-              <button ref={first} type="button" onClick={onDecline} className="flex-1 rounded-full border border-line px-4 py-3 text-sm hover:bg-white/[.05]">Not now</button>
-              <button type="button" onClick={onConfirm} className="flex-1 rounded-full bg-ember px-4 py-3 text-sm font-semibold text-[#1b0f0a] hover:brightness-110">
-                {create ? 'Save trip' : 'Yes, keep it fixed'}</button>
+            <div className="mt-6 flex gap-3">
+              <button ref={first} type="button" onClick={onDecline} className="btn btn-secondary flex-1">Not now</button>
+              <button type="button" onClick={onConfirm} className="btn btn-primary flex-1">{create ? 'Save trip' : 'Yes, keep it fixed'}</button>
             </div>
           </motion.div>
         </motion.div>

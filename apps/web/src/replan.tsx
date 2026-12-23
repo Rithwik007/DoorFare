@@ -17,14 +17,14 @@ export function Replan({view,busy,result,progress,onAsk,onPick,onStart,onProgres
   const report = () => { if (!/^\d{2}:\d{2}$/.test(time)) return; const next = [...reports,{leg,event,time}]; setReports(next); onProgress(next); };
   if (!view.saved) return (
     <section className="glass p-6 sm:p-8" aria-labelledby="replan-title">
-      <h2 id="replan-title" className="serif text-3xl">Re-plan around a delay</h2>
+      <h2 id="replan-title" className="text-[17px] font-semibold tracking-tight">Re-plan around a delay</h2>
       <p className="mt-2 text-sm text-mute">Save the journey first (or mark a leg as booked). A re-plan only ever changes a saved plan, and only after you confirm.</p>
     </section>
   );
   return (
     <section id="replan" className="glass p-6 sm:p-8" aria-labelledby="replan-title">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="replan-title" className="serif text-3xl">Re-plan around a delay</h2>
+        <h2 id="replan-title" className="text-[17px] font-semibold tracking-tight">Re-plan around a delay</h2>
         {view.active
           ? <span className="rounded-full border border-ok/40 px-3 py-1 text-xs text-ok">Trip started</span>
           : <button type="button" className="chip" disabled={busy} onClick={onStart}>Start trip</button>}
@@ -48,13 +48,13 @@ export function Replan({view,busy,result,progress,onAsk,onPick,onStart,onProgres
         <p className="text-sm text-mute">On the way? Tell us where you are. No location is used: just the leg and the time.</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor="p-event" className="sr-only">Started or finished</label>
-          <select id="p-event" value={event} onChange={e => setEvent(e.target.value as 'started'|'finished')} className="rounded-full border border-line bg-transparent px-3 py-1.5 [color-scheme:dark]">
+          <select id="p-event" value={event} onChange={e => setEvent(e.target.value as 'started'|'finished')} className="rounded-full border border-line bg-transparent px-3 py-1.5 ">
             <option value="started">I started</option><option value="finished">I finished</option></select>
           <label htmlFor="p-leg" className="sr-only">Leg</label>
-          <select id="p-leg" value={leg} onChange={e => setLeg(e.target.value)} className="max-w-[16rem] rounded-full border border-line bg-transparent px-3 py-1.5 [color-scheme:dark]">
+          <select id="p-leg" value={leg} onChange={e => setLeg(e.target.value)} className="max-w-[16rem] rounded-full border border-line bg-transparent px-3 py-1.5 ">
             {view.legs.map(l => <option key={l.key} value={l.key}>{legName(l.key)}</option>)}</select>
           <label htmlFor="p-time" className="sr-only">At</label>
-          <input id="p-time" type="time" value={time} onChange={e => setTime(e.target.value)} className="rounded-full border border-line bg-transparent px-3 py-1.5 [color-scheme:dark]"/>
+          <input id="p-time" type="time" value={time} onChange={e => setTime(e.target.value)} className="rounded-full border border-line bg-transparent px-3 py-1.5 "/>
           <button type="button" className="chip" disabled={busy || !time} onClick={report}>I'm here</button>
           {reports.length ? <button type="button" className="text-xs text-faint hover:text-ink" onClick={() => { setReports([]); }}>clear ({reports.length})</button> : null}
         </div>
@@ -74,10 +74,10 @@ export function Replan({view,busy,result,progress,onAsk,onPick,onStart,onProgres
             {result.options.length ? (
               <ol className="mt-4 space-y-2">
                 {result.options.map(o => (
-                  <li key={o.approval} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-line bg-white/[.03] px-4 py-3">
+                  <li key={o.approval} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line bg-sunk px-4 py-3">
                     <span className="serif text-2xl leading-none">{o.departure}</span>
                     <span className="text-sm"><b className="text-dawn">{o.route}</b> · gate by {o.gate} · {o.later} later · {o.fare}</span>
-                    <button type="button" className="ml-auto rounded-full bg-ember px-4 py-1.5 text-sm font-semibold text-[#1b0f0a] disabled:opacity-50"
+                    <button type="button" className="ml-auto btn btn-primary !py-1.5 disabled:opacity-50"
                       disabled={busy} onClick={() => onPick(o.approval)}>Switch to this bus</button>
                   </li>
                 ))}

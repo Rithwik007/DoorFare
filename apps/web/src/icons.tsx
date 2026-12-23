@@ -29,6 +29,24 @@ export const Clock = (p:P) => <Svg {...p}><circle cx="12" cy="12" r="9"/><path d
 export const Flag = (p:P) => <Svg {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></Svg>;
 export const Pin = (p:P) => <Svg {...p}><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/></Svg>;
 
+export const Grid = (p:P) => <Svg {...p}><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></Svg>;
+export const Route = (p:P) => <Svg {...p}><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></Svg>;
+export const Flask = (p:P) => <Svg {...p}><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7.5 15h9"/></Svg>;
+export const Home = (p:P) => <Svg {...p}><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/><path d="M10 21v-6h4v6"/></Svg>;
+export const Gauge = (p:P) => <Svg {...p}><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.3"/></Svg>;
+export const Locate = (p:P) => <Svg {...p}><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></Svg>;
+export const Chat = (p:P) => <Svg {...p}><path d="M5 18l-1.5 3.5L8 20h9a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v9"/><path d="M8.5 10.5h7M8.5 14h4"/></Svg>;
+export const Plus = (p:P) => <Svg {...p}><path d="M12 5v14M5 12h14"/></Svg>;
+export const ArrowRight = (p:P) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6 6"/></Svg>;
+export const Swap = (p:P) => <Svg {...p}><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></Svg>;
+export const Database = (p:P) => <Svg {...p}><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></Svg>;
+export const Menu = (p:P) => <Svg {...p}><path d="M4 7h16M4 12h16M4 17h16"/></Svg>;
+export const X = (p:P) => <Svg {...p}><path d="M6 6l12 12M18 6L6 18"/></Svg>;
+export const Info = (p:P) => <Svg {...p}><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></Svg>;
+export const Wallet = (p:P) => <Svg {...p}><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></Svg>;
+export const Door = (p:P) => <Svg {...p}><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M4 21h16"/><circle cx="14.5" cy="12.5" r=".9"/></Svg>;
+export const Brain = (p:P) => <Svg {...p}><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></Svg>;
+
 export const modeIcon = {walk:Walk, metro:Metro, intercity_bus:Coach, local_bus:Bus, personal_lift:Coach} as const;
 export const modeName = {walk:'Walk', metro:'Metro', intercity_bus:'Intercity bus', local_bus:'Local bus', personal_lift:'Lift'} as const;
 export const modeColor = {walk:'var(--walk)', metro:'var(--metro)', intercity_bus:'var(--intercity)', local_bus:'var(--local)', personal_lift:'var(--walk)'} as const;

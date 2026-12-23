@@ -28,7 +28,7 @@ export function Hero({view,onReset,actions}:{view:CanvasView;onReset:()=>void;ac
       <div className="mt-5 grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <div>
           <p className="text-xs text-faint uppercase tracking-[.18em]">Leave by</p>
-          <p className="serif text-[clamp(2.9rem,13vw,5.6rem)] leading-[.9]" title={leave?.clock}>{leave?.display ?? '—'}</p>
+          <p className="serif text-[clamp(2.6rem,9vw,4.2rem)] leading-[.95]" title={leave?.clock}>{leave?.display ?? '—'}</p>
           <p className="mt-1 truncate text-xs text-mute">{view.legs[0]?.from}</p>
         </div>
         <svg viewBox="0 0 120 60" className="mb-8 hidden w-28 sm:block" aria-hidden="true">
@@ -43,7 +43,7 @@ export function Hero({view,onReset,actions}:{view:CanvasView;onReset:()=>void;ac
           <AnimatePresence mode="popLayout">
             <motion.p key={gate?.display} initial={{opacity:0,y:14,filter:'blur(6px)'}} animate={{opacity:1,y:0,filter:'blur(0px)'}}
               exit={{opacity:0,y:-14,filter:'blur(6px)'}} transition={{duration:.5,ease}}
-              className={'serif text-[clamp(2.9rem,13vw,5.6rem)] leading-[.9] ' + (view.whatIf ? 'text-warn' : 'text-dawn')} title={gate?.clock}>
+              className={'serif text-[clamp(2.6rem,9vw,4.2rem)] leading-[.95] ' + (view.whatIf ? 'text-warn' : 'text-dawn')} title={gate?.clock}>
               {gate?.display ?? '—'}
             </motion.p>
           </AnimatePresence>
@@ -98,13 +98,7 @@ function Segment({leg,onBook,children}:{leg:CanvasLeg;onBook:(l:CanvasLeg)=>void
               : walk ? 'repeating-linear-gradient(var(--walk) 0 4px, transparent 4px 9px)' : modeVar[leg.mode]}}/>
       </span>
       <div className={'relative my-2 min-w-0 ' + (night ? 'py-3' : 'py-1')}>
-        {night ? (
-          <div className="pointer-events-none absolute inset-0 -left-8 overflow-hidden" aria-hidden>
-            {[[12,18],[30,62],[58,30],[74,72],[88,40],[46,84]].map(([x,y],i) => (
-              <span key={i} className="absolute h-[2px] w-[2px] rounded-full bg-ink/60" style={{left:`${x}%`,top:`${y}%`}}/>
-            ))}
-          </div>
-        ) : null}
+        {night ? <div className="pointer-events-none absolute inset-0 -left-3 rounded-xl bg-gradient-to-r from-[#eef0ff] to-transparent" aria-hidden/> : null}
         <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5 text-sm" style={{color:modeVar[leg.mode]}}>
             <Icon/>{modeWords[leg.mode]}{leg.service ? <b className="font-semibold text-ink">{leg.service}</b> : null}
@@ -133,7 +127,7 @@ export function Ribbon({view,onBook}:{view:CanvasView;onBook:(l:CanvasLeg)=>void
   const onward = view.transfers[1]?.original;
   return (
     <section className="glass px-4 py-6 sm:px-8" aria-label="Your journey, stop by stop">
-      <h2 className="serif mb-4 pl-1 text-3xl">Your night</h2>
+      <h2 className="mb-3 pl-1 text-[17px] font-semibold tracking-tight">Your night</h2>
       <ol>
         {legs.map((leg,i) => {
           const time = i === 0 ? leg.depart : legs[i-1]?.arrive ?? leg.depart;

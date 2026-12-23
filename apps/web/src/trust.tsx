@@ -17,7 +17,7 @@ export function Checks({view}:{view:CanvasView}) {
   const checks = (f?.checks ?? []).filter(c => { const k = c.reason; if (seen.has(k)) return false; seen.add(k); return true; });
   return (
     <section className="glass p-6 sm:p-8" aria-labelledby="checks-title">
-      <h2 id="checks-title" className="serif text-3xl">What we checked</h2>
+      <h2 id="checks-title" className="text-[17px] font-semibold tracking-tight">What we checked</h2>
       <ul className="mt-4 space-y-2.5">
         {checks.map((c,i) => (
           <motion.li key={c.reason} initial={{opacity:0,y:6}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:i*.05}}
@@ -43,8 +43,8 @@ export function Fare({view}:{view:CanvasView}) {
   return (
     <section className="glass p-6 sm:p-8" aria-labelledby="fare-title">
       <div className="flex items-baseline justify-between">
-        <h2 id="fare-title" className="serif text-3xl">Fare</h2>
-        <p className="serif text-4xl text-dawn">{view.fare.total ?? 'Unknown'}</p>
+        <h2 id="fare-title" className="text-[17px] font-semibold tracking-tight">Fare</h2>
+        <p className="num text-[30px] text-dawn">{view.fare.total ?? 'Unknown'}</p>
       </div>
       <ul className="mt-4 space-y-2 text-sm">
         {priced.map(l => (

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.ts';
 import { loadOwner, loadSession, storeOwner, storeSession } from './saved.ts';
 import type { CanvasLeg, CanvasView, Condition, Pending } from './api.ts';
-import { AskDock, ConfirmSheet } from './ask.tsx';
+import { ChatCard, ConfirmSheet } from './ask.tsx';
+import { Skeleton } from './ui.tsx';
 import type { Message } from './ask.tsx';
 import { Hero, Ribbon } from './journey.tsx';
 import { ArrivalWhatIf, RunningLate } from './late.tsx';
@@ -126,43 +127,54 @@ export function SampleNight() {
   const jump = (id:string) => document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] pb-40">
-      <div className="mb-6 text-center">
-        <p className="text-xs tracking-[.2em] text-faint uppercase">Sample night</p>
-        <h1 className="serif mt-2 text-4xl">The recorded trip, replayed</h1>
-        <p className="mt-2 text-sm text-mute">One real overnight journey from the research data. Try what-ifs, delays and the grounded copilot.</p>
-      </div>
-      {error ? <p role="alert" className="glass mb-4 px-5 py-3 text-sm text-bad">{error}</p> : null}
+    <div className="space-y-6">
+      <motion.div initial={{opacity:0,y:-6}} animate={{opacity:1,y:0}} transition={{duration:.35}} className="card flex flex-wrap items-center gap-4 overflow-hidden p-0">
+        <img src="./images/mgbs-hyderabad.jpg" alt="" className="h-24 w-40 object-cover sm:w-56"/>
+        <div className="min-w-0 flex-1 py-3 pr-4">
+          <p className="text-[16px] font-semibold tracking-tight">One recorded night, replayed</p>
+          <p className="text-[13px] text-mute">A real Panjagutta → CHRIST Central Campus journey from the research data. Save it, lock the bus, report a delay, re-plan, or ask the copilot.</p>
+        </div>
+        <div className="hidden gap-2 pr-5 md:flex">
+          <button type="button" className="chip" onClick={() => jump('replan')}>Re-plan a delay</button>
+          <button type="button" className="chip" onClick={() => jump('arrival')}>Early or late?</button>
+          <button type="button" className="chip" onClick={() => document.getElementById('ask-lab')?.focus()}>Ask</button>
+        </div>
+      </motion.div>
+      {error ? <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-[13px] text-bad ring-1 ring-bad/20">{error}</p> : null}
       {view ? (
-        <motion.main className="space-y-5" initial="hidden" animate="show" variants={{hidden:{},show:{transition:{staggerChildren:.08}}}}>
-          {[
-            <Hero key="hero" view={view} onReset={() => void arrival(null)} actions={<>
-              <button type="button" className="chip" onClick={() => jump('late')}>Running late?</button>
-              <button type="button" className="chip" onClick={() => jump('arrival')}>Bus early or late?</button>
-              <button type="button" className="chip" onClick={() => document.getElementById('ask')?.focus()}>Ask a question</button>
-            </>}/>,
-            <Ribbon key="ribbon" view={view} onBook={l => void book(l)}/>,
-            <RunningLate key="late" view={view} busy={busy} conditions={conditions}
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 space-y-6">
+            <Hero view={view} onReset={() => void arrival(null)} actions={null}/>
+            <Ribbon view={view} onBook={l => void book(l)}/>
+            <Replan view={view} busy={busy} result={recovery} onAsk={m => void replan(m)} onPick={a => void pick(a)} onStart={() => void startTrip()}
+              progress={progress} onProgress={x => void reportProgress(x)}/>
+            <RunningLate view={view} busy={busy} conditions={conditions}
               onReport={m => void lab(conditions,m)}
-              onCondition={id => void lab(conditions.includes(id) ? conditions.filter(c => c !== id) : [...conditions,id],delay)}/>,
- <Replan key="replan" view={view} busy={busy} result={recovery} onAsk={m => void replan(m)} onPick={a => void pick(a)} onStart={() => void startTrip()}
-              progress={progress} onProgress={x => void reportProgress(x)}/>,
-            <ArrivalWhatIf key="arrival" view={view} busy={busy} onArrival={t => void arrival(t)}/>,
-            <div key="pair" className="grid gap-5 md:grid-cols-[1.25fr_1fr]"><Checks view={view}/><Fare view={view}/></div>
-          ].map(node => (
-            <motion.div key={node.key} variants={{hidden:{opacity:0,y:18},show:{opacity:1,y:0,transition:{duration:.6,ease:[0.22,1,0.36,1]}}}}>{node}</motion.div>
-          ))}
-          <p className="pt-2 text-center text-[11px] text-faint">{view.banner}. No live tracking, bookings or seat availability.</p>
-        </motion.main>
-      ) : !error ? <div className="grid h-[50vh] place-items-center"><span className="serif animate-pulse text-3xl text-mute">Loading the sample…</span></div> : null}
-      {preference ? (
-        <div className="glass fixed inset-x-4 bottom-28 z-40 mx-auto flex max-w-[44rem] flex-wrap items-center gap-3 px-5 py-3 text-sm" role="dialog" aria-label="Remember a preference">
-          <span className="flex-1">Remember this preference on this server?</span>
-          <button type="button" className="rounded-full bg-ember px-4 py-1.5 font-semibold text-[#1b0f0a]" onClick={() => void rememberPreference()}>Remember</button>
-          <button type="button" className="chip" onClick={() => setPreference(null)}>Not now</button>
+              onCondition={id => void lab(conditions.includes(id) ? conditions.filter(c => c !== id) : [...conditions,id],delay)}/>
+            <ArrivalWhatIf view={view} busy={busy} onArrival={t => void arrival(t)}/>
+            <p className="px-1 text-[12px] text-faint">{view.banner}. No live tracking, bookings or seat availability.</p>
+          </div>
+          <div className="space-y-6 xl:sticky xl:top-24 xl:self-start">
+            {preference ? (
+              <motion.div initial={{opacity:0,scale:.97}} animate={{opacity:1,scale:1}} className="card p-4" role="dialog" aria-label="Remember a preference">
+                <p className="text-[13.5px] font-medium">Remember this preference on this server?</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="btn btn-primary flex-1 !py-2" onClick={() => void rememberPreference()}>Remember</button>
+                  <button type="button" className="btn btn-secondary flex-1 !py-2" onClick={() => setPreference(null)}>Not now</button>
+                </div>
+              </motion.div>
+            ) : null}
+            <ChatCard id="ask-lab" messages={messages} busy={busy} provider={provider} onSend={m => void send(m)}/>
+            <Checks view={view}/>
+            <Fare view={view}/>
+          </div>
+        </div>
+      ) : !error ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="space-y-6">{[0,1,2].map(i => <Skeleton key={i} className="h-48 w-full !rounded-2xl"/>)}</div>
+          <Skeleton className="h-96 w-full !rounded-2xl"/>
         </div>
       ) : null}
-      <AskDock messages={messages} busy={busy} provider={provider} onSend={m => void send(m)}/>
       <ConfirmSheet pending={pending} onConfirm={() => void decide(true)} onDecline={() => void decide(false)}/>
     </div>
   );

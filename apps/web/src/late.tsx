@@ -21,11 +21,11 @@ export function RunningLate({view,busy,onReport,conditions,onCondition}:{view:Ca
   return (
     <section id="late" className="glass p-6 sm:p-8" aria-labelledby="late-title">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="late-title" className="serif text-3xl">Running late?</h2>
+        <h2 id="late-title" className="text-[17px] font-semibold tracking-tight">Running late?</h2>
         <div role="radiogroup" aria-label="Where the delay happens" className="flex gap-1 rounded-full border border-line p-1 text-xs">
           {view.transfers.map((t,i) => (
             <button key={t.key} type="button" role="radio" aria-checked={i === which} onClick={() => setWhich(i)}
-              className={'rounded-full px-3 py-1 transition ' + (i === which ? 'bg-ink text-sky' : 'text-mute hover:text-ink')}>
+              className={'rounded-full px-3 py-1 transition ' + (i === which ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>
               {i === 0 ? 'Before the overnight bus' : 'Overnight bus is late'}
             </button>
           ))}
@@ -47,7 +47,7 @@ export function RunningLate({view,busy,onReport,conditions,onCondition}:{view:Ca
       </div>
 
       <div className="mt-5" aria-live="polite">
-        <div className="relative h-2 overflow-hidden rounded-full bg-white/[.06]" role="img"
+        <div className="relative h-2 overflow-hidden rounded-full bg-sunk" role="img"
           aria-label={broken ? 'Connection missed' : 'Spare time: '+(row ? row.slackShort : gauge?.slackShort ?? 'unknown')}>
           <motion.div className="h-full rounded-full" style={{originX:0,background:broken ? 'var(--bad)' : gauge?.fragile ? 'linear-gradient(90deg,var(--ember),var(--warn))' : 'var(--ok)'}}
             initial={false} animate={{scaleX:broken ? 1 : Math.max(left/base,.015),opacity:broken ? .35 : 1}}
@@ -64,7 +64,7 @@ export function RunningLate({view,busy,onReport,conditions,onCondition}:{view:Ca
                 <div className="flex items-start gap-2">
                   <Alert className="mt-1.5 shrink-0 text-bad"/>
                   <div>
-                    <p className="serif text-2xl leading-tight">You'd miss it. Take <span className="text-dawn">{row.continuation.route}</span> at {row.continuation.departure}.</p>
+                    <p className="text-[17px] font-semibold leading-snug">You'd miss it. Take <span className="text-dawn">{row.continuation.route}</span> at {row.continuation.departure}.</p>
                     <p className="mt-1 text-sm text-mute">At the gate about <b className="text-ink">{row.gateShort}</b>{row.gateDelayShort ? <>, roughly {row.gateDelayShort} later than planned</> : null}.</p>
                   </div>
                 </div>
@@ -72,7 +72,7 @@ export function RunningLate({view,busy,onReport,conditions,onCondition}:{view:Ca
             ) : (
               <div className="flex items-start gap-2">
                 <Check className="mt-1.5 shrink-0 text-ok"/>
-                <div><p className="serif text-2xl leading-tight">You'll still make it.</p>
+                <div><p className="text-[17px] font-semibold leading-snug">You'll still make it.</p>
                   <p className="mt-1 text-sm text-mute">About <b className="text-ink">{row.slackShort}</b> to spare. Gate time unchanged{row.gateShort ? <> at {row.gateShort}</> : null}.</p></div>
               </div>
             )}
@@ -96,7 +96,7 @@ export function ArrivalWhatIf({view,busy,onArrival}:{view:CanvasView;busy:boolea
   const [time,setTime] = useState('');
   return (
     <section id="arrival" className="glass p-6 sm:p-8" aria-labelledby="arr-title">
-      <h2 id="arr-title" className="serif text-3xl">Bus arriving early or late?</h2>
+      <h2 id="arr-title" className="text-[17px] font-semibold tracking-tight">Bus arriving early or late?</h2>
       <p className="mt-1 text-sm text-mute">Enter when the overnight bus actually reaches Kempegowda. We pick the best city bus for it.</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {['04:15','04:30','04:45','05:00'].map(t => (
@@ -105,7 +105,7 @@ export function ArrivalWhatIf({view,busy,onArrival}:{view:CanvasView;busy:boolea
         <form className="flex items-center gap-1.5" onSubmit={e => { e.preventDefault(); if (/^\d{2}:\d{2}$/.test(time)) onArrival(time); }}>
           <label htmlFor="arr-time" className="sr-only">Arrival time</label>
           <input id="arr-time" type="time" value={time} onChange={e => setTime(e.target.value)}
-            className="rounded-full border border-line bg-transparent px-3 py-1.5 text-sm [color-scheme:dark] focus:border-ember focus:outline-none"/>
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm focus:border-ember focus:outline-none"/>
           <button type="submit" className="chip" disabled={busy || !time}>check</button>
         </form>
         {view.whatIf ? <button type="button" className="ml-auto text-xs text-faint hover:text-ink" onClick={() => onArrival(null)}>back to timetable</button> : null}

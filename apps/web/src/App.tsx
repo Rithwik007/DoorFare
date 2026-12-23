@@ -1,70 +1,50 @@
-import { MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { AskDock } from './ask.tsx';
-import { PlannerCard, Results, useDoor } from './door.tsx';
+import { DataPage } from './data.tsx';
+import { useDoor } from './door.tsx';
+import { ArrowRight, Plus } from './icons.tsx';
+import { PlanPage, Tonight } from './night.tsx';
 import { PlanTrip } from './plan.tsx';
 import { SampleNight } from './sample.tsx';
-import { Footer, HeroArt, HowItWorks, Nav, Trust } from './site.tsx';
-import type { Page } from './site.tsx';
+import { MobileTabs, Sidebar, Topbar, pages } from './shell.tsx';
+import type { Page } from './shell.tsx';
+import { ToastProvider } from './ui.tsx';
 
-const ease = [0.22, 1, 0.36, 1] as const;
-
+// The dashboard (docs/design/dashboard.md): one shell, five pages. The door-to-door state lives
+// here so Plan and Tonight share it and a saved plan opens straight onto Tonight.
 export function App() {
-  const [page,setPage] = useState<Page>('home');
   const door = useDoor();
-  // Navigate between pages and sections; sections scroll smoothly once the page is shown.
-  const go = (p:Page, anchor?:string) => {
-    setPage(p);
-    window.setTimeout(() => {
-      if (anchor === 'top' || !anchor) window.scrollTo({top:0,behavior:'smooth'});
-      else document.getElementById(anchor)?.scrollIntoView({behavior:'smooth',block:'start'});
-    },40);
-  };
-  useEffect(() => { document.title = page === 'cities' ? 'City trips · DoorFare' : page === 'sample' ? 'Sample night · DoorFare' : 'DoorFare · Door to door, overnight'; },[page]);
-  const showResults = () => window.setTimeout(() => document.getElementById('results')?.scrollIntoView({behavior:'smooth',block:'start'}),300);
-
+  const [page,setPage] = useState<Page>('plan');
+  const [opened,setOpened] = useState(false);
+  // A plan saved on this device (or one just made) opens on Tonight.
+  useEffect(() => { if (door.view && !opened) { setPage('tonight'); setOpened(true); } },[door.view,opened]);
+  useEffect(() => { document.title = (pages.find(p => p.id === page)?.name ?? 'DoorFare')+' · DoorFare'; },[page]);
+  const go = (p:Page) => { setPage(p); window.scrollTo({top:0,behavior:'smooth'}); };
+  const status = {online:door.saved?.offline ? false : door.cities === null ? null : door.cities.length > 0,
+    feeds:door.cities?.length ?? 0,memory:door.memorySource,hasPlan:!!door.view};
+  const action = page === 'tonight' || page === 'plan'
+    ? (door.view && page === 'plan' ? <button type="button" className="btn btn-secondary hidden !py-2 sm:inline-flex" onClick={() => go('tonight')}>Open tonight’s plan <ArrowRight/></button> : null)
+    : <button type="button" className="btn btn-primary hidden !py-2 sm:inline-flex" onClick={() => go('plan')}><Plus/>Plan a night</button>;
   return (
     <MotionConfig reducedMotion="user">
-      <div className="sky"><i/></div>
-      <div className="grain"/>
-      <Nav page={page} go={go}/>
-      <div className="mx-auto w-full max-w-6xl px-5 pt-24">
-        {page === 'home' ? (
-          <main className="space-y-24 sm:space-y-32">
-            <section id="top" className="grid min-h-[calc(100svh-7rem)] items-center gap-10 lg:grid-cols-[1.05fr_1fr]" aria-labelledby="hero-title">
-              <div>
-                <motion.p initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.6,ease}}
-                  className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-mute">
-                  <span className="h-1.5 w-1.5 rounded-full bg-ok"/>Real timetables · Hyderabad &amp; Bengaluru
-                </motion.p>
-                <motion.h1 id="hero-title" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.8,delay:.08,ease}}
-                  className="serif mt-5 text-[clamp(3rem,7.5vw,5.8rem)] leading-[.95]">
-                  Overnight bus?<br/><span className="italic text-dawn">We’ll plan the rest.</span>
-                </motion.h1>
-                <motion.p initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.8,delay:.18,ease}}
-                  className="mt-5 max-w-md text-[17px] leading-relaxed text-mute">
-                  Tell DoorFare the bus you booked. It works out when to leave home, how to reach the boarding point, and the
-                  ride from the drop-off to your door, with every time checked against real timetables.
-                </motion.p>
-                <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{duration:1,delay:.3}} className="mt-8 hidden max-w-lg lg:block"><HeroArt/></motion.div>
-              </div>
-              <motion.div initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:.8,delay:.2,ease}}>
-                <PlannerCard d={door} onPlanned={showResults}/>
+      <ToastProvider>
+        <Sidebar page={page} go={go} status={status}/>
+        <div className="min-h-screen pb-24 lg:pb-10 lg:pl-[248px]">
+          <Topbar page={page} actions={action}/>
+          <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <AnimatePresence mode="wait">
+              <motion.div key={page} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.28,ease:[0.22,1,0.36,1]}}>
+                {page === 'plan' ? <PlanPage d={door} onPlanned={() => go('tonight')}/>
+                  : page === 'tonight' ? <Tonight d={door} go={go}/>
+                  : page === 'cities' ? <PlanTrip/>
+                  : page === 'lab' ? <SampleNight/>
+                  : <DataPage d={door}/>}
               </motion.div>
-            </section>
-            {door.view ? <section id="results" className="scroll-mt-24"><Results d={door}/></section> : null}
-            <HowItWorks/>
-            <Trust/>
+            </AnimatePresence>
           </main>
-        ) : page === 'cities' ? (
-          <main className="mx-auto max-w-[44rem] pb-24"><PlanTrip/></main>
-        ) : (
-          <main><SampleNight/></main>
-        )}
-      </div>
-      <Footer go={go}/>
-      {page === 'home' && door.view && !door.saved?.offline ? <AskDock messages={door.messages} busy={door.busy} provider="answers come from your plan"
-        onSend={q => void door.ask(q)} suggestions={['When should I leave home?','When do I reach?','My bus is 40 min late','What if I miss the city bus?','How much will it cost?']}/> : null}
+        </div>
+        <MobileTabs page={page} go={go}/>
+      </ToastProvider>
     </MotionConfig>
   );
 }
