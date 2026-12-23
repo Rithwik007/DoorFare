@@ -25,11 +25,11 @@ export function readHindsight(env:Readonly<Record<string,string|undefined>>):
 }
 
 // Per-call timeout. A free host runs a synchronous retain (model extraction plus embedding) slowly,
-// so the default is 45 s (decision 0034). HINDSIGHT_TIMEOUT_MS takes a whole number from 1000 to 120000.
+// so the default is 90 s (decision 0034; warm writes measured 28-41 s on Render). HINDSIGHT_TIMEOUT_MS takes a whole number from 1000 to 120000.
 export function hindsightTimeout(env:Readonly<Record<string,string|undefined>>):number {
   const raw = (env.HINDSIGHT_TIMEOUT_MS ?? '').trim();
   const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
-  return n >= 1000 && n <= 120_000 ? n : 45_000;
+  return n >= 1000 && n <= 120_000 ? n : 90_000;
 }
 
 type Fetch = (url:string, init:RequestInit) => Promise<Response>;

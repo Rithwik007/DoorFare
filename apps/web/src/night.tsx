@@ -134,13 +134,13 @@ function MemoryRow({d}:{d:Door}) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] bg-sunk px-3.5 py-3 text-[13px] ring-1 ring-line">
       <label className="flex items-center gap-2.5 font-medium">
-        <button type="button" role="switch" aria-checked={on} onClick={() => void d.remember(!on)}
-          className={'relative h-5 w-9 rounded-full transition-colors '+(on ? 'bg-ember' : 'bg-line-strong')}>
+        <button type="button" role="switch" aria-checked={on} disabled={d.saving} onClick={() => void d.remember(!on)}
+          className={'relative h-5 w-9 rounded-full transition-colors disabled:opacity-60 '+(on ? 'bg-ember' : 'bg-line-strong')}>
           <motion.span layout transition={{type:'spring',stiffness:600,damping:35}} className={'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow '+(on ? 'right-0.5' : 'left-0.5')}/>
         </button>
         Remember these preferences
       </label>
-      <span className="text-[12.5px] text-mute">{m ? m.note : 'No memory used'}{m && m.source === 'hindsight' ? ' · Hindsight' : ''}</span>
+      <span className="text-[12.5px] text-mute" aria-live="polite">{d.saving ? 'Saving to memory… this can take a minute; your choice already applies' : m ? m.note : 'No memory used'}{m && m.source === 'hindsight' ? ' · Hindsight' : ''}</span>
       {m ? <button type="button" onClick={() => void d.forgetMemory()} className="ml-auto text-[12.5px] font-medium text-bad hover:underline">Forget me</button> : null}
     </div>
   );

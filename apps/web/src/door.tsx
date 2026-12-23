@@ -33,6 +33,8 @@ export function useDoor() {
   const [view,setView] = useState<DoorView|null>(null);
   const [late,setLate] = useState(0);
   const [busy,setBusy] = useState(false);
+  // Hindsight writes take about half a minute on the free host (decision 0034): say so while they run.
+  const [saving,setSaving] = useState(false);
   const [error,setError] = useState<string|null>(null);
   const [saved,setSaved] = useState<{plannedAt:string;offline:boolean}|null>(null);
   const [messages,setMessages] = useState<Message[]>([]);
@@ -59,6 +61,7 @@ export function useDoor() {
     setF(x => ({...x,...(p.walking_speed ? {walk:p.walking_speed} : {}),...(p.transfer_buffer ? buffers[p.transfer_buffer] : {})}));
   }
   async function remember(on:boolean) {
+    setSaving(true);
     try {
       let owner = loadOwner();
       if (!on) { storeConsent(false); if (owner) setMemory(await api.memoryConsent(owner,false)); return; }
@@ -68,12 +71,17 @@ export function useDoor() {
       const b = bufferOf(f);
       setMemory(b ? await api.memorySet(owner,'transfer_buffer',b) : await api.memory(owner));
     } catch { setMemory(m => m ? {...m,used:false,note:'No memory used'} : null); }
+    finally { setSaving(false); }
   }
   async function choose(key:keyof Preferences, value:'standard'|'extra'|'slower') {
     if (key === 'walking_speed') setF(x => ({...x,walk:value as 'standard'|'slower'}));
     else setF(x => ({...x,...buffers[value as keyof typeof buffers]}));
     const owner = loadOwner();
-    if (owner && memory?.consent) try { setMemory(await api.memorySet(owner,key,value)); } catch { /* the choice still applies to this plan */ }
+    if (owner && memory?.consent) {
+      setSaving(true);
+      try { setMemory(await api.memorySet(owner,key,value)); } catch { /* the choice still applies to this plan */ }
+      finally { setSaving(false); }
+    }
   }
   async function forgetMemory() {
     const owner = loadOwner();
@@ -112,6 +120,6 @@ export function useDoor() {
   async function locate(atStop:string) {
     try { setLive((await api.doorProgress(request(late),atStop)).progress); } catch { /* not a stop in this plan */ }
   }
-  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget,memory,memorySource,remember,choose,forgetMemory,live,locate};
+  return {cities,origin,dest,f,set,view,late,busy,error,saved,messages,plan,ask,forget,memory,memorySource,saving,remember,choose,forgetMemory,live,locate};
 }
 export type Door = ReturnType<typeof useDoor>;
