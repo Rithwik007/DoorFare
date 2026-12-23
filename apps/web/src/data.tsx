@@ -1,6 +1,8 @@
 import { motion } from 'motion/react';
 import type { Door } from './door.tsx';
 import { Brain, Check, Database, Locate, Shield, X } from './icons.tsx';
+import { useEffect, useState } from 'react';
+import { api } from './api.ts';
 import { Badge, Card, ease } from './ui.tsx';
 
 // Data & privacy: where every number comes from, what is not checked, and what stays on the
@@ -11,8 +13,10 @@ const checked = ['Every time and fare comes from a timetable search or your own 
   'Metro station entry and exit, and walks between stops, are included',
   'Unknown fares stay unknown, never shown as zero',
   'Your booked bus is never moved, and a leg you mark as booked is never re-planned'];
-const notDone = ['No live bus or train positions','No bookings, seats or payments','Intercity bus times are the ones you enter',
+const notDone = ['No live tracking for trains, metro, Karnataka or Maharashtra buses, or city trips','No bookings, seats or payments','No bus or train fares: the timetables do not publish them','In Plan your night, the intercity bus times are the ones you enter',
   'Reporting cut-off at the bus station is unknown','Bengaluru city-bus fares are not published'];
+const states = [['Telangana','All TGSRTC buses and Hyderabad Metro','Few buses can be tracked live'],['Andhra Pradesh','APSRTC buses across the state','Most running buses can be tracked live'],
+  ['Karnataka','Reserved long-distance buses only','No live tracking'],['Maharashtra','MSRTC buses; times after the first stop are estimates','No live tracking'],['All India','Trains, from an unofficial timetable','No live tracking: use NTES']] as const;
 const photos = [
   {src:'./images/metro-hyderabad.jpg',title:'Hyderabad Metro near Begumpet',by:'iMahesh',licence:'CC BY-SA 4.0'},
   {src:'./images/mgbs-hyderabad.jpg',title:'MGBS bus station, Hyderabad',by:'Cephas 405',licence:'CC BY-SA 3.0'},
@@ -21,6 +25,8 @@ const photos = [
 
 export function DataPage({d}:{d:Door}) {
   const feeds = d.cities ?? [];
+  const [region,setRegion] = useState<{attribution:string;licence:string}|null>(null);
+  useEffect(() => { api.goInfo().then(r => setRegion(r.region)).catch(() => setRegion(null)); },[]);
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -35,7 +41,11 @@ export function DataPage({d}:{d:Door}) {
           </ul>
         </Card>
       </div>
-      <Card index={2} title="Timetables" subtitle="Scheduled times from public feeds. Not live." icon={<Database/>}>
+      <Card index={2} title="Travel: what is covered" subtitle="Any town to any town" icon={<Database/>}>
+        <ul className="divide-y divide-line">{states.map(([s,what,live]) => <li key={s} className="grid gap-1 py-2.5 text-[13px] sm:grid-cols-[150px_1fr_1fr]"><b className="font-medium">{s}</b><span className="text-mute">{what}</span><span className="text-mute">{live}</span></li>)}</ul>
+        {region ? <p className="mt-3 text-[12px] leading-relaxed text-faint">{region.attribution}. {region.licence}. Live bus data: APSRTC and TGSRTC, via reclaim.city. DoorFare asks for trip progress only, never for vehicle positions, and keeps none of it.</p> : null}
+      </Card>
+      <Card index={2} title="City timetables" subtitle="Used by City trips and Plan your night. Scheduled, not live." icon={<Database/>}>
         {feeds.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-[13px]">

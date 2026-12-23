@@ -58,7 +58,7 @@ export function Sidebar({page,go,status}:{page:Page;go:(p:Page)=>void;status:Sta
         <StatusRow label="Server" value={status.online === null ? 'Checking…' : status.online ? 'Online' : 'Offline'} tone={status.online === false ? 'warn' : status.online ? 'ok' : 'idle'}/>
         <StatusRow label="Timetables" value={status.feeds ? status.feeds+' loaded' : '—'} tone={status.feeds ? 'ok' : 'idle'}/>
         <StatusRow label="Memory" value={status.memory === 'hindsight' ? 'Hindsight' : status.memory === 'local' ? 'On this server' : status.memory === 'off' ? 'Off' : '—'} tone={status.memory && status.memory !== 'off' ? 'ok' : 'idle'}/>
-        <p className="border-t border-white/[.06] pt-3 text-[11px] leading-relaxed text-sidebar-mute">Scheduled times, not live · boarding unverified</p>
+        <p className="border-t border-white/[.06] pt-3 text-[11px] leading-relaxed text-sidebar-mute">Scheduled unless marked Live · boarding unverified</p>
       </div>
     </aside>
   );
@@ -89,7 +89,7 @@ export function Topbar({page,actions}:{page:Page;actions?:ReactNode}) {
         {actions}
       </div>
       {/* The sidebar carries this on wide screens; phones get it here so every result page shows it. */}
-      <p className="border-t border-line px-4 py-1 text-center text-[11px] text-mute lg:hidden">Scheduled times, not live · boarding unverified</p>
+      <p className="border-t border-line px-4 py-1 text-center text-[11px] text-mute lg:hidden">Scheduled unless marked Live · boarding unverified</p>
       <WakeNote/>
     </header>
   );

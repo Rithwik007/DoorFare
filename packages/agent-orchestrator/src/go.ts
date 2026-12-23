@@ -1,7 +1,8 @@
 import { addPaise, formatAmount, formatElapsed, parseAmount, parseSeconds } from '@doorfare/core';
-import { departures, operatorsAt, search, shiftDate, tidy } from '@doorfare/timetable';
+import { departures, operatorsAt, search, tripCalls, shiftDate, tidy } from '@doorfare/timetable';
 import type { Journey, Place, Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
+import { serviceMidnight } from './service-day.ts';
 import { walkScales } from './trip.ts';
 import type { WalkPace } from './trip.ts';
 
@@ -15,10 +16,16 @@ export type GoLeg = Readonly<
   | {kind:'ride'; mode:'bus'|'rail'|'metro'|'other'; operator:string; number:string; name:string; towards:string; from:string; to:string;
       fromStop:number; toStop:number; depart:GoTime; arrive:GoTime; duration:string; stops:number;
       // `estimated`: the source worked out some of this route's times. `fare` is a published one or null.
-      agency:string; estimated:boolean; fare:string|null}>;
+      agency:string; estimated:boolean; fare:string|null;
+      // Which scheduled trip this is and where you ride it, so live updates can be asked for.
+      ref:LiveRef; tracked:boolean}>;
+// `date` is the service day the trip belongs to, which can be before the day you board.
+export type LiveRef = Readonly<{trip:number; date:string; board:number; alight:number}>;
+// Operators whose live updates name their own scheduled trips (decision 0039).
+export const trackedNetworks:Readonly<Record<string,string>> = Object.freeze({APSRTC:'apsrtc',TGSRTC:'tgsrtc'});
 export type GoOption = Readonly<{depart:GoTime; arrive:GoTime; duration:string; rides:number; waiting:string|null; tight:string|null; legs:readonly GoLeg[]}>;
 export type GoKind = 'any'|'bus'|'train';
-export type GoPlace = Readonly<{id:number; name:string; near:string; modes:readonly string[]}>;
+export type GoPlace = Readonly<{id:number; name:string; kind:'town'|'station'|'stop'; near:string; modes:readonly string[]}>;
 export type GoView = Readonly<{from:GoPlace; to:GoPlace; date:string; after:string; kind:GoKind; options:readonly GoOption[];
   feed:Readonly<{name:string; attribution:string; licence:string}>}>;
 export type GoError = 'unknown_from'|'unknown_to'|'same_place'|'invalid_date'|'invalid_time'|'outside_feed'|'no_route'|'invalid_leg'|'invalid_ride';
@@ -34,6 +41,7 @@ function time(date:string, seconds:number, way:'down'|'up'):GoTime {
   for (let i = 0; i < day; i++) on = shiftDate(on,1);
   return freeze({exact:text(seconds%86_400),display:text(rounded-day*86_400).slice(0,5),day,date:on});
 }
+const shifted = (date:string, days:number) => { let on = date; for (let i = 0; i < Math.abs(days); i++) on = shiftDate(on,days < 0 ? -1 : 1); return on; };
 function span(seconds:number) {
   const m = Math.ceil(seconds/60), h = Math.floor(m/60);
   return h ? h+' h '+(m%60 ? m%60+' min' : '') .trim() : m+' min';
@@ -44,7 +52,7 @@ const operators = {bus:'Bus',rail:'Indian Railways',metro:'Hyderabad Metro',othe
 const operatorOf = (mode:'bus'|'rail'|'metro'|'other', agency:string) => mode === 'bus' && /^[A-Z]{4,8}$/.test(agency) ? agency : operators[mode];
 const stopName = (tt:Timetable, i:number) => tidy(tt.stops[i]?.name ?? 'Unnamed stop');
 const placeOf = (tt:Timetable, id:number):Place|undefined => Number.isSafeInteger(id) ? tt.places?.[id] : undefined;
-const brief = (id:number, p:Place):GoPlace => freeze({id,name:p.name,near:p.near,modes:p.modes});
+const brief = (id:number, p:Place):GoPlace => freeze({id,name:p.name,kind:p.kind,near:p.near,modes:p.modes});
 // Train names arrive in capitals; short words such as EXP and SF are left alone.
 const trainName = (s:string) => s.trim().replace(/\s+/g,' ').split(' ').map(w => /^[A-Z]{4,}$/.test(w) ? w[0]+w.slice(1).toLowerCase() : w).join(' ');
 function service(tt:Timetable, route:number) {
@@ -80,7 +88,7 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
   const direct:Journey[] = [];
   for (const [offset,on] of [[0,q.date],[86_400,shiftDate(q.date,1)]] as const) for (const mode of modes)
     for (const d of departures(tt,{date:on,from:a.stops,to:b.stops,mode})) if (d.depart+offset >= asked)
-      direct.push({depart:d.depart+offset,arrive:d.arrive+offset,rides:1,legs:[{kind:'ride',route:d.route,headsign:d.headsign,from:d.from,to:d.to,depart:d.depart+offset,arrive:d.arrive+offset,stops:d.stops,last:d.last}]});
+      direct.push({depart:d.depart+offset,arrive:d.arrive+offset,rides:1,legs:[{kind:'ride',route:d.route,headsign:d.headsign,from:d.from,to:d.to,depart:d.depart+offset,arrive:d.arrive+offset,stops:d.stops,last:d.last,trip:d.trip,dayOffset:d.dayOffset+offset,board:d.board,alight:d.alight}]});
   direct.sort((x,y) => x.arrive-y.arrive || y.depart-x.depart);
   // The next few in order of departure, plus the quickest to arrive.
   const found:Journey[] = [...direct].sort((x,y) => x.depart-y.depart || x.arrive-y.arrive).slice(0,want*3);
@@ -147,7 +155,8 @@ export function planGo(tt:Timetable, q:Readonly<{from:number; to:number; date:st
       if (l.kind === 'walk') legs.push(freeze({kind:'walk' as const,from:stopName(tt,l.from),to:stopName(tt,l.to),depart:time(q.date,l.depart,prev ? 'up' : 'down'),
         arrive:time(q.date,l.arrive,'up'),minutes:span(l.arrive-l.depart)}));
       else legs.push(freeze({kind:'ride' as const,...service(tt,l.route),towards:tidy(l.headsign) || stopName(tt,l.last),from:stopName(tt,l.from),to:stopName(tt,l.to),
-        fromStop:l.from,toStop:l.to,depart:time(q.date,l.depart,'down'),arrive:time(q.date,l.arrive,'up'),duration:span(l.arrive-l.depart),stops:l.stops,fare:metroFare(joined,l)}));
+        fromStop:l.from,toStop:l.to,depart:time(q.date,l.depart,'down'),arrive:time(q.date,l.arrive,'up'),duration:span(l.arrive-l.depart),stops:l.stops,fare:metroFare(joined,l),
+        ref:freeze({trip:l.trip,date:shifted(q.date,l.dayOffset/86_400),board:l.board,alight:l.alight}),tracked:Object.hasOwn(trackedNetworks,tt.routes[l.route]?.agency ?? '')}));
     }
     // The shortest spare time between two vehicles, walking already taken off.
     let spare = Infinity, where = '', walked = 0, off = -1;
@@ -184,13 +193,24 @@ export type GoPanel = Readonly<{mode:'bus'|'rail'|'metro'|'other'; operator:stri
 
 // The town a stop belongs to, so the panel offers every bus stand or station there.
 const townStops = (tt:Timetable, stop:number) => tt.places?.find(p => p.kind === 'town' && p.stops.includes(stop))?.stops ?? tt.places?.find(p => p.stops.includes(stop))?.stops ?? [stop];
-export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:number; mode:string; date:string; after:string; number:string; agency?:string}>):Out<GoPanel> {
+export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:number; mode:string; date:string; after:string; number:string; agency?:string; ref?:LiveRef}>):Out<GoPanel> {
   const t = hhmm.exec(q.after), size = tt.stops.length;
   if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(q.date) || ![q.fromStop,q.toStop].every(s => Number.isSafeInteger(s) && s >= 0 && s < size)
     || (q.mode !== 'bus' && q.mode !== 'rail' && q.mode !== 'metro' && q.mode !== 'other')) return {ok:false,code:'invalid_leg'};
   const mode = q.mode, chosenAt = Number(t[1])*3600+Number(t[2])*60;
-  const all = departures(tt,{date:q.date,from:townStops(tt,q.fromStop),to:townStops(tt,q.toStop),mode});
-  const chosen = (d:typeof all[number]) => d.from === q.fromStop && d.depart-d.depart%60 === chosenAt && service(tt,d.route).number === q.number;
+  let all = departures(tt,{date:q.date,from:townStops(tt,q.fromStop),to:townStops(tt,q.toStop),mode});
+  // The service in the plan is shown exactly as planned, even when it calls at two stations of one town.
+  const trip = q.ref ? tripCalls(tt,q.ref.trip) : null, on = trip?.stops[q.ref?.board ?? -1], off = trip?.stops[q.ref?.alight ?? -1];
+  let mine:typeof all[number]|undefined;
+  if (q.ref && trip && on && off && on.stop === q.fromStop && off.stop === q.toStop && /^\d{4}-\d{2}-\d{2}$/.test(q.ref.date)) {
+    const ref = q.ref, shift = serviceMidnight(ref.date)-serviceMidnight(q.date);
+    mine = {route:trip.route,pattern:-1,headsign:'',from:on.stop,to:off.stop,last:trip.stops.at(-1)?.stop ?? off.stop,depart:on.depart+shift,arrive:off.arrive+shift,
+      stops:ref.alight-ref.board,trip:ref.trip,dayOffset:shift,board:ref.board,alight:ref.alight};
+    const same = mine;
+    all = [...all.filter(d => !(d.trip === same.trip && d.dayOffset === same.dayOffset) && !(d.route === same.route && d.depart === same.depart && d.arrive === same.arrive && d.from === same.from && d.to === same.to)),same]
+      .sort((x,y) => x.depart-y.depart || x.arrive-y.arrive);
+  }
+  const chosen = (d:typeof all[number]) => mine ? d === mine : d.from === q.fromStop && d.depart-d.depart%60 === chosenAt && service(tt,d.route).number === q.number;
   // One earlier service for context, then the next ones.
   const at = all.findIndex(d => d.depart >= chosenAt), first = at < 0 ? Math.max(0,all.length-8) : Math.max(0,at-1);
   return {ok:true,value:freeze({mode,operator:operatorOf(mode,q.agency ?? ''),from:stopName(tt,q.fromStop),to:stopName(tt,q.toStop),date:q.date,total:all.length,

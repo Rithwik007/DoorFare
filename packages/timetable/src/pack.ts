@@ -20,7 +20,7 @@ export function encodeTimetable(tt:Timetable):Uint8Array {
     if (h === undefined) { h = headsigns.length; hid.set(t.headsign,h); headsigns.push(t.headsign); }
     trips[at*2] = raw.service[at] ?? -1; trips[at*2+1] = h; at++;
   }
-  const serviceIds = raw.serviceIds, sections = [raw.pat,raw.stops,trips,raw.walks,raw.arr,raw.dep];
+  const serviceIds = raw.serviceIds, sections = [raw.pat,raw.stops,trips,raw.walks,raw.arr,raw.dep,...(raw.keys && raw.seqs ? [raw.keys,raw.seqs] : [])];
   const {patterns:_p,footpaths:_f,...rest} = tt;
   const header = new TextEncoder().encode(JSON.stringify({...rest,headsigns,serviceIds,counts:sections.map(s => s.length)} satisfies Header));
   const body = 8+header.length+(4-header.length%4)%4;
@@ -41,9 +41,9 @@ export function decodeTimetable(input:Uint8Array):Timetable {
   const length = new DataView(bytes.buffer,bytes.byteOffset).getUint32(4,true);
   const {headsigns,serviceIds,counts,...rest} = JSON.parse(new TextDecoder().decode(bytes.subarray(8,8+length))) as Header;
   let o = bytes.byteOffset+8+length+(4-length%4)%4;
-  if (counts.length !== 6 || o+counts.reduce((a,b) => a+b,0)*4 !== bytes.byteOffset+bytes.length) throw new Error('truncated_timetable_pack');
+  if ((counts.length !== 6 && counts.length !== 8) || o+counts.reduce((a,b) => a+b,0)*4 !== bytes.byteOffset+bytes.length) throw new Error('truncated_timetable_pack');
   const next = (i:number) => { const n = counts[i] ?? 0, s = new Int32Array(bytes.buffer as ArrayBuffer,o,n); o += n*4; return s; };
-  const pat = next(0), stops = next(1), trips = next(2), walks = next(3), arr = next(4), dep = next(5);
+  const pat = next(0), stops = next(1), trips = next(2), walks = next(3), arr = next(4), dep = next(5), keys = counts.length === 8 ? next(6) : undefined, seqs = counts.length === 8 ? next(7) : undefined;
   const patterns:Pattern[] = [];
   let sAt = 0, tAt = 0, vAt = 0;
   for (let i = 0; i < pat.length; i += 3) {
@@ -55,8 +55,8 @@ export function decodeTimetable(input:Uint8Array):Timetable {
     patterns.push({route,get stops() { return list ??= Array.from(stops.subarray(from,from+n)); },
       headsign:k => headsigns[trips[(first+k)*2+1] ?? -1] ?? '',get trips() {
       return made ??= Array.from({length:count},(_,k) => ({service:serviceIds[trips[(first+k)*2] ?? -1] ?? '',headsign:headsigns[trips[(first+k)*2+1] ?? -1] ?? '',
-        arr:arr.subarray(base+k*n,base+(k+1)*n) as Times,dep:dep.subarray(base+k*n,base+(k+1)*n) as Times}));
-    }});
+        arr:arr.subarray(base+k*n,base+(k+1)*n) as Times,dep:dep.subarray(base+k*n,base+(k+1)*n) as Times,...(keys && (keys[(first+k)*2] || keys[(first+k)*2+1]) ? {key:[keys[(first+k)*2] ?? 0,keys[(first+k)*2+1] ?? 0] as const} : {})}));
+    },...(seqs?.[from] ? {seq:seqs.subarray(from,from+n)} : {})});
     sAt += n; tAt += count; vAt += n*count;
   }
   let links:(readonly [number,number,number])[]|undefined;
@@ -65,6 +65,6 @@ export function decodeTimetable(input:Uint8Array):Timetable {
   }};
   const service = new Int32Array(trips.length/2);
   for (let i = 0; i < service.length; i++) service[i] = trips[i*2] ?? -1;
-  attachRaw(tt,{pat,stops,service,arr,dep,walks,serviceIds});
+  attachRaw(tt,{pat,stops,service,arr,dep,walks,serviceIds,...(keys && seqs ? {keys,seqs} : {})});
   return tt;
 }

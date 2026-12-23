@@ -10,8 +10,10 @@ export type Flat = Readonly<{
   callAt:Int32Array; callPattern:Int32Array; callPos:Int32Array;
   // Walks from stop s: walkTo/walkSeconds[walkAt[s] .. walkAt[s+1]).
   walkAt:Int32Array; walkTo:Int32Array; walkSeconds:Int32Array;
+  // Two hash words per trip and one stop_sequence per pattern stop, for networks with live updates.
+  keys?:Int32Array; seqs?:Int32Array;
 }>;
-export type Raw = Readonly<{pat:Int32Array; stops:Int32Array; service:Int32Array; arr:Int32Array; dep:Int32Array; walks:Int32Array; serviceIds:readonly string[]}>;
+export type Raw = Readonly<{pat:Int32Array; stops:Int32Array; service:Int32Array; arr:Int32Array; dep:Int32Array; walks:Int32Array; serviceIds:readonly string[]; keys?:Int32Array; seqs?:Int32Array}>;
 const cache = new WeakMap<Timetable,Flat>(), raws = new WeakMap<Timetable,Raw>();
 export const attachRaw = (tt:Timetable, raw:Raw) => { raws.set(tt,raw); };
 
@@ -22,16 +24,19 @@ export function rawOf(tt:Timetable):Raw {
   const trips = tt.patterns.reduce((n,p) => n+p.trips.length,0), times = tt.patterns.reduce((n,p) => n+p.trips.length*p.stops.length,0);
   const pat = new Int32Array(tt.patterns.length*3), stops = Int32Array.from(tt.patterns.flatMap(p => [...p.stops]));
   const service = new Int32Array(trips), arr = new Int32Array(times), dep = new Int32Array(times), walks = new Int32Array(tt.footpaths.length*3);
-  let t = 0, at = 0;
+  const live = tt.patterns.some(p => p.seq), keys = new Int32Array(live ? trips*2 : 0), seqs = new Int32Array(live ? stops.length : 0);
+  let t = 0, at = 0, s = 0;
   tt.patterns.forEach((p,i) => {
     pat[i*3] = p.route; pat[i*3+1] = p.stops.length; pat[i*3+2] = p.trips.length;
+    if (live) for (let k = 0; k < p.stops.length; k++) seqs[s++] = p.seq?.[k] ?? 0;
     for (const x of p.trips) {
+      if (live) { keys[t*2] = x.key?.[0] ?? 0; keys[t*2+1] = x.key?.[1] ?? 0; }
       service[t++] = sid.get(x.service) ?? -1;
       for (let k = 0; k < p.stops.length; k++) { arr[at] = x.arr[k] ?? 0; dep[at++] = x.dep[k] ?? 0; }
     }
   });
   tt.footpaths.forEach((f,i) => { walks[i*3] = f[0]; walks[i*3+1] = f[1]; walks[i*3+2] = f[2]; });
-  return {pat,stops,service,arr,dep,walks,serviceIds};
+  return {pat,stops,service,arr,dep,walks,serviceIds,...(live ? {keys,seqs} : {})};
 }
 
 export function flatOf(tt:Timetable):Flat {
@@ -65,7 +70,7 @@ export function flatOf(tt:Timetable):Flat {
   const wf = walkAt.slice();
   for (let i = 0; i < links; i++) { const a = r.walks[i*3] ?? 0, at = wf[a] ?? 0; wf[a] = at+1; walkTo[at] = r.walks[i*3+1] ?? 0; walkSeconds[at] = r.walks[i*3+2] ?? 0; }
   const built:Flat = {route,stopAt,stopCount,tripAt,tripCount,timeAt,stops:r.stops,service:r.service,arr:r.arr,dep:r.dep,serviceIds:r.serviceIds,
-    modes:tt.routes.map(x => x.mode),callAt,callPattern,callPos,walkAt,walkTo,walkSeconds};
+    modes:tt.routes.map(x => x.mode),callAt,callPattern,callPos,walkAt,walkTo,walkSeconds,...(r.keys && r.seqs ? {keys:r.keys,seqs:r.seqs} : {})};
   cache.set(tt,built);
   return built;
 }

@@ -71,7 +71,7 @@ Save, then redeploy. The start-up log line should end with `gps stops: hyderabad
 
 - **Sleep.** The instance sleeps when idle, and the next request waits for it to start.
 - **Sessions reset.** Sessions (SQLite) start empty after a sleep. The plan saved on the device still opens.
-- **No live data.** Times are scheduled timetables, not live, and boarding is never verified.
+- **Live buses.** Travel asks maps.reclaim.city for APSRTC and TGSRTC trip progress while someone has a plan open. Set `DOORFARE_LIVE=off` to stop that. All other times are scheduled, and boarding is never verified.
 
 ## 6. Optional: the page on Vercel (decision 0035)
 

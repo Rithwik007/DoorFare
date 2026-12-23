@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { findPlaces, panelFor, planGo, ridePanel, acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+import { findPlaces, liveView, networkOf, panelFor, planGo, ridePanel, acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
   tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
+import type { LiveRef } from '@doorfare/agent-orchestrator';
+import type { LiveSource } from './gtfsrt.ts';
 import type { CanvasView, Conversation, Memory, Provider, Repository, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -18,6 +20,9 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   timetables?:Readonly<Record<string,Timetable>>;
   // The any-town network (decision 0037). Optional: without it the Travel page says so.
   region?:Timetable;
+  // Live trip updates by network (decision 0039). Optional: without it every leg says so.
+  live?:LiveSource;
+  clock?:()=>number;
   // Optional model that turns a door-to-door question into an intent object (decision 0027).
   intent?:(question:string)=>Promise<unknown>;
   // Experiential memory behind its port (decision 0028). Off without it: "No memory used".
@@ -60,6 +65,11 @@ export function createApp(options:AppOptions) {
   const fail = (status:number,code:string):Reply => ({status,body:{error:code}});
   const field = (body:unknown,key:string) => body && typeof body === 'object' ? (body as Record<string,unknown>)[key] : undefined;
 
+  const refOf = (l:unknown):LiveRef|null => {
+    const trip = field(l,'trip'), date = field(l,'date'), board = field(l,'board'), alight = field(l,'alight');
+    const whole = (v:unknown):v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+    return whole(trip) && whole(board) && whole(alight) && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? {trip,date,board,alight} : null;
+  };
   const hostOf = (id:string) => ({owner:'owner_'+id,sessionId:'session_'+id,journeyId:'journey:recorded'});
   const keep = (id:string, entry:Entry) => {
     if (!sessions.has(id) && sessions.size >= limit) {
@@ -227,8 +237,20 @@ export function createApp(options:AppOptions) {
           return q === null ? fail(400,'invalid_query') : {status:200,body:{places:findPlaces(tt,q,8)}};
         }
         if (path === '/api/go/leg') {
-          const r = panelFor(tt,{fromStop:num('fromStop'),toStop:num('toStop'),mode:text('mode') ?? '',date:text('date') ?? '',after:text('after') ?? '',number:text('number',80) ?? '',agency:text('agency') ?? ''});
+          const given = refOf(get('ref')), ref = given ?? undefined;
+          const r = panelFor(tt,{fromStop:num('fromStop'),toStop:num('toStop'),mode:text('mode') ?? '',date:text('date') ?? '',after:text('after') ?? '',number:text('number',80) ?? '',agency:text('agency') ?? '',
+            ...(ref ? {ref} : {})});
           return r.ok ? {status:200,body:{panel:r.value}} : fail(400,r.code);
+        }
+        if (path === '/api/go/live') {
+          const legs = get('legs');
+          if (!Array.isArray(legs) || legs.length < 1 || legs.length > 8) return fail(400,'invalid_legs');
+          const refs = legs.flatMap(l => { const r = refOf(l); return r ? [r] : []; });
+          if (refs.length !== legs.length) return fail(400,'invalid_legs');
+          const wanted = [...new Set(refs.flatMap(r => { const n = networkOf(tt,r.trip); return n ? [n] : []; }))];
+          const feeds = Object.fromEntries(await Promise.all(wanted.map(async n => [n,options.live ? await options.live(n) : null] as const)));
+          const view = liveView(tt,refs,feeds,Math.floor((options.clock ?? Date.now)()/1000));
+          return view ? {status:200,body:{live:view}} : fail(400,'invalid_legs');
         }
         if (path === '/api/go') {
           const kind = get('kind') ?? 'any';

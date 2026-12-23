@@ -4,6 +4,8 @@ export { compile, compileFeeds, minorUnits } from './compile.ts';
 export type { CompileError, CompileOptions, FeedFiles } from './compile.ts';
 export { activeServices, latestStart, search, shiftDate } from './raptor.ts';
 export type { Journey, Query, Ride, SearchError, Walk } from './raptor.ts';
+export { keyText, tripCalls, tripKey, walkBetween } from './live.ts';
+export type { TripCalls } from './live.ts';
 export { decodeTimetable, encodeTimetable } from './pack.ts';
 export { departures, operatorsAt } from './departures.ts';
 export type { Departure } from './departures.ts';

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from './api.ts';
-import type { GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, RidePanel } from './api.ts';
+import type { GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, LiveLeg, LiveView, RidePanel } from './api.ts';
 import { Alert, ArrowRight, Bus, Check, Clock, Coach, Info, Metro, Route, Swap, Train, Walk, X } from './icons.tsx';
 import { Badge, Card, Empty, Field, Segmented, Skeleton, ease } from './ui.tsx';
 
@@ -26,15 +26,17 @@ function Time({t,className = ''}:{t:GoTime;className?:string}) {
   return <span className={'num '+className} title={t.date+' '+t.exact}>{t.display}{t.day ? <sup className="ml-0.5 text-[10px] font-medium text-faint">+{t.day}</sup> : null}</span>;
 }
 
-function PlaceField({label,value,onChange}:{label:string;value:GoPlace|null;onChange:(p:GoPlace|null)=>void}) {
+// The same name can be a whole town, its railway station and one bus stop: say which.
+const kindWord:Record<string,string> = {town:'Whole town · all main stations',station:'Railway station',stop:'One stop'};
+function PlaceField({label,value,onChange,onText}:{label:string;value:GoPlace|null;onChange:(p:GoPlace|null)=>void;onText:(t:string)=>void}) {
   const [text,setText] = useState(value?.name ?? '');
   const [items,setItems] = useState<GoPlace[]>([]);
   const [open,setOpen] = useState(false);
   const [active,setActive] = useState(0);
   const id = useId(), timer = useRef<number|undefined>(undefined), asked = useRef(0);
-  useEffect(() => { if (value) setText(value.name); },[value]);
+  useEffect(() => { if (value) { setText(value.name); setOpen(false); } },[value]);
   function type(v:string) {
-    setText(v); onChange(null); setOpen(true); setActive(0);
+    setText(v); onText(v); onChange(null); setOpen(true); setActive(0);
     window.clearTimeout(timer.current);
     const mine = ++asked.current;
     timer.current = window.setTimeout(() => {
@@ -63,7 +65,7 @@ function PlaceField({label,value,onChange}:{label:string;value:GoPlace|null;onCh
             {items.map((p,i) => (
               <li key={p.id} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); pick(p); }}
                 className={'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13.5px] '+(i === active ? 'bg-sunk text-ink' : 'text-mute')}>
-                <span className="min-w-0"><span className="block truncate font-medium text-ink">{p.name}</span>{p.near ? <span className="block text-[12px] text-faint">near {p.near}</span> : null}</span>
+                <span className="min-w-0"><span className="block truncate font-medium text-ink">{p.name}</span><span className="block truncate text-[12px] text-faint">{kindWord[p.kind]}{p.near ? ' · near '+p.near : ''}</span></span>
                 <span className="flex shrink-0 gap-1">{p.modes.map(m => <span key={m} className="rounded-full bg-sunk px-1.5 py-px text-[10.5px] font-medium ring-1 ring-line">{modeWord[m] ?? m}</span>)}</span>
               </li>
             ))}
@@ -74,8 +76,9 @@ function PlaceField({label,value,onChange}:{label:string;value:GoPlace|null;onCh
   );
 }
 
-function Option({o,index,open,onToggle,panel,booked,show}:{o:GoOption;index:number;open:boolean;onToggle:()=>void;panel:Open|null;booked:readonly string[];show:(p:Open)=>void}) {
+function Option({o,index,open,onToggle,panel,booked,show,live}:{live:LiveView|null;o:GoOption;index:number;open:boolean;onToggle:()=>void;panel:Open|null;booked:readonly string[];show:(p:Open)=>void}) {
   const first = o.legs.find(l => l.kind === 'ride');
+  const nth = (i:number) => o.legs.slice(0,i).filter(l => l.kind === 'ride').length;
   return (
     <motion.li layout="position" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.35,delay:index*.05,ease}}
       className={'card overflow-hidden '+(open ? 'ring-1 ring-ember/30' : 'card-hover')}>
@@ -103,8 +106,10 @@ function Option({o,index,open,onToggle,panel,booked,show}:{o:GoOption;index:numb
                 if (l.kind === 'walk') return <p key={i} className="flex items-center gap-2 px-3 py-1 text-[12.5px] text-mute"><Walk/>Walk {l.minutes} to <b className="font-medium text-ink">{l.to}</b></p>;
                 const Icon = icons[l.mode], key = index+'-'+i;
                 return <LegButton key={i} active={panel?.key === key} onClick={() => show({kind:'leg',leg:l,key})} icon={<Icon/>} tint={colour(l.mode)}
-                  time={<><Time t={l.depart}/><Time t={l.arrive} className="text-faint"/></>} head={title(l)} body={<>{l.fare ? <b className="font-semibold text-ink">{l.fare} · </b> : null}{l.from} → {l.to} · {l.duration}{l.estimated ? ' · estimated' : ''}</>} tag={booked.includes(key) ? 'Booked' : null}/>;
+                  time={<><Time t={l.depart}/><Time t={l.arrive} className="text-faint"/></>} head={title(l)} body={<>{l.fare ? <b className="font-semibold text-ink">{l.fare} · </b> : null}{l.from} → {l.to} · {l.duration}{l.estimated ? ' · estimated' : ''}</>} tag={booked.includes(key) ? 'Booked' : null}
+                  live={live?.legs[nth(i)] ?? null}/>;
               })}
+              {live?.risks.map(r => <p key={r.after} role="alert" className={'flex gap-2 rounded-xl px-3 py-2 text-[12.5px] '+(r.missed ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn')}><Alert className="mt-0.5 shrink-0"/>{r.text}</p>)}
               {o.tight ? <p className="flex gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn"><Alert className="mt-0.5 shrink-0"/>{o.tight}</p> : null}
               {o.waiting ? <p className="px-3 pt-1 text-[12px] text-faint">Includes {o.waiting} of waiting between services.</p> : null}
             </div>
@@ -115,13 +120,14 @@ function Option({o,index,open,onToggle,panel,booked,show}:{o:GoOption;index:numb
   );
 }
 
-function LegButton({active,onClick,icon,tint,time,head,body,tag}:{active:boolean;onClick:()=>void;icon:ReactNode;tint:string;time:ReactNode;head:string;body:ReactNode;tag:string|null}) {
+function LegButton({active,onClick,icon,tint,time,head,body,tag,live = null}:{live?:LiveLeg|null;active:boolean;onClick:()=>void;icon:ReactNode;tint:string;time:ReactNode;head:string;body:ReactNode;tag:string|null}) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={'flex w-full items-center gap-3 rounded-xl bg-surface px-3 py-2.5 text-left ring-1 transition hover:-translate-y-px hover:shadow-sm '+(active ? 'ring-2 ring-ember' : 'ring-line')}>
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[17px] text-white" style={{background:tint}}>{icon}</span>
       {time ? <span className="flex w-12 shrink-0 flex-col text-[13.5px] leading-tight">{time}</span> : null}
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="truncate text-[13.5px] font-semibold">{head}</b>{tag ? <Badge tone={tag === 'Booked' ? 'ok' : 'neutral'}>{tag}</Badge> : null}</span>
+      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="max-w-full truncate text-[13.5px] font-semibold">{head}</b>{tag ? <Badge tone={tag === 'Booked' ? 'ok' : 'neutral'}>{tag}</Badge> : null}
+        {live && (live.state === 'live' || live.state === 'passed') ? <Badge tone={liveTone[live.tone]} dot>{live.state === 'live' ? 'Live · '+live.headline : 'Left your stop'}</Badge> : null}</span>
         <span className="block truncate text-[12.5px] text-mute">{body}</span></span>
       <ArrowRight className="shrink-0 text-faint"/>
     </button>
@@ -140,7 +146,42 @@ function Links({links}:{links:readonly GoLink[]}) {
   );
 }
 
-function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:boolean)=>void}) {
+// Live updates for the open plan: asked when it opens, then every 30 s while the page is visible and
+// the server says something could still change.
+function useLive(o:GoOption|undefined) {
+  const [live,setLive] = useState<LiveView|null>(null);
+  useEffect(() => {
+    setLive(null);
+    const refs = o?.legs.flatMap(l => l.kind === 'ride' ? [l.ref] : []) ?? [];
+    if (!o?.legs.some(l => l.kind === 'ride' && l.tracked)) return;
+    let on = true, timer:number|undefined;
+    const ask = () => {
+      if (document.hidden) { timer = window.setTimeout(ask,5000); return; }
+      api.goLive(refs).then(r => { if (!on) return; setLive(r.live); if (r.live.poll) timer = window.setTimeout(ask,30000); })
+        .catch(() => { if (on) { setLive(null); timer = window.setTimeout(ask,30000); } });
+    };
+    ask();
+    return () => { on = false; window.clearTimeout(timer); };
+  },[o]);
+  return live;
+}
+const liveTone = {ok:'ok',warn:'warn',info:'neutral'} as const;
+
+function LiveBox({l,credit}:{l:LiveLeg;credit:string|null}) {
+  const strong = l.state === 'live' || l.state === 'passed';
+  return (
+    <div role="status" className={'rounded-xl p-3.5 ring-1 '+(l.tone === 'warn' ? 'bg-warn-soft ring-warn/25' : l.tone === 'ok' ? 'bg-ok-soft ring-ok/25' : 'bg-sunk ring-line')}>
+      <p className="flex items-center gap-2 text-[14px] font-semibold">{strong ? <span className={'h-2 w-2 rounded-full '+(l.tone === 'warn' ? 'bg-warn' : 'pulse-dot bg-ok text-ok')}/> : null}{l.headline}
+        {l.seen ? <span className="ml-auto text-[12px] font-normal text-mute">{l.seen}</span> : null}</p>
+      {l.depart || l.arrive ? <p className="mt-1.5 text-[13px]">{l.depart ? <>Expected about <b className="num">{l.depart}</b> at your stop</> : null}{l.depart && l.arrive ? ' · ' : null}{l.arrive ? <>arriving about <b className="num">{l.arrive}</b></> : null}</p> : null}
+      {l.detail ? <p className="mt-1 text-[12.5px] text-mute">{l.detail}</p> : null}
+      {l.state === 'live' ? <p className="mt-1.5 text-[12.5px] font-medium">Forecasts can be 10 minutes out or more, and the bus can come early. Be at the stop well before.</p> : null}
+      {strong && credit ? <p className="mt-2 text-[11.5px] text-faint">{credit}. Expected times are the source’s forecast.</p> : null}
+    </div>
+  );
+}
+
+function LegPanel({leg,live,credit,booked,setBooked}:{leg:Ride;live:LiveLeg|null;credit:string|null;booked:boolean;setBooked:(on:boolean)=>void}) {
   const [p,setP] = useState<GoPanel|null>(null), [failed,setFailed] = useState(false);
   useEffect(() => {
     let live = true;
@@ -155,6 +196,7 @@ function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:
         <p className="mt-1 text-[13px] text-mute"><Time t={leg.depart} className="font-semibold text-ink"/> {leg.from}<br/><Time t={leg.arrive} className="font-semibold text-ink"/> {leg.to}</p>
         <p className="mt-1.5 text-[12px] text-faint">{leg.depart.date} · {leg.duration} · towards {leg.towards}</p>
       </div>
+      {live && live.state !== 'untracked' ? <LiveBox l={live} credit={credit}/> : null}
       {leg.estimated ? <p className="flex gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-warn"><Clock className="mt-0.5 shrink-0"/>The source estimates some times on this route, usually at stops after the start. Allow extra time.</p> : null}
       <Segmented label="Ticket" value={booked ? 'yes' : 'no'} options={[['no','Not booked yet'],['yes','Already booked']] as const} onChange={v => setBooked(v === 'yes')}/>
       {booked ? <p className="flex gap-2 rounded-xl bg-ok-soft px-3.5 py-3 text-[13px] text-ok"><Check className="mt-0.5 shrink-0"/>Marked as booked, so other services are hidden. DoorFare has not checked your ticket.</p> : <>
@@ -171,7 +213,7 @@ function LegPanel({leg,booked,setBooked}:{leg:Ride;booked:boolean;setBooked:(on:
               </li>))}</ul>)}
         </div>
       </>}
-      <p className="flex gap-2 text-[12px] leading-relaxed text-faint"><Info className="mt-0.5 shrink-0"/>Scheduled times, not live. Seats, fares and boarding are confirmed only on the official site.</p>
+      <p className="flex gap-2 text-[12px] leading-relaxed text-faint"><Info className="mt-0.5 shrink-0"/>{live?.state === 'live' ? 'The list above shows scheduled times.' : 'Scheduled times, not live.'} Seats, fares and boarding are confirmed only on the official site.</p>
     </div>
   );
 }
@@ -221,6 +263,8 @@ export function Travel() {
   const [view,setView] = useState<GoView|null>(null), [busy,setBusy] = useState(false), [error,setError] = useState<string|null>(null);
   const [open,setOpen] = useState(0), [panel,setPanel] = useState<Open|null>(null), [booked,setBooked] = useState<readonly string[]>([]);
   const results = useRef<HTMLDivElement>(null);
+  const typed = useRef({from:'',to:''});
+  const live = useLive(view?.options[open]);
   useEffect(() => { api.goInfo().then(r => { setRegion(r.region); setDate(r.now.date); setTime(r.now.time); }).catch(() => setRegion(null)); },[]);
   useEffect(() => {
     if (!panel) return;
@@ -229,18 +273,25 @@ export function Travel() {
     return () => window.removeEventListener('keydown',close);
   },[panel]);
   async function plan(k = kind) {
-    if (!from || !to || !date || !time) { setError('Pick both places from the list, then a date and time.'); return; }
+    if (!date || !time) { setError('Choose a date and a time.'); return; }
     setBusy(true); setError(null); setPanel(null); setBooked([]);
     try {
-      const r = await api.go(from.id,to.id,date,time,k);
+      // A name typed but not picked takes the first match, which is then shown in the field.
+      const settle = async (chosen:GoPlace|null, text:string) => chosen ?? (text.trim().length > 1 ? (await api.goPlaces(text)).places[0] ?? null : null);
+      const [a,b] = await Promise.all([settle(from,typed.current.from),settle(to,typed.current.to)]);
+      if (a && !from) setFrom(a);
+      if (b && !to) setTo(b);
+      if (!a || !b) { setError(!a ? 'We could not find the starting place. Try a nearby town.' : 'We could not find the destination. Try a nearby town.'); setView(null); return; }
+      const r = await api.go(a.id,b.id,date,time,k);
       setView(r.go); setOpen(0);
       if (window.innerWidth < 1280) window.setTimeout(() => results.current?.scrollIntoView({behavior:'smooth',block:'start'}),60);
     } catch (e) { setView(null); setError(errors[e instanceof Error ? e.message : ''] ?? 'Could not plan that trip. Please try again.'); }
     finally { setBusy(false); }
   }
   if (region === null) return <Card index={0}><Empty icon={<Route/>} title="Any-town travel is not available right now" body="The server did not answer, or its timetable is still being built. Your saved plan still works."/></Card>;
+  const liveOf = (leg:Ride) => { const i = view?.options[open]?.legs.filter(l => l.kind === 'ride').indexOf(leg) ?? -1; return i < 0 ? null : live?.legs[i] ?? null; };
   const body = panel ? (panel.kind === 'leg'
-    ? <LegPanel leg={panel.leg} booked={booked.includes(panel.key)} setBooked={on => setBooked(b => on ? [...b.filter(k => k !== panel.key),panel.key] : b.filter(k => k !== panel.key))}/>
+    ? <LegPanel leg={panel.leg} live={liveOf(panel.leg)} credit={live?.credit ?? null} booked={booked.includes(panel.key)} setBooked={on => setBooked(b => on ? [...b.filter(k => k !== panel.key),panel.key] : b.filter(k => k !== panel.key))}/>
     : <CabPanel at={panel.at} from={panel.from} stop={panel.stop} people={people} setPeople={setPeople}/>) : null;
   const heading = panel ? panel.kind === 'cab' ? 'Auto or cab' : panel.leg.mode === 'rail' ? 'Train' : panel.leg.mode === 'metro' ? 'Metro' : 'Bus' : '';
   const head = <div className="mb-4 flex items-center justify-between"><h2 className="text-[16px] font-semibold tracking-tight">{heading}</h2>
@@ -249,10 +300,10 @@ export function Travel() {
     <div className="grid items-start gap-6 xl:grid-cols-[330px_minmax(0,1fr)_340px]">
       <Card index={0} title="Where to?" subtitle="Any town, station or village stop" icon={<Route/>}>
         <form className="grid gap-4" onSubmit={e => { e.preventDefault(); void plan(); }}>
-          <PlaceField label="From" value={from} onChange={setFrom}/>
+          <PlaceField label="From" value={from} onChange={setFrom} onText={t => { typed.current.from = t; }}/>
           <div className="-my-2 flex justify-center"><button type="button" aria-label="Swap start and destination" disabled={!from || !to} onClick={() => { const f = from; setFrom(to); setTo(f); }}
             className="grid h-8 w-8 place-items-center rounded-full bg-surface text-mute ring-1 ring-line transition hover:text-ink disabled:opacity-40"><Swap/></button></div>
-          <PlaceField label="To" value={to} onChange={setTo}/>
+          <PlaceField label="To" value={to} onChange={setTo} onText={t => { typed.current.to = t; }}/>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date" htmlFor="go-date"><input id="go-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="field"/></Field>
             <Field label="Leave after" htmlFor="go-time"><input id="go-time" type="time" value={time} onChange={e => setTime(e.target.value)} className="field"/></Field>
@@ -268,8 +319,8 @@ export function Travel() {
         {busy && !view ? [0,1,2].map(i => <Skeleton key={i} className="h-28 w-full !rounded-2xl"/>) : null}
         {view ? <section aria-label="Ways to go" className={'space-y-3 transition-opacity '+(busy ? 'opacity-50' : '')}>
           <p className="flex items-center gap-2 text-[14px]"><Clock className="text-faint"/><span><b className="font-semibold">{view.from.name}</b> <span className="text-faint">→</span> <b className="font-semibold">{view.to.name}</b><span className="text-mute"> · {view.date}, after {view.after}</span></span></p>
-          <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
-          <p className="px-1 text-[12px] leading-relaxed text-faint">{view.feed.attribution}. {view.feed.licence}. Ten minutes allowed for each change. Scheduled times, not live; check trains on NTES before you leave.</p>
+          <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} live={open === i ? live : null} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
+          <p className="px-1 text-[12px] leading-relaxed text-faint">{view.feed.attribution}. {view.feed.licence}. Ten minutes allowed for each change. Scheduled times unless marked Live; check trains on NTES before you leave.</p>
         </section> : !busy && !error ? <Card index={1}><Empty icon={<Coach/>} title="Search a trip" body="Try Hyderabad to Tirupati, Bengaluru to Mysuru, Siddipet to Khammam, or Miyapur to LB Nagar. Tap any bus, train, metro or auto in the plan to open its panel."/></Card> : null}
       </div>
       <aside className="sticky top-24 hidden xl:block" aria-label="Leg details">

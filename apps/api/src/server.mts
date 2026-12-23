@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { createMemory, decodeTimetable, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
 import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
+import { liveSource } from './gtfsrt.ts';
 import { readConfig } from './config.ts';
 import { chatIntent, chatProvider } from './openai.ts';
 import { hindsightPort, hindsightTimeout, readHindsight } from './hindsight.ts';
@@ -78,7 +79,10 @@ const stopFile = (city: string) => {
   }
   return stopFiles.get(city) as ReturnType<NonNullable<Parameters<typeof createApp>[0]['stopFile']>>;
 };
-const app = createApp({...(region ? {region} : {}), stopFile, memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+// Live bus updates (decision 0039). DOORFARE_LIVE=off keeps the server from ever asking for them.
+const liveOff = (process.env.DOORFARE_LIVE ?? '').trim().toLowerCase() === 'off';
+const live = region && !liveOff ? liveSource('https://maps.reclaim.city', ['apsrtc', 'tgsrtc'], globalThis.fetch) : undefined;
+const app = createApp({...(live ? {live} : {}), ...(region ? {region} : {}), stopFile, memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
   ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');
@@ -117,4 +121,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · any-town: ' + (region ? region.stops.length + ' stops' : 'off') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · any-town: ' + (region ? region.stops.length + ' stops' : 'off') + ' · live buses: ' + (live ? 'on' : 'off') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));

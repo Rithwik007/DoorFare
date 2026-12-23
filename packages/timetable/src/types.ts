@@ -15,7 +15,9 @@ export type Place = Readonly<{name:string; kind:'town'|'station'|'stop'; near:st
 // with no overtaking (the compiler splits a pattern where a trip would overtake another).
 export type Pattern = Readonly<{
   route:number; stops:readonly number[];
-  trips:readonly Readonly<{service:string; headsign:string; arr:Times; dep:Times}>[];
+  trips:readonly Readonly<{service:string; headsign:string; arr:Times; dep:Times; key?:readonly [number,number]}>[];
+  // The feed's own stop_sequence at each stop, kept only for networks with live updates (decision 0039).
+  seq?:Times;
   // Packs answer one trip's headsign without building every trip object.
   headsign?:(trip:number)=>string;
 }>;

@@ -7,7 +7,8 @@
       {
         "key": "tgsrtc-state",
         "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/telangana/tgsrtc.zip",
-        "sha256": "11b1164914ad1d6480df7911d68a04f05e9e16788ab048547feb38343edc0c9c"
+        "sha256": "11b1164914ad1d6480df7911d68a04f05e9e16788ab048547feb38343edc0c9c",
+        "live": true
       },
       {
         "key": "indian-railways",
@@ -27,7 +28,8 @@
         "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/andhra-pradesh/apsrtc.zip",
         "sha256": "c72742e4dcb45d7e3b5de25a603545eba95ff1ed558e7d11321bedb8642ad5f9",
         "ignoreFeedDates": true,
-        "townNames": true
+        "townNames": true,
+        "live": true
       },
       {
         "key": "ksrtc",

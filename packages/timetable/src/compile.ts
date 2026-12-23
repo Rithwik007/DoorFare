@@ -1,4 +1,5 @@
 import { gtfsSeconds, rows } from './csv.ts';
+import { tripKey } from './live.ts';
 import { buildPlaces } from './places.ts';
 import type { Pattern, Route, Timetable } from './types.ts';
 
@@ -47,9 +48,10 @@ export function compile(files:FeedFiles, options:CompileOptions) {
 // bus stop outside it connect. Coordinates are read only for those links and are dropped.
 // `towns`: the feed names whole towns, not stands. Its stops join the town of that name, and a walk
 // from them is only offered to a bus or railway station, never under 15 minutes (decision 0038).
+// `live`: keep each trip's id and stop sequence, so live updates can be joined to it.
 // `noTimepoints`: the feed writes 0 on every row, so the flag says nothing about its times.
 // `townNames`: stops are real stands but carry the bare town name.
-export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles;towns?:boolean;townNames?:boolean;noTimepoints?:boolean}>[], options:CompileOptions):
+export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles;towns?:boolean;townNames?:boolean;noTimepoints?:boolean;live?:boolean}>[], options:CompileOptions):
   Readonly<{ok:true;value:Timetable}|{ok:false;code:CompileError}> {
   const speed = options.walkMetresPerSecond ?? 1.2, limit = options.maxWalkMetres ?? 400, detour = options.detour ?? 1.3;
   const entry = options.stationEntrySeconds ?? 240, exit = options.stationExitSeconds ?? 120;
@@ -59,8 +61,8 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   const services:Record<string,{days:number[];start:string;end:string;added:string[];removed:string[]}> = {};
   const routes:Route[] = [];
   const groups = new Map<string,number>();
-  type Trip = {service:string;headsign:string;arr:number[];dep:number[]};
-  const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[]}>();
+  type Trip = {service:string;headsign:string;arr:number[];dep:number[];key?:readonly [number,number]};
+  const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[];seq?:number[]}>();
   const fares:Record<string,number> = {};
   const currencies = new Set<string>();
   let validFrom = '', validTo = '', impossible = 0, repaired = 0;
@@ -99,7 +101,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   };
   const versions:string[] = [];
 
-  for (const {key,files,towns = false,townNames = false,noTimepoints = false} of feeds) {
+  for (const {key,files,towns = false,townNames = false,noTimepoints = false,live = false} of feeds) {
     const pre = (id:string) => key ? key+':'+id : id;
     for (const f of ['stops.txt','routes.txt','trips.txt','stop_times.txt'] as const) if (files[f] === undefined) return {ok:false,code:'missing_file'};
 
@@ -188,13 +190,13 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
         if (!ok) { impossible++; continue; }
         if (ok !== kept) { repaired++; kept = ok; }
       }
-      const pkey = info.route+':'+kept.map(x => x.stop).join(',');
+      const pkey = info.route+':'+kept.map(x => x.stop).join(',')+(live ? '|'+kept.map(x => x.seq).join(',') : '');
       let p = patternMap.get(pkey);
-      if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[]}; patternMap.set(pkey,p); }
+      if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[],...(live ? {seq:kept.map(x => x.seq)} : {})}; patternMap.set(pkey,p); }
       const runs = every.get(id), zero = kept[0]?.dep ?? 0;
       const shifts = runs ? runs.flatMap(h => Array.from({length:Math.ceil((h.end-h.start)/h.gap)},(_,k) => h.start+k*h.gap-zero)) : [0];
       if (runs) approx(id);
-      for (const by of shifts) p.trips.push({service:info.service,headsign:info.headsign,arr:kept.map(x => x.arr+by),dep:kept.map(x => x.dep+by)});
+      for (const by of shifts) p.trips.push({service:info.service,headsign:info.headsign,arr:kept.map(x => x.arr+by),dep:kept.map(x => x.dep+by),...(live ? {key:tripKey(id)} : {})});
     }
 
     // Zone-pair fares (fare_rules with origin_id and destination_id only).
@@ -232,7 +234,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       const lane = lanes.find(l => { const last = l.at(-1); return !last || t.dep.every((d,i) => d >= (last.dep[i] ?? 0)); });
       if (lane) lane.push(t); else lanes.push([t]);
     }
-    for (const trips of lanes) patterns.push({route:p.route,stops:p.stops,trips});
+    for (const trips of lanes) patterns.push({route:p.route,stops:p.stops,trips,...(p.seq ? {seq:p.seq} : {})});
   }
   // Each stop's mode, from the routes that call there (metro wins over bus for display).
   for (const p of patterns) {

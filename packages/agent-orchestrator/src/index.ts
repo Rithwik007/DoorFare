@@ -210,8 +210,11 @@ export type { Memory, MemoryError, MemoryItem, MemoryPort, MemoryState, OwnerRec
 export type { TripError, TripLeg, TripOption, TripTime, TripView } from './trip.ts';
 export type { PlaceChoice, Timetable } from '@doorfare/timetable';
 export { decodeTimetable, findPlaces } from '@doorfare/timetable';
-export { autoPaise, panelFor, planGo, ridePanel } from './go.ts';
-export type { GoError, GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, RidePanel } from './go.ts';
+export { autoPaise, panelFor, planGo, ridePanel, trackedNetworks } from './go.ts';
+export { feedLimit, liveView, networkOf, signalLimit } from './live.ts';
+export { serviceMidnight } from './service-day.ts';
+export type { Feed as LiveFeedView, LiveLeg, LiveState, LiveView } from './live.ts';
+export type { GoError, GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, LiveRef, RidePanel } from './go.ts';
 export { compile as compileTimetable, compileFeeds as compileTimetables } from '@doorfare/timetable';
 export { planDoorToDoor } from './door.ts';
 export type { DoorError, DoorInput, DoorView } from './door.ts';

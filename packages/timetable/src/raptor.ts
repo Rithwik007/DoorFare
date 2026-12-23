@@ -7,7 +7,10 @@ import type { Timetable } from './types.ts';
 
 export type Ride = Readonly<{kind:'ride'; route:number; headsign:string; from:number; to:number; depart:number; arrive:number; stops:number;
   // Where the vehicle ends its run, for "towards" when the feed names no destination.
-  last:number}>;
+  last:number;
+  // Which scheduled trip this is, the service day it belongs to (seconds added to its times) and where
+  // along its route you ride: enough to look up live updates for it.
+  trip:number; dayOffset:number; board:number; alight:number}>;
 export type Walk = Readonly<{kind:'walk'; from:number; to:number; depart:number; arrive:number}>;
 export type Journey = Readonly<{depart:number; arrive:number; rides:number; legs:readonly (Ride|Walk)[]}>;
 export type Query = Readonly<{date:string; from:readonly number[]; to:readonly number[]; departAfter:number;
@@ -169,7 +172,8 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
       const row = (f.timeAt[l.pattern] ?? 0)+l.trip*(f.stopCount[l.pattern] ?? 0);
       legs.push({kind:'ride',route:f.route[l.pattern] ?? 0,headsign:tt.patterns[l.pattern]?.headsign?.(l.trip) ?? tt.patterns[l.pattern]?.trips[l.trip]?.headsign ?? '',from:l.from,to:s,
         depart:(D[row+l.board] ?? 0)+l.offset,arrive:(A[row+l.alight] ?? 0)+l.offset,stops:l.alight-l.board,
-        last:ps[(f.stopAt[l.pattern] ?? 0)+(f.stopCount[l.pattern] ?? 1)-1] ?? s});
+        last:ps[(f.stopAt[l.pattern] ?? 0)+(f.stopCount[l.pattern] ?? 1)-1] ?? s,
+        trip:(f.tripAt[l.pattern] ?? 0)+l.trip,dayOffset:l.offset,board:l.board,alight:l.alight});
       s = l.from; round -= 1;
     }
     legs.reverse();

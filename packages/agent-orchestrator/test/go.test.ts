@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compileFeeds, decodeTimetable, encodeTimetable, search, tidy } from '@doorfare/timetable';
+import { compileFeeds, decodeTimetable, encodeTimetable, search, tidy, tripCalls } from '@doorfare/timetable';
 import type { Timetable } from '@doorfare/timetable';
 import { autoPaise, findPlaces, panelFor, planGo, ridePanel } from '../src/index.ts';
 
@@ -174,6 +174,20 @@ test('0038 a feed of whole towns joins the town, names its operator and says its
   // Its stop is 1 km from the bus station: at least 15 minutes is allowed for the change.
   const a = south.stops.findIndex(s => s.name === 'Pura'), b = south.stops.findIndex(s => s.name === 'Pura Bus Station');
   assert.ok((south.footpaths.find(f => f[0] === a && f[1] === b)?.[2] ?? 0) >= 900);
+});
+
+test('0039 the panel shows the planned service at the planned stops, even with two stations in one town',()=>{
+  // One train calls at both stations of Arula: 08:00 and 08:20. The plan boards at the first.
+  const f = {'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`b,Arula Bus Station,${at(0)}`,`x,ARULA JN,${at(800)}`,`y,ARULA CITY,${at(6000)}`,`z,DALA,${at(90_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','t,1,99,2','u,TGSRTC,5,3'),'trips.txt':csv('route_id,service_id,trip_id','t,ALL,t1','u,ALL,u1'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','t1,08:00:00,08:00:00,x,1','t1,08:20:00,08:20:00,y,2','t1,09:40:00,09:40:00,z,3','u1,05:00:00,05:00:00,b,1','u1,07:30:00,07:30:00,z,2'),'calendar.txt':everyDay};
+  const r = compileFeeds([{key:'s',files:f}],{name:'s',attribution:'synthetic',licence:'test only',railWalkMetres:1500,places:true});
+  if (!r.ok) assert.fail(r.code);
+  const tt2 = r.value, a = tt2.stops.findIndex(s => s.name === 'ARULA JN'), z = tt2.stops.findIndex(s => s.name === 'DALA');
+  assert.equal(findPlaces(tt2,'arula')[0]?.modes.length,2);
+  const trip = [0,1].find(t => tt2.routes[tripCalls(tt2,t)?.route ?? -1]?.mode === 'rail') ?? -1;
+  const p = panelFor(tt2,{fromStop:a,toStop:z,mode:'rail',date:'2026-12-23',after:'08:00',number:'99',agency:'1',ref:{trip,date:'2026-12-23',board:0,alight:2}});
+  assert.deepEqual(p.ok && p.value.departures.map(d => [d.depart.display,d.from,d.chosen]),[['08:00','Arula JN',true]]);
 });
 
 test('0038 arriveBefore only prunes: it never changes a journey that beats it',()=>{

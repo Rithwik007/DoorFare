@@ -11,7 +11,7 @@ import { compileFeeds, encodeTimetable } from '../packages/timetable/src/index.t
 import type { Timetable } from '../packages/timetable/src/index.ts';
 import { unzip } from './build-timetable.mts';
 
-type Region = Readonly<{title:string; attribution:string; licence:string; feeds:readonly Readonly<{key:string;url:string;sha256:string;ignoreFeedDates?:boolean;towns?:boolean;townNames?:boolean;noTimepoints?:boolean}>[]}>;
+type Region = Readonly<{title:string; attribution:string; licence:string; feeds:readonly Readonly<{key:string;url:string;sha256:string;ignoreFeedDates?:boolean;towns?:boolean;townNames?:boolean;noTimepoints?:boolean;live?:boolean}>[]}>;
 const root = resolve(import.meta.dirname,'..'), raw = join(root,'data','raw','india'), out = join(root,'data','compiled');
 const fetching = process.argv.includes('--fetch');
 mkdirSync(raw,{recursive:true}); mkdirSync(out,{recursive:true});
@@ -29,7 +29,7 @@ if (!process.argv.includes('--regions-only')) for (const f of readdirSync(join(r
 
 const regions = JSON.parse(readFileSync(join(root,'timetables','regions.json'),'utf8')) as Record<string,Region>;
 for (const [key,region] of Object.entries(regions)) {
-  const feeds:{key:string;files:Record<string,string>;towns:boolean;townNames:boolean;noTimepoints:boolean}[] = [];
+  const feeds:{key:string;files:Record<string,string>;towns:boolean;townNames:boolean;noTimepoints:boolean;live:boolean}[] = [];
   for (const f of region.feeds) {
     const path = join(raw,f.key+'.zip');
     if (!existsSync(path) && fetching) {
@@ -43,7 +43,7 @@ for (const [key,region] of Object.entries(regions)) {
     // Some feeds carry a stale validity header while their calendars run on; the calendars decide.
     const files = unzip(bytes,wanted);
     if (f.ignoreFeedDates) delete files['feed_info.txt'];
-    feeds.push({key:f.key,files,towns:!!f.towns,townNames:!!f.townNames,noTimepoints:!!f.noTimepoints});
+    feeds.push({key:f.key,files,towns:!!f.towns,townNames:!!f.townNames,noTimepoints:!!f.noTimepoints,live:!!f.live});
   }
   const r = compileFeeds(feeds,{name:region.title,attribution:region.attribution,licence:region.licence,railWalkMetres:1500,railEntrySeconds:600,maxBusKmh:85,maxRailKmh:165,places:true});
   if (!r.ok) throw new Error('compile_failed '+r.code);
