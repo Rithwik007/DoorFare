@@ -33,7 +33,7 @@ export function departures(tt:Timetable, q:Readonly<{date:string; from:readonly 
         const d = {route:f.route[p] ?? 0,pattern:p,headsign:tt.patterns[p]?.headsign?.(k) ?? tt.patterns[p]?.trips[k]?.headsign ?? '',
           from:f.stops[base+a] ?? 0,to:f.stops[base+b] ?? 0,last:f.stops[base+len-1] ?? 0,depart,arrive:(f.arr[row+b] ?? 0)+offset,stops:b-a,
           trip:(f.tripAt[p] ?? 0)+k,dayOffset:offset,board:a,alight:b};
-        const key = d.route+'|'+d.depart+'|'+d.arrive+'|'+d.from+'|'+d.to;
+        const key = (tt.routes[d.route]?.agency ?? '')+(tt.routes[d.route]?.short ?? '')+'|'+d.depart+'|'+d.arrive+'|'+d.from+'|'+d.to;
         if (!seen.has(key)) { seen.add(key); out.push(d); }
       }
     }

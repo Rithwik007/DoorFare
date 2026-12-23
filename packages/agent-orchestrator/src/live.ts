@@ -1,4 +1,4 @@
-import { keyText, tidy, tripCalls, tripKey, walkBetween } from '@doorfare/timetable';
+import { keyText, realDate, tidy, tripCalls, tripKey, walkBetween } from '@doorfare/timetable';
 import type { Timetable, TripCalls } from '@doorfare/timetable';
 import { formatElapsed, parseSeconds } from '@doorfare/core';
 import { trackedNetworks } from './go.ts';
@@ -48,7 +48,7 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
   let credit = false, poll = false;
   for (const ref of refs) {
     const trip = tripCalls(tt,ref.trip), on = trip?.stops[ref.board], off = trip?.stops[ref.alight];
-    if (!trip || !on || !off || ref.board >= ref.alight || !/^\d{4}-\d{2}-\d{2}$/.test(ref.date)) return null;
+    if (!trip || !on || !off || ref.board >= ref.alight || !realDate(ref.date)) return null;
     trips.push(trip);
     const midnight = serviceMidnight(ref.date), departAt = midnight+on.depart, arriveAt = midnight+off.arrive;
     const plain = (leg:LiveLeg):Known => ({leg,departAt,arriveAt,expected:false});

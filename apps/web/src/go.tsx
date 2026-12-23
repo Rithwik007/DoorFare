@@ -10,7 +10,9 @@ import { Badge, Card, Empty, Field, Segmented, Skeleton, ease } from './ui.tsx';
 // own small panel beside it (a sheet on phones). Every time, fare and link comes from the server.
 
 // Loaded only when someone opens a map.
-const LiveMap = lazy(() => import('./map.tsx').then(m => ({default:m.LiveMap})));
+const LiveMap = lazy(() => import('./map.tsx').then(m => ({default:m.LiveMap}))
+  // The page was updated while this tab was open, or the network dropped: say so instead of failing.
+  .catch(() => ({default:({close}:{close:()=>void}) => <p role="alert" className="rounded-xl bg-warn-soft px-3.5 py-3 text-[13px] text-warn">The map could not load. Check your connection, or reload the page to get the latest version. <button type="button" className="font-semibold underline" onClick={close}>Close</button></p>})));
 
 const errors:Record<string,string> = {
   unknown_from:'Pick the starting place from the list.',unknown_to:'Pick the destination from the list.',same_place:'Start and destination are the same place.',
@@ -35,16 +37,16 @@ function PlaceField({label,value,onChange,onText}:{label:string;value:GoPlace|nu
   const [text,setText] = useState(value?.name ?? '');
   const [items,setItems] = useState<GoPlace[]>([]);
   const [open,setOpen] = useState(false);
-  const [active,setActive] = useState(0);
+  const [active,setActive] = useState(0), [empty,setEmpty] = useState(false);
   const id = useId(), timer = useRef<number|undefined>(undefined), asked = useRef(0);
   useEffect(() => { if (value) { setText(value.name); setOpen(false); } },[value]);
   function type(v:string) {
-    setText(v); onText(v); onChange(null); setOpen(true); setActive(0);
+    setText(v); onText(v); onChange(null); setOpen(true); setActive(0); setEmpty(false);
     window.clearTimeout(timer.current);
     const mine = ++asked.current;
     timer.current = window.setTimeout(() => {
       if (v.trim().length < 2) { setItems([]); return; }
-      api.goPlaces(v).then(r => { if (mine === asked.current) setItems(r.places); }).catch(() => setItems([]));
+      api.goPlaces(v).then(r => { if (mine === asked.current) { setItems(r.places); setEmpty(!r.places.length); } }).catch(() => setItems([]));
     },180);
   }
   const pick = (p:GoPlace) => { setText(p.name); onChange(p); setOpen(false); };
@@ -60,7 +62,8 @@ function PlaceField({label,value,onChange,onText}:{label:string;value:GoPlace|nu
           if (e.key === 'Enter' && open && p) { e.preventDefault(); pick(p); }
           if (e.key === 'Escape') setOpen(false);
         }}
-        placeholder="Town, station or village stop" className={'field '+(value ? '!border-ok/40 bg-ok-soft/30' : '')}/>
+        placeholder="Town, station or village stop" maxLength={80} className={'field '+(value ? '!border-ok/40 bg-ok-soft/30' : '')}/>
+      {open && empty ? <p role="status" className="mt-1 text-[12px] text-mute">No place found. Check the spelling, or try the nearest town.</p> : null}
       <AnimatePresence>
         {open && items.length ? (
           <motion.ul id={id+'-list'} role="listbox" initial={{opacity:0,y:-4}} animate={{opacity:1,y:0}} exit={{opacity:0}}
@@ -265,37 +268,52 @@ function People({n,set}:{n:number;set:(n:number)=>void}) {
 export function Travel() {
   const [region,setRegion] = useState<{name:string;attribution:string;licence:string}|null|undefined>(undefined);
   const [from,setFrom] = useState<GoPlace|null>(null), [to,setTo] = useState<GoPlace|null>(null);
-  const [date,setDate] = useState(''), [time,setTime] = useState('08:00'), [kind,setKind] = useState<GoKind>('any'), [people,setPeople] = useState(1);
+  const [today,setToday] = useState(''), [date,setDate] = useState(''), [time,setTime] = useState('08:00'), [kind,setKind] = useState<GoKind>('any'), [people,setPeople] = useState(1);
   const [view,setView] = useState<GoView|null>(null), [busy,setBusy] = useState(false), [error,setError] = useState<string|null>(null);
   const [open,setOpen] = useState(0), [panel,setPanel] = useState<Open|null>(null), [booked,setBooked] = useState<readonly string[]>([]);
   const results = useRef<HTMLDivElement>(null);
   const typed = useRef({from:'',to:''});
   const [map,setMap] = useState(false);
   const live = useLive(view?.options[open],map);
-  useEffect(() => { api.goInfo().then(r => { setRegion(r.region); setDate(r.now.date); setTime(r.now.time); }).catch(() => setRegion(null)); },[]);
+  const load = () => { api.goInfo().then(r => { setRegion(r.region); setToday(r.now.date); setDate(r.now.date); setTime(r.now.time); }).catch(() => setRegion(null)); };
+  useEffect(load,[]);
+  // A page left open past midnight must not keep planning for yesterday.
+  useEffect(() => {
+    const back = () => { if (!document.hidden) api.goInfo().then(r => { setToday(r.now.date); setDate(d => d && d < r.now.date ? r.now.date : d); }).catch(() => undefined); };
+    document.addEventListener('visibilitychange',back);
+    return () => document.removeEventListener('visibilitychange',back);
+  },[]);
   useEffect(() => {
     if (!panel) return;
     const close = (e:KeyboardEvent) => { if (e.key === 'Escape') setPanel(null); };
     window.addEventListener('keydown',close);
     return () => window.removeEventListener('keydown',close);
   },[panel]);
+  // Only the latest question may change the page: a slow earlier answer is dropped.
+  const turn = useRef(0);
   async function plan(k = kind) {
     if (!date || !time) { setError('Choose a date and a time.'); return; }
+    if ((!from && !typed.current.from.trim()) || (!to && !typed.current.to.trim())) { setError('Enter where you start and where you are going.'); return; }
+    if (today && date < today) { setError('That date has passed. Choose today or later.'); return; }
+    const mine = ++turn.current, stale = () => mine !== turn.current;
     setBusy(true); setError(null); setPanel(null); setBooked([]);
     try {
       // A name typed but not picked takes the first match, which is then shown in the field.
       const settle = async (chosen:GoPlace|null, text:string) => chosen ?? (text.trim().length > 1 ? (await api.goPlaces(text)).places[0] ?? null : null);
       const [a,b] = await Promise.all([settle(from,typed.current.from),settle(to,typed.current.to)]);
+      if (stale()) return;
       if (a && !from) setFrom(a);
       if (b && !to) setTo(b);
       if (!a || !b) { setError(!a ? 'We could not find the starting place. Try a nearby town.' : 'We could not find the destination. Try a nearby town.'); setView(null); return; }
       const r = await api.go(a.id,b.id,date,time,k);
+      if (stale()) return;
       setView(r.go); setOpen(0);
       if (window.innerWidth < 1280) window.setTimeout(() => results.current?.scrollIntoView({behavior:'smooth',block:'start'}),60);
-    } catch (e) { setView(null); setError(errors[e instanceof Error ? e.message : ''] ?? 'Could not plan that trip. Please try again.'); }
-    finally { setBusy(false); }
+    } catch (e) { if (stale()) return; setView(null); setError(errors[e instanceof Error ? e.message : ''] ?? 'Could not plan that trip. Please try again.'); }
+    finally { if (!stale()) setBusy(false); }
   }
-  if (region === null) return <Card index={0}><Empty icon={<Route/>} title="Any-town travel is not available right now" body="The server did not answer, or its timetable is still being built. Your saved plan still works."/></Card>;
+  if (region === null) return <Card index={0}><Empty icon={<Route/>} title="Any-town travel is not available right now" body="The server did not answer. It may be waking up, or you may be offline. A plan saved in Plan your night still works."
+    action={<button type="button" className="btn btn-primary" onClick={() => { setRegion(undefined); load(); }}>Try again</button>}/></Card>;
   const liveOf = (leg:Ride) => { const i = view?.options[open]?.legs.filter(l => l.kind === 'ride').indexOf(leg) ?? -1; return i < 0 ? null : live?.legs[i] ?? null; };
   const body = panel ? (panel.kind === 'leg'
     ? <LegPanel leg={panel.leg} live={liveOf(panel.leg)} credit={live?.credit ?? null} booked={booked.includes(panel.key)} setBooked={on => setBooked(b => on ? [...b.filter(k => k !== panel.key),panel.key] : b.filter(k => k !== panel.key))}/>
@@ -312,7 +330,7 @@ export function Travel() {
             className="grid h-8 w-8 place-items-center rounded-full bg-surface text-mute ring-1 ring-line transition hover:text-ink disabled:opacity-40"><Swap/></button></div>
           <PlaceField label="To" value={to} onChange={setTo} onText={t => { typed.current.to = t; }}/>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Date" htmlFor="go-date"><input id="go-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="field"/></Field>
+            <Field label="Date" htmlFor="go-date"><input id="go-date" type="date" min={today || undefined} value={date} onChange={e => setDate(e.target.value)} className="field"/></Field>
             <Field label="Leave after" htmlFor="go-time"><input id="go-time" type="time" value={time} onChange={e => setTime(e.target.value)} className="field"/></Field>
           </div>
           <Segmented label="Travel by" value={kind} options={kinds} onChange={k => { setKind(k); if (view) void plan(k); }}/>

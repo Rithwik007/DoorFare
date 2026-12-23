@@ -4,7 +4,7 @@ export { compile, compileFeeds, minorUnits } from './compile.ts';
 export type { CompileError, CompileOptions, FeedFiles, Geometry } from './compile.ts';
 export { between, encodeGeometry, geometryHead, metresApart, readGeometryIndex, stopPoint, thin } from './geometry.ts';
 export type { GeometryIndex, LatLon } from './geometry.ts';
-export { activeServices, latestStart, search, shiftDate } from './raptor.ts';
+export { activeServices, latestStart, realDate, search, shiftDate } from './raptor.ts';
 export type { Journey, Query, Ride, SearchError, Walk } from './raptor.ts';
 export { keyText, tripCalls, tripKey, walkBetween } from './live.ts';
 export type { TripCalls } from './live.ts';

@@ -41,6 +41,13 @@ export function shiftDate(date:string, by:number) {
   if (d > len(y,m)) { d = 1; m += 1; if (m > 12) { m = 1; y += 1; } }
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
+// A real calendar date in a sensible range, so "31 February" is refused instead of rolling over.
+export function realDate(date:string):boolean {
+  const m = /^(20\d{2})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return false;
+  const day = Number(m[3]), month = Number(m[2]);
+  return month >= 1 && month <= 12 && day >= 1 && (day <= 28 || shiftDate(shiftDate(date,1),-1) === date);
+}
 export function activeServices(tt:Timetable, date:string):Set<string> {
   const [y,m,d] = date.split('-').map(Number) as [number,number,number];
   const compact = date.replaceAll('-','');
@@ -74,7 +81,7 @@ type Label = {kind:'ride';round:number;pattern:number;trip:number;offset:number;
   | {kind:'walk';round:number;from:number;seconds:number} | {kind:'origin';round:0};
 
 export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly Journey[]}|{ok:false;code:SearchError}> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date)) return {ok:false,code:'invalid_date'};
+  if (!realDate(q.date)) return {ok:false,code:'invalid_date'};
   if (!Number.isSafeInteger(q.departAfter) || q.departAfter < 0 || q.departAfter > 172_800) return {ok:false,code:'invalid_time'};
   // Walking pace: every footpath's seconds × num/den, rounded up. Integers only, 1 ≤ ratio ≤ 3.
   const [num,den] = q.walkScale ?? [1,1];
@@ -156,7 +163,9 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
       }
     }
     // One walking hop after riding.
-    for (const s of [...improved]) for (let w = walkAt[s] ?? 0; w < (walkAt[s+1] ?? 0); w++) {
+    // For any-town trips a stop just reached on foot starts no second walk: two links in a row made hikes
+    // of 48 minutes (decision 0042).
+    for (const s of [...improved]) if (q.metroChange === undefined || lab[s]?.kind !== 'walk') for (let w = walkAt[s] ?? 0; w < (walkAt[s+1] ?? 0); w++) {
       const b = walkTo[w] ?? 0, sec = pace(walkSeconds[w] ?? 0), t = (cur[s] ?? INF)+sec;
       if (t < Math.min(cur[b] ?? INF, best[b] ?? INF)) { cur[b] = t; best[b] = t; lab[b] = {kind:'walk',round:k,from:s,seconds:sec}; improved.add(b); }
     }

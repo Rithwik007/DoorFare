@@ -1,5 +1,5 @@
 import { addPaise, formatAmount, formatElapsed, parseAmount, parseSeconds } from '@doorfare/core';
-import { departures, operatorsAt, search, tripCalls, shiftDate, tidy } from '@doorfare/timetable';
+import { departures, operatorsAt, realDate, search, tripCalls, shiftDate, tidy } from '@doorfare/timetable';
 import type { Journey, Place, Timetable } from '@doorfare/timetable';
 import { freeze } from './inputs.ts';
 import { serviceMidnight } from './service-day.ts';
@@ -234,14 +234,14 @@ export type GoPanel = Readonly<{mode:'bus'|'rail'|'metro'|'other'; operator:stri
 const townStops = (tt:Timetable, stop:number) => tt.places?.find(p => p.kind === 'town' && p.stops.includes(stop))?.stops ?? tt.places?.find(p => p.stops.includes(stop))?.stops ?? [stop];
 export function panelFor(tt:Timetable, q:Readonly<{fromStop:number; toStop:number; mode:string; date:string; after:string; number:string; agency?:string; ref?:LiveRef}>):Out<GoPanel> {
   const t = hhmm.exec(q.after), size = tt.stops.length;
-  if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(q.date) || ![q.fromStop,q.toStop].every(s => Number.isSafeInteger(s) && s >= 0 && s < size)
+  if (!t || !realDate(q.date) || ![q.fromStop,q.toStop].every(s => Number.isSafeInteger(s) && s >= 0 && s < size)
     || (q.mode !== 'bus' && q.mode !== 'rail' && q.mode !== 'metro' && q.mode !== 'other')) return {ok:false,code:'invalid_leg'};
   const mode = q.mode, chosenAt = Number(t[1])*3600+Number(t[2])*60;
   let all = departures(tt,{date:q.date,from:townStops(tt,q.fromStop),to:townStops(tt,q.toStop),mode});
   // The service in the plan is shown exactly as planned, even when it calls at two stations of one town.
   const trip = q.ref ? tripCalls(tt,q.ref.trip) : null, on = trip?.stops[q.ref?.board ?? -1], off = trip?.stops[q.ref?.alight ?? -1];
   let mine:typeof all[number]|undefined;
-  if (q.ref && trip && on && off && on.stop === q.fromStop && off.stop === q.toStop && /^\d{4}-\d{2}-\d{2}$/.test(q.ref.date)) {
+  if (q.ref && trip && on && off && on.stop === q.fromStop && off.stop === q.toStop && realDate(q.ref.date)) {
     const ref = q.ref, shift = serviceMidnight(ref.date)-serviceMidnight(q.date);
     mine = {route:trip.route,pattern:-1,headsign:'',from:on.stop,to:off.stop,last:trip.stops.at(-1)?.stop ?? off.stop,depart:on.depart+shift,arrive:off.arrive+shift,
       stops:ref.alight-ref.board,trip:ref.trip,dayOffset:shift,board:ref.board,alight:ref.alight};

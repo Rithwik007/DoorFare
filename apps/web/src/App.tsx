@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { DataPage } from './data.tsx';
 import { useDoor } from './door.tsx';
 import { Travel } from './go.tsx';
+import { Guard } from './guard.tsx';
 import { ArrowRight, Plus } from './icons.tsx';
 import { PlanPage, Tonight } from './night.tsx';
 import { PlanTrip } from './plan.tsx';
@@ -35,11 +36,11 @@ export function App() {
           <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <AnimatePresence mode="wait">
               <motion.div key={page} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.28,ease:[0.22,1,0.36,1]}}>
-                {page === 'go' ? <Travel/> : page === 'plan' ? <PlanPage d={door} onPlanned={() => go('tonight')}/>
+                <Guard name={pages.find(p => p.id === page)?.name ?? 'This page'} reset={page}>{page === 'go' ? <Travel/> : page === 'plan' ? <PlanPage d={door} onPlanned={() => go('tonight')}/>
                   : page === 'tonight' ? <Tonight d={door} go={go}/>
                   : page === 'cities' ? <PlanTrip/>
                   : page === 'lab' ? <SampleNight/>
-                  : <DataPage d={door}/>}
+                  : <DataPage d={door}/>}</Guard>
               </motion.div>
             </AnimatePresence>
           </main>

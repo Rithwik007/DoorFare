@@ -10,7 +10,9 @@ export type Route = Readonly<{short:string; long:string; mode:'metro'|'bus'|'rai
 // Plain arrays from the compiler, or views into a binary pack.
 export type Times = readonly number[]|Int32Array;
 // Something a traveller can pick: a town's main stations, one railway station, or one stop.
-export type Place = Readonly<{name:string; kind:'town'|'station'|'stop'; near:string; modes:readonly string[]; stops:readonly number[]}>;
+export type Place = Readonly<{name:string; kind:'town'|'station'|'stop'; near:string; modes:readonly string[]; stops:readonly number[];
+  // Other names and spellings of a town, for search only.
+  aka?:readonly string[]}>;
 // Trips that visit exactly the same stops in the same order, sorted by first departure,
 // with no overtaking (the compiler splits a pattern where a trip would overtake another).
 export type Pattern = Readonly<{

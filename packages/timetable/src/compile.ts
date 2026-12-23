@@ -76,6 +76,18 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
     const a = list[i-1], x = a && coords[a.stop], y = coords[b.stop];
     return !!a && !!x && !!y && b.arr-a.dep > 18_000 && metres(x,y)*3.6 < 8*(b.arr-a.dep);
   });
+  // A city or district bus that waits over three hours at a stop, or crawls below 10 km/h for over three
+  // hours, has a wrong time in its source: 27 km in 23 hours was one.
+  const crawls = (list:readonly {stop:number;arr:number;dep:number}[]) => {
+    let far = 0;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], a = list[i-1], x = a && coords[a.stop], y = b && coords[b.stop];
+      if (b && b.dep-b.arr > 10_800) return true;
+      if (x && y) far += metres(x,y);
+    }
+    const took = (list.at(-1)?.arr ?? 0)-(list[0]?.dep ?? 0);
+    return took > 10_800 && far > 15_000 && far*3.6 < 10*took;
+  };
   const tooFast = (list:readonly {stop:number;arr:number;dep:number}[], cap:number) => {
     let far = 0;
     for (let i = 1; i < list.length; i++) {
@@ -91,7 +103,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   // rest then makes sense. Nothing is moved or re-timed.
   type Call = {seq:number;stop:number;arr:number;dep:number};
   const sensible = (list:Call[], cap:number, bus:boolean):Call[]|null => {
-    const wrong = (l:Call[]) => (bus && stuck(l)) || tooFast(l,cap);
+    const wrong = (l:Call[]) => (bus && (stuck(l) || crawls(l))) || tooFast(l,cap);
     if (!wrong(list)) return list;
     if (list.length < 4) return null;
     const without = (l:Call[], i:number) => l.filter((_,k) => k !== i);

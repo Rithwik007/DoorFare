@@ -87,3 +87,20 @@ test('0040 the map library loads only when a map is opened, and OpenStreetMap is
   assert.match(of('map.tsx'),/attribution:'<a href="'\+esc\(view\.tiles\.creditUrl\)/);
   assert.ok(!/setAttribution|leaflet-control-attribution/.test(of('styles.css')),'the credit is not hidden');
 });
+
+test('0042 a broken part, an outdated page or an error page cannot leave the traveller with a blank screen',()=>{
+  const of = (f:string) => files.find(x => x.f === f)?.text ?? '', sw = readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+  assert.match(of('App.tsx'),/<Guard name=[\s\S]+<Travel\/>[\s\S]+<\/Guard>/);
+  assert.match(of('go.tsx'),/import\('\.\/map\.tsx'\)[\s\S]{0,260}\.catch\(/);
+  // The offline copy is replaced only by a good web page, and a web page is never kept as a script.
+  assert.match(sw,/if \(r\.ok && \(r\.headers\.get\('content-type'\) \|\| ''\)\.includes\('text\/html'\)\) \{ const copy/);
+  assert.match(sw,/if \(r\.ok && !\(r\.headers\.get\('content-type'\) \|\| ''\)\.includes\('text\/html'\)\)/);
+  const vercel = JSON.parse(readFileSync(new URL('../../../vercel.json',import.meta.url),'utf8')) as {rewrites:{source:string;destination:string}[]};
+  assert.equal(vercel.rewrites.find(r => r.destination === '/index.html')?.source,'/((?!assets/|api/).*)');
+});
+
+test('0042 only the latest search may change the page',()=>{
+  const go = files.find(x => x.f === 'go.tsx')?.text ?? '';
+  assert.match(go,/const mine = \+\+turn\.current, stale = \(\) => mine !== turn\.current;/);
+  assert.equal(go.match(/if \(stale\(\)\) return;/g)?.length,3);
+});

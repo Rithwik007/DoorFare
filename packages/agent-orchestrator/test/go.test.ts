@@ -244,6 +244,50 @@ test('0041 two spellings of one town join, but not across a long distance',()=>{
   assert.deepEqual([town(3000),town(40_000)],[['bus','rail'],['bus']]);
 });
 
+test('0042 a town opens from its spellings, slips, consonants and Telugu script; the town comes before its own station',()=>{
+  // The bus feed says NIZAMABADU, the train feed NIZAMABAD, 3 km apart.
+  const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`b,NIZAMABADU Bus Station,${at(0)}`,`r,NIZAMABAD JN,${at(3000)}`,`k,Khammam Bus Station,${at(90_000)}`,`m,KEM Bus Station,${at(150_000)}`,`z,ZEDA,${at(200_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3','t,1,7,2'),'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1','t,ALL,t1'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,08:00:00,08:00:00,b,1','p1,10:00:00,10:00:00,k,2','p1,11:30:00,11:30:00,m,3','t1,09:00:00,09:00:00,r,1','t1,12:00:00,12:00:00,z,2')});
+  const first = (q:string) => { const p = findPlaces(tt2,q)[0]; return p && [p.name,p.kind,p.modes.length]; };
+  for (const q of ['nizamabadu','nizamabad','NIZAMABAD ','nizmabad','nijamabad','నిజామాబాద్']) assert.deepEqual(first(q),['Nizamabadu','town',2],q);
+  assert.equal(first('ఖమ్మం')?.[0],'Khammam');
+  for (const q of ['','x','zzzzz','!!!','<b>','క']) assert.deepEqual(findPlaces(tt2,q),[],q);
+});
+
+test('0042 direction notes in any form leave the stop name alone, and look-alike stops are told apart',()=>{
+  assert.deepEqual(['GOPUR X ROADtwd Medak','Market (Twd Station)','Depot -Towards Kothi','Water Tank Twds Uppal','Twd Bazar'].map(tidy),['Gopur X Road','Market','Depot','Water Tank','Bazar']);
+});
+
+test('0042 two walking links are never chained into one long walk',()=>{
+  // The bus calls at Bina, then Bina Halt 1,400 m on; Cila Road is 1,400 m further, over the 1.5 km limit from Bina.
+  const tt2 = make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,Arula Bus Station,${at(0)}`,`b,Bina Bus Station,${at(40_000)}`,`h,BINA HALT,${at(41_400)}`,`c,Cila Bus Station,${at(42_800)}`,`d,Dala Bus Station,${at(90_000)}`,`z,ZEDA,${at(200_000)}`),
+    'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3','q,TGSRTC,2,3','t,1,7,2'),'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1','q,ALL,q1','t,ALL,t1'),
+    'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,08:00:00,08:00:00,a,1','p1,09:00:00,09:00:00,b,2','q1,12:00:00,12:00:00,c,1','q1,13:00:00,13:00:00,d,2','t1,20:00:00,20:00:00,h,1','t1,22:00:00,22:00:00,z,2')});
+  assert.deepEqual(planGo(tt2,{from:pick(tt2,'arula'),to:pick(tt2,'dala'),date:'2026-12-23',time:'07:00'}),{ok:false,code:'no_route'});
+});
+
+test('0042 dates that do not exist are refused everywhere',()=>{
+  for (const date of ['2026-02-29','2026-02-31','2026-13-01','2026-00-10','2026-04-31','9999-12-31','26-12-23','']) {
+    assert.deepEqual(planGo(tt,{from:id('arula'),to:id('bela'),date,time:'08:00'}),{ok:false,code:'invalid_date'},date);
+    assert.equal(panelFor(tt,{fromStop:0,toStop:1,mode:'bus',date,after:'08:00',number:''}).ok,false,date);
+  }
+  assert.equal(planGo(tt,{from:id('arula'),to:id('bela'),date:'2026-12-31',time:'08:00'}).ok,true);
+});
+
+test('0042 a bus that crawls for hours or stands at a stop for hours is a source error',()=>{
+  const run = (last:string,wait = '08:20:00') => make({'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,Asha Bus Station,${at(0)}`,`b,Bina,${at(10_000)}`,`c,Cila Bus Station,${at(27_000)}`),'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3'),
+    'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1','p,ALL,p2'),'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,08:00:00,08:00:00,a,1',`p1,08:20:00,${wait},b,2`,`p1,${last},${last},c,3`,'p2,10:00:00,10:00:00,a,1','p2,11:00:00,11:00:00,c,2'),'calendar.txt':everyDay});
+  const kept = (t:Timetable) => t.patterns.reduce((n,p) => n+p.trips.length,0), limited = (last:string,wait?:string) => {
+    const r = compileFeeds([{key:'x',files:{'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`a,Asha Bus Station,${at(0)}`,`b,Bina,${at(10_000)}`,`c,Cila Bus Station,${at(27_000)}`),'routes.txt':csv('route_id,agency_id,route_short_name,route_type','p,TGSRTC,1,3'),'trips.txt':csv('route_id,service_id,trip_id','p,ALL,p1'),
+      'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','p1,08:00:00,08:00:00,a,1',`p1,08:20:00,${wait ?? '08:20:00'},b,2`,`p1,${last},${last},c,3`),'calendar.txt':everyDay}}],{name:'x',attribution:'s',licence:'t',maxBusKmh:85,places:true});
+    return r.ok ? kept(r.value) : r.code; };
+  assert.equal(kept(run('09:00:00')),2);
+  assert.equal(limited('09:00:00'),1);
+  // 27 km in 4 h 30 min, and a 3 h 10 min stand: nothing sensible is left, so the feed has no trips.
+  assert.equal(limited('12:30:00'),'no_trips'); assert.equal(limited('12:00:00','11:30:00'),'no_trips');
+});
+
 test('0037 bad questions fail closed',()=>{
   assert.deepEqual(go('arula','arula','08:00'),{ok:false,code:'same_place'});
   assert.deepEqual(go('nowhere','bela','08:00'),{ok:false,code:'unknown_from'});

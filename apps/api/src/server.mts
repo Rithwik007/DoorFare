@@ -1,13 +1,15 @@
 // Local workspace server. Binds loopback only, serves the built web app from apps/web/dist
 // and the API under /api. Logs fixed event codes only: never bodies, messages or headers.
 import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { createMemory, decodeTimetable, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
+import { createMemory, decodeTimetable, findPlaces, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
 import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
 import { mapFile } from './geometry.ts';
+import { staticFile } from './static.ts';
 import { liveSource, vehicleSource } from './gtfsrt.ts';
 import { readConfig } from './config.ts';
 import { chatIntent, chatProvider } from './openai.ts';
@@ -40,6 +42,8 @@ const load = (k: string) => existsSync(join(compiled, k + '.dft')) ? decodeTimet
 const timetables = Object.fromEntries([...sources.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
   .map(k => [k, load(k)]));
 const region = existsSync(join(compiled, 'india.dft')) ? load('india') : undefined;
+// The first search builds its name index; do that before anyone is waiting for it.
+if (region) findPlaces(region, 'hyderabad', 1);
 const intent = chosen.provider === 'local_rules' ? undefined
   : chatIntent({baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
 // Memory (decision 0028): Hindsight when HINDSIGHT_URL is set, otherwise the local file store.
@@ -96,8 +100,9 @@ const port = Number(process.env.PORT ?? 8787);
 // Loopback by default. A deployment sets HOST=0.0.0.0 behind its HTTPS proxy.
 const host = process.env.HOST ?? '127.0.0.1';
 
-createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+const answer = (req: IncomingMessage, res: ServerResponse) => {
+  // Only the path is used; a malformed address must not throw (decision 0042).
+  const url = {pathname:(req.url ?? '/').split(/[?#]/, 1)[0] ?? '/'};
   res.setHeader('x-content-type-options', 'nosniff');
   if (url.pathname === '/api/health') {
     res.writeHead(200, {'content-type':'application/json', 'cache-control':'no-store'});
@@ -106,8 +111,9 @@ createServer((req, res) => {
   }
   if (url.pathname.startsWith('/api/')) {
     let size = 0; const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => { size += c.length; if (size > 16384) req.destroy(); else chunks.push(c); });
+    req.on('data', (c: Buffer) => { size += c.length; if (size <= 16384) chunks.push(c); else if (size > 1_000_000) req.destroy(); });
     req.on('end', async () => {
+      if (size > 16384) { res.writeHead(413, {'content-type':'application/json', 'cache-control':'no-store'}); res.end('{"error":"too_large"}'); return; }
       let body: unknown = null;
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { body = null; }
       // Any thrown error becomes a fixed 500 instead of an unhandled rejection that ends the process.
@@ -119,9 +125,14 @@ createServer((req, res) => {
     });
     return;
   }
-  const file = normalize(join(dist, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
-  const target = file.startsWith(dist + sep) && existsSync(file) && statSync(file).isFile() ? file : join(dist, 'index.html');
+  const found = staticFile(dist, req.url, p => existsSync(p) && statSync(p).isFile()), target = found.file;
+  if (!target) { res.writeHead(404, {'content-type':'text/plain'}); res.end('Not found'); return; }
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
-  res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
+  res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream', 'cache-control':found.immutable ? 'public, max-age=31536000, immutable' : 'no-cache'});
   res.end(readFileSync(target));
+};
+createServer((req, res) => {
+  // Nothing one request does may end the server for everyone else.
+  try { answer(req, res); }
+  catch { process.stderr.write('request_failed\n'); if (!res.headersSent) res.writeHead(500, {'content-type':'text/plain'}); res.end(); }
 }).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · any-town: ' + (region ? region.stops.length + ' stops' : 'off') + ' · live buses: ' + (live ? 'on' : 'off') + ' · map: ' + (map ? 'on' : 'off') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));
