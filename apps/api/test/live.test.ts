@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compileTimetables, localRules, parseSample, serviceMidnight } from '@doorfare/agent-orchestrator';
-import { readFileSync } from 'node:fs';
+import { compileTimetables, encodeGeometry, localRules, parseSample, serviceMidnight } from '@doorfare/agent-orchestrator';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
-import { liveSource, readTripUpdates } from '../src/gtfsrt.ts';
+import { mapFile } from '../src/geometry.ts';
+import { liveSource, readTripUpdates, readVehicles, vehicleSource } from '../src/gtfsrt.ts';
 
 // A tiny protobuf writer, so the reader is tested on real bytes. No network anywhere in this file.
 const varint = (n:number|bigint):number[] => { let v = BigInt.asUintN(64,BigInt(n)); const out:number[] = []; do { const b = Number(v&127n); v >>= 7n; out.push(v ? b|128 : b); } while (v); return out; };
@@ -49,7 +52,7 @@ const csv = (...r:string[]) => r.join('\n');
 const built = compileTimetables([{key:'a',live:true,files:{'stops.txt':csv('stop_id,stop_name,stop_lat,stop_lon',`A,Arula Bus Station,${at(0)}`,`B,Bela Bus Station,${at(40_000)}`,`C,Cila Bus Station,${at(80_000)}`,`D,Dala Bus Station,${at(120_000)}`),
   'routes.txt':csv('route_id,agency_id,route_short_name,route_type','r,APSRTC,L1,3','s,APSRTC,N1,3'),'trips.txt':csv('route_id,service_id,trip_id','r,ALL,L1_1','s,ALL,N1_1'),
   'stop_times.txt':csv('trip_id,arrival_time,departure_time,stop_id,stop_sequence','L1_1,08:00:00,08:00:00,A,1','L1_1,09:00:00,09:05:00,B,4','L1_1,10:00:00,10:00:00,C,9','N1_1,10:30:00,10:30:00,C,1','N1_1,11:30:00,11:30:00,D,2'),
-  'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'}}],{name:'r',attribution:'synthetic',licence:'test',places:true});
+  'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'}}],{name:'r',attribution:'synthetic',licence:'test',places:true,geometry:true});
 if (!built.ok) throw new Error(built.code);
 const parsed = parseSample(JSON.parse(readFileSync(new URL('../../../sample/doorfare-sample.json',import.meta.url),'utf8')));
 if (!parsed.ok) throw new Error('sample');
@@ -144,4 +147,54 @@ test('0039 bad live questions fail closed',async()=>{
     assert.equal((await app.handle('POST','/api/go/live',{legs})).status,400,JSON.stringify(legs)?.slice(0,60));
   // No source configured: answered, and honestly.
   assert.equal(((((await app.handle('POST','/api/go/live',{legs:[leg]})).body as Json).live as Json).legs as Json[])[0]?.state,'off');
+});
+
+// A vehicle feed in real bytes. The place is the invented origin of these tests plus metres north,
+// moved into the range the reader accepts.
+const f32 = (f:number,v:number) => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0,v,true); return [...varint(f<<3|5),...b]; };
+type V = {id:string;seen:number;lat?:number;lon?:number};
+const carFeed = (now:number, cars:readonly V[]) => Uint8Array.from([...bytes(1,int(3,now)),...cars.flatMap(c => bytes(2,[...str(1,'v'),...bytes(4,[...(c.id ? bytes(1,[...str(1,c.id),...str(3,'20261223')]) : []),
+  ...bytes(2,[...f32(1,c.lat ?? 10),...f32(2,c.lon ?? 70)]),...int(5,c.seen),...bytes(8,[...str(1,'1'),...str(3,'PLATE-1')])])]))]);
+
+test('0040 only vehicles on a named trip are read, plates never are, and impossible places are dropped',()=>{
+  const v = readVehicles(carFeed(1000,[{id:'L1_1',seen:900},{id:'',seen:900},{id:'X',seen:900,lat:0,lon:0}]));
+  assert.deepEqual(v,{at:1000,vehicles:[{id:'L1_1',date:'20261223',seen:900,lat:10,lon:70}]});
+  assert.ok(!JSON.stringify(v).includes('PLATE'));
+});
+
+test('0040 the bus position comes only for an open map, and only when its live state is trusted',async()=>{
+  const asked:string[] = [], pos = vehicleSource('https://live.test',['apsrtc'],async url => { asked.push(url); return new Response(carFeed(T(8,40),[{id:'L1_1',seen:T(8,38)}])); },() => 0);
+  const call = async (updates:readonly U[], map:unknown, board = 1) => {
+    const app = createApp({sample,providerLabel:'fake',provider:localRules,region,clock:() => T(8,40)*1000,live:async () => readTripUpdates(feedOf(T(8,40),updates)),vehicles:pos});
+    return ((await app.handle('POST','/api/go/live',{legs:[{trip:0,date:'2026-12-23',board,alight:2}],map})).body as {live:{legs:(Leg&{at:unknown})[]}}).live.legs[0]?.at;
+  };
+  const ok:U[] = [{id:'L1_1',calls:[[4,T(9,10)],[9,T(10,5)]]}];
+  assert.equal(await call(ok,false),null); assert.equal(await call(ok,'yes'),null); assert.deepEqual(asked,[]);
+  assert.deepEqual(await call(ok,true),[10,70]); assert.deepEqual(asked,['https://live.test/apsrtc/rt/vehicle_positions.pb']);
+  // Reported past Bela 25 minutes before it is due there: in doubt, so not drawn.
+  assert.equal(await call([{id:'L1_1',calls:[[9,T(10,5)]]}],true),null);
+  assert.equal(await call([{id:'L1_1',seen:T(8,20),calls:[[4,T(9,10)]]}],true),null);
+});
+
+test('0040 the map draws the road between your stops, the way there, and says when it only joins stops',async()=>{
+  if (!built.ok || !built.geometry) assert.fail('geometry');
+  const g = built.geometry, dir = mkdtempSync(join(tmpdir(),'df-geo-')), file = join(dir,'x.geo');
+  const p = (north:number, east = 0) => [Math.round((10+north/111_195)*1e5),Math.round((20+east/111_195)*1e5)];
+  // A road that bends 900 m east half way along each stretch.
+  const road = [0,20_000,40_000,60_000,80_000].flatMap((n,i) => p(n,i%2 ? 900 : 0)), named = g.shapeOf.map((_,i) => i === 0 ? 'a:road' : '');
+  try {
+    writeFileSync(file,encodeGeometry(g.stops,named,new Map([['a:road',road]])));
+    const map = mapFile(file), app = createApp({sample,providerLabel:'fake',provider:localRules,region,map});
+    const ask = async (legs:unknown) => app.handle('POST','/api/go/map',{legs});
+    const r = await ask([{trip:0,date:'2026-12-23',board:1,alight:2},{trip:1,date:'2026-12-23',board:0,alight:1}]);
+    const m = (r.body as {map:{legs:{road:boolean;line:number[][];approach:number[][];stops:{name:string;role:string}[]}[];walks:unknown[];tiles:{credit:string}}}).map;
+    assert.equal(r.status,200);
+    assert.deepEqual(m.legs.map(l => [l.road,l.stops.map(s => s.role+' '+s.name)]),[[true,['on Bela Bus Station','off Cila Bus Station']],[false,['on Cila Bus Station','off Dala Bus Station']]]);
+    // Bela to Cila keeps the bend; Arula to Bela is the way there; the second trip has no shape: two points.
+    assert.ok(m.legs[0]?.line.some(q => (q[1] ?? 0) > 20.005)); assert.ok((m.legs[0]?.approach.length ?? 0) >= 3); assert.equal(m.legs[1]?.line.length,2);
+    assert.deepEqual(m.walks,[]); assert.match(m.tiles.credit,/OpenStreetMap/);
+    for (const bad of [[],[{trip:0,date:'2026-12-23',board:2,alight:1}],[{trip:9,date:'2026-12-23',board:0,alight:1}],undefined]) assert.equal((await ask(bad)).status,400);
+    assert.equal((await createApp({sample,providerLabel:'fake',provider:localRules,region}).handle('POST','/api/go/map',{legs:[{trip:0,date:'2026-12-23',board:0,alight:1}]})).status,503);
+    writeFileSync(join(dir,'bad.geo'),'not a map file at all'); assert.throws(() => mapFile(join(dir,'bad.geo')),/not_a_geometry_file/);
+  } finally { try { rmSync(dir,{recursive:true,force:true}); } catch { /* Windows keeps the open file until exit */ } }
 });

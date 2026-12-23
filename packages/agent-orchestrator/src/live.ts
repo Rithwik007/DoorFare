@@ -12,7 +12,10 @@ import { serviceMidnight } from './service-day.ts';
 export type Feed = Readonly<{at:number; updates:readonly Readonly<{id:string; date:string; seen:number; calls:readonly Readonly<{seq:number; time:number}>[]}>[]}>;
 export type LiveState = 'live'|'passed'|'waiting'|'quiet'|'off'|'untracked';
 export type LiveLeg = Readonly<{state:LiveState; headline:string; detail:string|null; tone:'ok'|'warn'|'info';
-  depart:string|null; arrive:string|null; late:number|null; nextStop:string|null; seen:string|null}>;
+  depart:string|null; arrive:string|null; late:number|null; nextStop:string|null; seen:string|null;
+  // Where the bus was when last heard, for the map. Only with a live state that is not in doubt.
+  at:readonly [number,number]|null}>;
+export type Vehicles = Readonly<{at:number; vehicles:readonly Readonly<{id:string; date:string; seen:number; lat:number; lon:number}>[]}>;
 export type LiveView = Readonly<{legs:readonly LiveLeg[]; risks:readonly Readonly<{after:number; text:string; missed:boolean}>[]; credit:string|null; checked:string;
   // Whether asking again soon could change anything: false for a trip days away or long finished.
   poll:boolean}>;
@@ -30,7 +33,7 @@ function clock(at:number, way:'down'|'up'):string {
 }
 const ago = (s:number) => s < 90 ? 'just now' : Math.round(s/60)+' min ago';
 const words = (m:number) => m >= 60 ? Math.floor(m/60)+' h '+(m%60 ? m%60+' min ' : '') : m+' min ';
-const blank = (state:LiveState, headline:string, detail:string|null = null):LiveLeg => freeze({state,headline,detail,tone:'info' as const,depart:null,arrive:null,late:null,nextStop:null,seen:null});
+const blank = (state:LiveState, headline:string, detail:string|null = null):LiveLeg => freeze({state,headline,detail,tone:'info' as const,depart:null,arrive:null,late:null,nextStop:null,seen:null,at:null});
 
 // The network a trip's live updates would come from, if any.
 export function networkOf(tt:Timetable, trip:number):string|null {
@@ -39,7 +42,7 @@ export function networkOf(tt:Timetable, trip:number):string|null {
 }
 
 type Known = Readonly<{leg:LiveLeg; arriveAt:number; departAt:number; expected:boolean}>;
-export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<Record<string,Feed|null>>, now:number):LiveView|null {
+export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<Record<string,Feed|null>>, now:number, vehicles:Readonly<Record<string,Vehicles|null>> = {}):LiveView|null {
   const index = new Map<string,Map<string,Feed['updates'][number]>>();
   const known:Known[] = [], trips:TripCalls[] = [];
   let credit = false, poll = false;
@@ -65,6 +68,7 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
         : blank('waiting','Not started yet','Live times appear once the bus sets off.')));
       continue;
     }
+    const heard = vehicles[network]?.vehicles.find(v => v.date === u.date && v.id === u.id), where = heard && now-heard.seen <= signalLimit ? [heard.lat,heard.lon] as const : null;
     const silent = now-u.seen;
     if (silent > signalLimit) { known.push(plain(blank('quiet','No recent signal from this bus','Last heard '+ago(silent)+'. Showing scheduled times.'))); continue; }
     const first = u.calls.map(c => { const s = trip.stops.find(x => x.seq === c.seq); return s ? c.time-midnight-s.arrive : null; }).find(x => x !== null) ?? 0;
@@ -77,7 +81,7 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
       const early = u.seen < departAt-600;
       const gone = at < 0 || at > ref.alight, there = gone ? null : call(ref.alight);
       known.push({leg:freeze({state:'passed' as const,headline:early ? 'Tracker does not fit the timetable' : gone ? 'This bus has already passed '+name(ref.alight) : 'This bus has already left '+name(ref.board),
-        detail:early ? 'It shows the bus past '+name(ref.board)+' before it is due there. Check with the bus station.' : gone ? null : nextStop ? 'Next stop: '+nextStop+'.' : null,tone:'warn' as const,depart:null,arrive:there === null || early ? null : clock(there,'up'),late:null,nextStop:gone || early ? null : nextStop,seen}),
+        detail:early ? 'It shows the bus past '+name(ref.board)+' before it is due there. Check with the bus station.' : gone ? null : nextStop ? 'Next stop: '+nextStop+'.' : null,tone:'warn' as const,depart:null,arrive:there === null || early ? null : clock(there,'up'),late:null,nextStop:gone || early ? null : nextStop,seen,at:early ? null : where}),
         departAt,arriveAt:early ? arriveAt : there ?? arriveAt,expected:there !== null && !early});
       continue;
     }
@@ -94,7 +98,7 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
       headline:atLeast >= 5 ? 'At least '+words(atLeast)+'late' : late === null ? (at === ref.board ? 'Due at '+name(ref.board)+' now' : 'On its way') : late < 3 ? starts ? 'Not left yet' : 'On time' : words(late)+'late',
       detail:overdue ? at === ref.board ? 'It may have left already: trackers sometimes stick. Check with the bus station.'
         : 'It is long overdue at '+(nextStop ?? 'its next stop')+', '+(ref.board-at)+' before yours. Trackers sometimes stick, so it may be closer than this.' : starts ? 'The bus starts here and its tracker is on.' : at === ref.board ? (late === null ? 'The source gives no exact time for this stop.' : 'It is on the way to your stop now.') : nextStop ? 'Next stop: '+nextStop+', '+(ref.board-at)+' before yours.' : null,
-      tone:overdue || (late ?? atLeast) >= 10 ? 'warn' as const : 'ok' as const,depart:leaves === null ? null : clock(leaves,'down'),arrive:alightAt === null ? null : clock(alightAt,'up'),late,nextStop,seen}),
+      tone:overdue || (late ?? atLeast) >= 10 ? 'warn' as const : 'ok' as const,depart:leaves === null ? null : clock(leaves,'down'),arrive:alightAt === null ? null : clock(alightAt,'up'),late,nextStop,seen,at:where}),
       departAt:leaves ?? Math.max(departAt,atLeast >= 5 ? u.seen : 0),arriveAt:alightAt ?? arriveAt+Math.max(0,leaves === null ? atLeast*60 : leaves-departAt),expected:leaves !== null || alightAt !== null || atLeast >= 5});
   }
   // Would a late vehicle break the next change? Judged only when a live time is involved.

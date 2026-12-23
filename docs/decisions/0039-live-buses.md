@@ -32,7 +32,7 @@ One late evening only. Daytime and other days are not measured.
 ## Decision
 
 1. **Match by trip id only.** A leg is live only when the operator's own id for that trip, on that service day, is in the feed. Ids are kept in the timetable file as two 32-bit hashes. DoorFare never guesses from place, time or route.
-2. **No positions.** The server reads the trip-updates feed: next stops, forecast times and the time of the last signal. It never requests vehicle positions, stores nothing and logs nothing. This keeps decision 0009 and the publisher's request not to redistribute raw positions.
+2. **No positions.** (Replaced by decision 0040 for a trip whose map is open.) The server reads the trip-updates feed: next stops, forecast times and the time of the last signal. It never requests vehicle positions, stores nothing and logs nothing. This keeps decision 0009 and the publisher's request not to redistribute raw positions.
 3. **Asked only while someone is looking.** One shared request per network, at most every 20 seconds (the publisher asks for 15 to 30). The page asks every 30 seconds while a plan is open, the tab is visible and the trip is near. `DOORFARE_LIVE=off` turns it off.
 4. **What is called live.** The feed must be under 5 minutes old and the bus heard within 15 minutes. Otherwise the page says there is no recent signal and shows scheduled times.
 5. **Words instead of false precision.** "Due now" is never shown as a time. A bus not yet past your stop after its time is "at least N min late". Forecast times say "about", with advice to be there early. No departure is shown before the published time.

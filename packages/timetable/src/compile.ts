@@ -14,8 +14,12 @@ export type CompileOptions = Readonly<{name:string; attribution:string; licence:
   railWalkMetres?:number; railEntrySeconds?:number;
   // Leave out trips whose own times imply an impossible speed (km/h). Off unless given (decision 0037).
   maxBusKmh?:number; maxRailKmh?:number;
+  // Also return stop positions and each pattern's road shape, apart from the timetable (decision 0040).
+  geometry?:boolean;
   // Build the any-town place list.
   places?:boolean}>;
+// `shapeOf` names the road shape of each pattern as "feed:shape_id", or "" when it has none.
+export type Geometry = Readonly<{stops:readonly (readonly [number,number]|null)[]; shapeOf:readonly string[]}>;
 export type CompileError = 'missing_file'|'no_stops'|'no_trips';
 
 const R = 6_371_000;
@@ -52,7 +56,7 @@ export function compile(files:FeedFiles, options:CompileOptions) {
 // `noTimepoints`: the feed writes 0 on every row, so the flag says nothing about its times.
 // `townNames`: stops are real stands but carry the bare town name.
 export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles;towns?:boolean;townNames?:boolean;noTimepoints?:boolean;live?:boolean}>[], options:CompileOptions):
-  Readonly<{ok:true;value:Timetable}|{ok:false;code:CompileError}> {
+  Readonly<{ok:true;value:Timetable;geometry?:Geometry}|{ok:false;code:CompileError}> {
   const speed = options.walkMetresPerSecond ?? 1.2, limit = options.maxWalkMetres ?? 400, detour = options.detour ?? 1.3;
   const entry = options.stationEntrySeconds ?? 240, exit = options.stationExitSeconds ?? 120;
   const railLimit = Math.max(limit,options.railWalkMetres ?? limit), railEntry = options.railEntrySeconds ?? 0;
@@ -62,7 +66,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   const routes:Route[] = [];
   const groups = new Map<string,number>();
   type Trip = {service:string;headsign:string;arr:number[];dep:number[];key?:readonly [number,number]};
-  const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[];seq?:number[]}>();
+  const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[];seq?:number[];shape:string}>();
   const fares:Record<string,number> = {};
   const currencies = new Set<string>();
   let validFrom = '', validTo = '', impossible = 0, repaired = 0;
@@ -151,11 +155,11 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       const colour = mode === 'metro' && r.route_id && (r.route_short_name ?? '').length <= 1 ? r.route_id : r.route_short_name ?? '';
       routes.push({short:lineName(colour,r.route_long_name ?? '',mode),long:r.route_long_name ?? '',mode,...(options.places && r.agency_id ? {agency:r.agency_id} : {})});
     }
-    const tripInfo = new Map<string,{route:number;service:string;headsign:string}>();
+    const tripInfo = new Map<string,{route:number;service:string;headsign:string;shape:string}>();
     for (const t of rows(files['trips.txt'] ?? '')) {
       const route = routeIndex.get(t.route_id ?? '');
       if (route === undefined) continue;
-      tripInfo.set(t.trip_id ?? '',{route,service:pre(t.service_id ?? ''),headsign:t.trip_headsign ?? ''});
+      tripInfo.set(t.trip_id ?? '',{route,service:pre(t.service_id ?? ''),headsign:t.trip_headsign ?? '',shape:t.shape_id ? key+':'+t.shape_id : ''});
     }
 
     // Stop times grouped by trip, then ordered by sequence.
@@ -192,7 +196,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       }
       const pkey = info.route+':'+kept.map(x => x.stop).join(',')+(live ? '|'+kept.map(x => x.seq).join(',') : '');
       let p = patternMap.get(pkey);
-      if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[],...(live ? {seq:kept.map(x => x.seq)} : {})}; patternMap.set(pkey,p); }
+      if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[],shape:info.shape,...(live ? {seq:kept.map(x => x.seq)} : {})}; patternMap.set(pkey,p); }
       const runs = every.get(id), zero = kept[0]?.dep ?? 0;
       const shifts = runs ? runs.flatMap(h => Array.from({length:Math.ceil((h.end-h.start)/h.gap)},(_,k) => h.start+k*h.gap-zero)) : [0];
       if (runs) approx(id);
@@ -226,7 +230,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   if (!patternMap.size) return {ok:false,code:'no_trips'};
 
   // Sort trips by first departure and split where a later trip would overtake an earlier one.
-  const patterns:Pattern[] = [];
+  const patterns:Pattern[] = [], shapeOf:string[] = [];
   for (const p of patternMap.values()) {
     p.trips.sort((a,b) => (a.dep[0] ?? 0)-(b.dep[0] ?? 0));
     const lanes:Trip[][] = [];
@@ -234,7 +238,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       const lane = lanes.find(l => { const last = l.at(-1); return !last || t.dep.every((d,i) => d >= (last.dep[i] ?? 0)); });
       if (lane) lane.push(t); else lanes.push([t]);
     }
-    for (const trips of lanes) patterns.push({route:p.route,stops:p.stops,trips,...(p.seq ? {seq:p.seq} : {})});
+    for (const trips of lanes) shapeOf.push(p.shape), patterns.push({route:p.route,stops:p.stops,trips,...(p.seq ? {seq:p.seq} : {})});
   }
   // Each stop's mode, from the routes that call there (metro wins over bus for display).
   for (const p of patterns) {
@@ -268,7 +272,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       }
     }
   });
-  return {ok:true,value:{
+  return {ok:true,...(options.geometry ? {geometry:{stops:coords,shapeOf}} : {}),value:{
     feed:{name:options.name,attribution:options.attribution,licence:options.licence,validFrom,validTo,version:versions.join('+')},
     stops,services,routes,patterns,footpaths,access:{entry,exit},
     ...(impossible ? {dropped:impossible} : {}),...(repaired ? {repaired} : {}),

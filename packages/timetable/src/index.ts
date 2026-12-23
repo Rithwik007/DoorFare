@@ -1,7 +1,9 @@
 export type { Feed, Pattern, Place, Route, Service, Timetable, Times } from './types.ts';
 export { rows, gtfsSeconds } from './csv.ts';
 export { compile, compileFeeds, minorUnits } from './compile.ts';
-export type { CompileError, CompileOptions, FeedFiles } from './compile.ts';
+export type { CompileError, CompileOptions, FeedFiles, Geometry } from './compile.ts';
+export { between, encodeGeometry, geometryHead, metresApart, readGeometryIndex, stopPoint, thin } from './geometry.ts';
+export type { GeometryIndex, LatLon } from './geometry.ts';
 export { activeServices, latestStart, search, shiftDate } from './raptor.ts';
 export type { Journey, Query, Ride, SearchError, Walk } from './raptor.ts';
 export { keyText, tripCalls, tripKey, walkBetween } from './live.ts';

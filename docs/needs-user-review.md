@@ -29,3 +29,4 @@
 - **0037 Any-town engine** · Assumed numbers: 10 min per change, 10 min to a platform, 20 min earned per extra change, 30 min tight-change warning, 85 and 165 km/h limits. The auto tariff comes from press reports; please check it against G.O.Ms No. 46.
 - **0038 Metro and neighbour states** · City trips shows the official metro chart fare and Travel the discounted charged fare. Please confirm at a station or in the ticketing app which one riders pay today.
 - **0039 Live buses** · Limits chosen: feed under 5 min old, bus heard within 15 min, TGSRTC delays over 30 min doubted. Accuracy measured on one late evening only; worth repeating in the daytime.
+- **0040 Live map** · Uses OpenStreetMap's free tiles, fine for a student project; a busy launch needs a tile provider and the operators' permission to show positions.

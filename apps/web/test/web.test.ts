@@ -21,11 +21,15 @@ test('N02 R33 the web app requests only its own /api origin and loads no remote 
   }
   const html = readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/connect-src 'self'/);
+  // Map images are the one thing loaded from elsewhere, from one host, as images only (decision 0040).
+  assert.deepEqual([...html.matchAll(/https:\/\/[^\s;"]+/g)].map(m => m[0]),['https://tile.openstreetmap.org']);
+  assert.match(html,/img-src 'self' data: https:\/\/tile\.openstreetmap\.org;/);
+  assert.ok(!/referrer/i.test(html),'the tile policy needs the normal Referer header');
   assert.ok(!/<link[^>]+href="https?:/.test(html));
 });
 
 test('R23 the web app imports only reviewed modules and orchestrator types',()=>{
-  const allowed = new Set(['react','react-dom/client','motion/react']);
+  const allowed = new Set(['react','react-dom/client','motion/react','leaflet']);
   for (const {f,text} of files) {
     for (const m of text.matchAll(/^import\s+(type\s+)?[^'"]*from\s+'([^']+)'/gm)) {
       const [,isType,name=''] = m;
@@ -73,4 +77,13 @@ test('N02 a request open for over 4 s shows the waking note, and it clears when 
   const shell = files.find(x => x.f === 'shell.tsx')?.text ?? '';
   assert.match(shell,/<WakeNote\/>/);
   assert.match(shell,/Waking the server/);
+});
+
+test('0040 the map library loads only when a map is opened, and OpenStreetMap is always credited',()=>{
+  const of = (f:string) => files.find(x => x.f === f)?.text ?? '';
+  for (const {f,text} of files) if (f !== 'map.tsx') assert.ok(!/from 'leaflet'|from '\.\/map\.tsx'/.test(text),f+' must not load the map eagerly');
+  assert.match(of('go.tsx'),/lazy\(\(\) => import\('\.\/map\.tsx'\)/);
+  assert.match(of('map.tsx'),/attributionControl:true/);
+  assert.match(of('map.tsx'),/attribution:'<a href="'\+esc\(view\.tiles\.creditUrl\)/);
+  assert.ok(!/setAttribution|leaflet-control-attribution/.test(of('styles.css')),'the credit is not hidden');
 });

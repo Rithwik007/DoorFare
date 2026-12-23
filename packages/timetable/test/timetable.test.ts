@@ -180,3 +180,17 @@ test('several feeds compile into one network: prefixed ids, cross-feed walks, sh
   assert.ok(weekday.ok);
   assert.deepEqual(weekday.value,[]);
 });
+
+test('0040 a line is cut between two stops in order, refused when it does not pass them, and thinned without losing its shape',async()=>{
+  const { between, metresApart, thin } = await import('../src/index.ts');
+  const p = (n:number,e = 0):readonly [number,number] => [10+n/111_195,20+e/111_195];
+  const line = Array.from({length:201},(_,i) => p(i*100,i === 100 ? 2000 : 0));
+  const cut = between(line,p(3010),p(15_020));
+  assert.deepEqual([cut?.length,cut?.[0],cut?.at(-1)],[121,line[30],line[150]]);
+  // Going back along a one-way line, or a stop 5 km off it, is no match.
+  assert.equal(between(line,p(15_000),p(3000)),null);
+  assert.equal(between(line,p(0),p(10_000,5000)),null);
+  const few = thin(line,50);
+  assert.ok(few.length <= 50 && few.includes(line[100] ?? p(0)) && few[0] === line[0] && few.at(-1) === line.at(-1));
+  assert.ok(Math.abs(metresApart(p(0),p(1000))-1000) < 2);
+});

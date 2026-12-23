@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { compileFeeds, encodeTimetable } from '../packages/timetable/src/index.ts';
+import { compileFeeds, encodeGeometry, encodeTimetable } from '../packages/timetable/src/index.ts';
 import type { Timetable } from '../packages/timetable/src/index.ts';
 import { unzip } from './build-timetable.mts';
 
@@ -45,7 +45,32 @@ for (const [key,region] of Object.entries(regions)) {
     if (f.ignoreFeedDates) delete files['feed_info.txt'];
     feeds.push({key:f.key,files,towns:!!f.towns,townNames:!!f.townNames,noTimepoints:!!f.noTimepoints,live:!!f.live});
   }
-  const r = compileFeeds(feeds,{name:region.title,attribution:region.attribution,licence:region.licence,railWalkMetres:1500,railEntrySeconds:600,maxBusKmh:85,maxRailKmh:165,places:true});
+  const r = compileFeeds(feeds,{geometry:true,name:region.title,attribution:region.attribution,licence:region.licence,railWalkMetres:1500,railEntrySeconds:600,maxBusKmh:85,maxRailKmh:165,places:true});
   if (!r.ok) throw new Error('compile_failed '+r.code);
   save(key,r.value);
+  // Stop positions and road shapes for the map go in their own file, read one trip at a time.
+  const g = r.geometry;
+  if (g) {
+    const used = new Set(g.shapeOf), shapes = new Map<string,number[]>();
+    for (const f of region.feeds) {
+      const text = unzip(readFileSync(join(raw,f.key+'.zip')),['shapes.txt'])['shapes.txt'] ?? '';
+      const head = text.slice(0,text.indexOf('\n')).replace('\ufeff','').trim().split(',');
+      if (head.slice(0,4).join() !== 'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence') throw new Error('shape_columns '+f.key);
+      let at = text.indexOf('\n')+1, id = '', list:number[]|undefined, before = -Infinity;
+      while (at > 0 && at < text.length) {
+        let end = text.indexOf('\n',at);
+        if (end < 0) end = text.length;
+        const [shape = '',lat = '',lon = '',seq = ''] = text.slice(at,end).split(',',4);
+        at = end+1;
+        if (!shape) continue;
+        if (shape !== id) { id = shape; const k = f.key+':'+shape; list = used.has(k) ? shapes.get(k) ?? [] : undefined; if (list) shapes.set(k,list); before = -Infinity; }
+        if (Number(seq) <= before) throw new Error('shape_order '+f.key);
+        before = Number(seq);
+        if (list) list.push(Math.round(Number(lat)*100_000),Math.round(Number(lon)*100_000));
+      }
+    }
+    const bytes = encodeGeometry(g.stops,g.shapeOf,shapes);
+    writeFileSync(join(out,key+'.geo'),bytes);
+    process.stdout.write(`${key} map: ${shapes.size} road shapes, ${g.shapeOf.filter(s => shapes.has(s)).length} of ${g.shapeOf.length} patterns, ${Math.round(bytes.length/1e6)} MB\n`);
+  }
 }

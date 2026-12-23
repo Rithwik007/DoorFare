@@ -14,7 +14,7 @@ export function tripKey(id:string):readonly [number,number] {
 }
 export const keyText = (k:readonly [number,number]):string => k[0]+':'+k[1];
 
-export type TripCalls = Readonly<{key:string|null; route:number; stops:readonly Readonly<{stop:number; seq:number; arrive:number; depart:number}>[]}>;
+export type TripCalls = Readonly<{key:string|null; route:number; pattern:number; stops:readonly Readonly<{stop:number; seq:number; arrive:number; depart:number}>[]}>;
 // One scheduled trip by its number in the timetable: its calls, and its key if its network has live updates.
 export function tripCalls(tt:Timetable, trip:number):TripCalls|null {
   const f = flatOf(tt);
@@ -24,7 +24,7 @@ export function tripCalls(tt:Timetable, trip:number):TripCalls|null {
   let lo = 0, hi = f.tripAt.length-1;
   while (lo < hi) { const mid = Math.ceil((lo+hi)/2); if ((f.tripAt[mid] ?? 0) <= trip) lo = mid; else hi = mid-1; }
   const len = f.stopCount[lo] ?? 0, base = f.stopAt[lo] ?? 0, row = (f.timeAt[lo] ?? 0)+(trip-(f.tripAt[lo] ?? 0))*len;
-  return {key:a || b ? keyText([a,b]) : null,route:f.route[lo] ?? 0,
+  return {key:a || b ? keyText([a,b]) : null,route:f.route[lo] ?? 0,pattern:lo,
     stops:Array.from({length:len},(_,i) => ({stop:f.stops[base+i] ?? 0,seq:f.seqs?.[base+i] ?? 0,arrive:f.arr[row+i] ?? 0,depart:f.dep[row+i] ?? 0}))};
 }
 // Published walking seconds from one stop to another, 0 for the same stop, null if there is no link.

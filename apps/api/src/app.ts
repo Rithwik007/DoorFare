@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { findPlaces, liveView, networkOf, panelFor, planGo, ridePanel, acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+import { findPlaces, liveView, mapView, networkOf, panelFor, planGo, ridePanel, acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
   tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
-import type { LiveRef } from '@doorfare/agent-orchestrator';
-import type { LiveSource } from './gtfsrt.ts';
+import type { LiveRef, MapSource } from '@doorfare/agent-orchestrator';
+import type { LiveSource, Source, VehicleFeed } from './gtfsrt.ts';
 import type { CanvasView, Conversation, Memory, Provider, Repository, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
@@ -22,6 +22,8 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   region?:Timetable;
   // Live trip updates by network (decision 0039). Optional: without it every leg says so.
   live?:LiveSource;
+  // Vehicle positions for the map and the map geometry (decision 0040). Optional.
+  vehicles?:Source<VehicleFeed>; map?:MapSource;
   clock?:()=>number;
   // Optional model that turns a door-to-door question into an intent object (decision 0027).
   intent?:(question:string)=>Promise<unknown>;
@@ -242,6 +244,14 @@ export function createApp(options:AppOptions) {
             ...(ref ? {ref} : {})});
           return r.ok ? {status:200,body:{panel:r.value}} : fail(400,r.code);
         }
+        if (path === '/api/go/map') {
+          const legs = get('legs');
+          if (!Array.isArray(legs) || legs.length < 1 || legs.length > 8) return fail(400,'invalid_legs');
+          const refs = legs.flatMap(l => { const r = refOf(l); return r ? [r] : []; });
+          if (!options.map) return fail(503,'no_map');
+          const view = refs.length === legs.length ? mapView(tt,options.map,refs) : null;
+          return view ? {status:200,body:{map:view}} : fail(400,'invalid_legs');
+        }
         if (path === '/api/go/live') {
           const legs = get('legs');
           if (!Array.isArray(legs) || legs.length < 1 || legs.length > 8) return fail(400,'invalid_legs');
@@ -249,7 +259,9 @@ export function createApp(options:AppOptions) {
           if (refs.length !== legs.length) return fail(400,'invalid_legs');
           const wanted = [...new Set(refs.flatMap(r => { const n = networkOf(tt,r.trip); return n ? [n] : []; }))];
           const feeds = Object.fromEntries(await Promise.all(wanted.map(async n => [n,options.live ? await options.live(n) : null] as const)));
-          const view = liveView(tt,refs,feeds,Math.floor((options.clock ?? Date.now)()/1000));
+          // Positions are fetched only when a map is open.
+          const seen = get('map') === true && options.vehicles ? Object.fromEntries(await Promise.all(wanted.map(async n => [n,await options.vehicles?.(n) ?? null] as const))) : {};
+          const view = liveView(tt,refs,feeds,Math.floor((options.clock ?? Date.now)()/1000),seen);
           return view ? {status:200,body:{live:view}} : fail(400,'invalid_legs');
         }
         if (path === '/api/go') {

@@ -43,7 +43,7 @@ export function DataPage({d}:{d:Door}) {
       </div>
       <Card index={2} title="Travel: what is covered" subtitle="Any town to any town" icon={<Database/>}>
         <ul className="divide-y divide-line">{states.map(([s,what,live]) => <li key={s} className="grid gap-1 py-2.5 text-[13px] sm:grid-cols-[150px_1fr_1fr]"><b className="font-medium">{s}</b><span className="text-mute">{what}</span><span className="text-mute">{live}</span></li>)}</ul>
-        {region ? <p className="mt-3 text-[12px] leading-relaxed text-faint">{region.attribution}. {region.licence}. Live bus data: APSRTC and TGSRTC, via reclaim.city. DoorFare asks for trip progress only, never for vehicle positions, and keeps none of it.</p> : null}
+        {region ? <p className="mt-3 text-[12px] leading-relaxed text-faint">{region.attribution}. {region.licence}. Live bus data: APSRTC and TGSRTC, via reclaim.city. When you open a map, the server also fetches where buses on a named trip were last heard. It keeps nothing and never reads number plates.</p> : null}
       </Card>
       <Card index={2} title="City timetables" subtitle="Used by City trips and Plan your night. Scheduled, not live." icon={<Database/>}>
         {feeds.length ? (
@@ -73,10 +73,11 @@ export function DataPage({d}:{d:Door}) {
         </Card>
         <Card index={4} title="Location" subtitle="Optional, foreground only" icon={<Locate/>}>
           <p className="text-[13.5px] leading-relaxed text-mute">“Where am I?” on Tonight uses your phone’s location only after you tap it, only while the page is open. Your position is compared with your own plan’s stops on this device and then discarded. Only the stop name is sent.</p>
+          <p className="mt-3 text-[13.5px] leading-relaxed text-mute">Maps are optional. Opening one loads map images from <b className="text-ink">OpenStreetMap</b>, which then sees your internet address and the area shown. Your own location is never sent or drawn there.</p>
           <p className="mt-3 text-[13.5px] leading-relaxed text-mute">Your last plan is saved on this device so it opens without a network at the bus stand. <b className="text-ink">Forget</b> on Tonight removes it.</p>
         </Card>
       </div>
-      <Card index={5} title="Photo credits" subtitle="Wikimedia Commons, Creative Commons Attribution-ShareAlike. Resized; metadata removed.">
+      <Card index={5} title="Photo credits" subtitle="Wikimedia Commons, Creative Commons Attribution-ShareAlike. Resized; metadata removed. Maps: Leaflet (BSD-2-Clause) with OpenStreetMap data.">
         <div className="grid gap-4 sm:grid-cols-3">
           {photos.map((p,i) => (
             <motion.figure key={p.src} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.4,delay:.2+i*.08,ease}} className="group overflow-hidden rounded-xl ring-1 ring-line">

@@ -1,13 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from './api.ts';
 import type { GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, LiveLeg, LiveView, RidePanel } from './api.ts';
-import { Alert, ArrowRight, Bus, Check, Clock, Coach, Info, Metro, Route, Swap, Train, Walk, X } from './icons.tsx';
+import { Alert, ArrowRight, Bus, Check, Clock, Coach, Info, Metro, Pin, Route, Swap, Train, Walk, X } from './icons.tsx';
 import { Badge, Card, Empty, Field, Segmented, Skeleton, ease } from './ui.tsx';
 
 // Travel: any town to any town (decision 0037). The plan is in the middle; clicking a leg opens its
 // own small panel beside it (a sheet on phones). Every time, fare and link comes from the server.
+
+// Loaded only when someone opens a map.
+const LiveMap = lazy(() => import('./map.tsx').then(m => ({default:m.LiveMap})));
 
 const errors:Record<string,string> = {
   unknown_from:'Pick the starting place from the list.',unknown_to:'Pick the destination from the list.',same_place:'Start and destination are the same place.',
@@ -76,7 +79,7 @@ function PlaceField({label,value,onChange,onText}:{label:string;value:GoPlace|nu
   );
 }
 
-function Option({o,index,open,onToggle,panel,booked,show,live}:{live:LiveView|null;o:GoOption;index:number;open:boolean;onToggle:()=>void;panel:Open|null;booked:readonly string[];show:(p:Open)=>void}) {
+function Option({o,index,open,onToggle,panel,booked,show,live,map,setMap}:{live:LiveView|null;map:boolean;setMap:(on:boolean)=>void;o:GoOption;index:number;open:boolean;onToggle:()=>void;panel:Open|null;booked:readonly string[];show:(p:Open)=>void}) {
   const first = o.legs.find(l => l.kind === 'ride');
   const nth = (i:number) => o.legs.slice(0,i).filter(l => l.kind === 'ride').length;
   return (
@@ -100,6 +103,8 @@ function Option({o,index,open,onToggle,panel,booked,show,live}:{live:LiveView|nu
         {open ? (
           <motion.div initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} transition={{duration:.28,ease}} className="overflow-hidden border-t border-line bg-sunk/60">
             <div className="space-y-2 p-3 sm:p-4">
+              {map ? <Suspense fallback={<Skeleton className="h-72 w-full !rounded-xl"/>}><LiveMap o={o} live={live} close={() => setMap(false)}/></Suspense>
+                : <button type="button" onClick={() => setMap(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-surface px-3 py-2.5 text-[13.5px] font-medium ring-1 ring-line transition hover:shadow-sm"><Pin/>{o.legs.some(l => l.kind === 'ride' && l.tracked) ? 'Show map with live bus' : 'Show map'}</button>}
               {first && first.kind === 'ride' ? <LegButton active={panel?.key === index+'-cab'} onClick={() => show({kind:'cab',at:first.depart.display,from:first.from,stop:first.fromStop,key:index+'-cab'})}
                 icon={<Route/>} tint="var(--walk)" time={null} head={'Getting to '+first.from} body="Auto, cab or bike taxi · tap to compare" tag="Optional"/> : null}
               {o.legs.map((l,i) => {
@@ -148,21 +153,22 @@ function Links({links}:{links:readonly GoLink[]}) {
 
 // Live updates for the open plan: asked when it opens, then every 30 s while the page is visible and
 // the server says something could still change.
-function useLive(o:GoOption|undefined) {
+function useLive(o:GoOption|undefined, map:boolean) {
   const [live,setLive] = useState<LiveView|null>(null);
+  useEffect(() => setLive(null),[o]);
   useEffect(() => {
-    setLive(null);
     const refs = o?.legs.flatMap(l => l.kind === 'ride' ? [l.ref] : []) ?? [];
     if (!o?.legs.some(l => l.kind === 'ride' && l.tracked)) return;
     let on = true, timer:number|undefined;
     const ask = () => {
       if (document.hidden) { timer = window.setTimeout(ask,5000); return; }
-      api.goLive(refs).then(r => { if (!on) return; setLive(r.live); if (r.live.poll) timer = window.setTimeout(ask,30000); })
-        .catch(() => { if (on) { setLive(null); timer = window.setTimeout(ask,30000); } });
+      const wait = map ? 20000 : 30000;
+      api.goLive(refs,map).then(r => { if (!on) return; setLive(r.live); if (r.live.poll) timer = window.setTimeout(ask,wait); })
+        .catch(() => { if (on) { setLive(null); timer = window.setTimeout(ask,wait); } });
     };
     ask();
     return () => { on = false; window.clearTimeout(timer); };
-  },[o]);
+  },[o,map]);
   return live;
 }
 const liveTone = {ok:'ok',warn:'warn',info:'neutral'} as const;
@@ -264,7 +270,8 @@ export function Travel() {
   const [open,setOpen] = useState(0), [panel,setPanel] = useState<Open|null>(null), [booked,setBooked] = useState<readonly string[]>([]);
   const results = useRef<HTMLDivElement>(null);
   const typed = useRef({from:'',to:''});
-  const live = useLive(view?.options[open]);
+  const [map,setMap] = useState(false);
+  const live = useLive(view?.options[open],map);
   useEffect(() => { api.goInfo().then(r => { setRegion(r.region); setDate(r.now.date); setTime(r.now.time); }).catch(() => setRegion(null)); },[]);
   useEffect(() => {
     if (!panel) return;
@@ -319,7 +326,7 @@ export function Travel() {
         {busy && !view ? [0,1,2].map(i => <Skeleton key={i} className="h-28 w-full !rounded-2xl"/>) : null}
         {view ? <section aria-label="Ways to go" className={'space-y-3 transition-opacity '+(busy ? 'opacity-50' : '')}>
           <p className="flex items-center gap-2 text-[14px]"><Clock className="text-faint"/><span><b className="font-semibold">{view.from.name}</b> <span className="text-faint">→</span> <b className="font-semibold">{view.to.name}</b><span className="text-mute"> · {view.date}, after {view.after}</span></span></p>
-          <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} live={open === i ? live : null} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
+          <ul className="space-y-3">{view.options.map((o,i) => <Option key={i+o.depart.exact+o.arrive.exact} o={o} index={i} open={open === i} panel={panel} booked={booked} show={setPanel} live={open === i ? live : null} map={map} setMap={setMap} onToggle={() => { setOpen(open === i ? -1 : i); setPanel(null); }}/>)}</ul>
           <p className="px-1 text-[12px] leading-relaxed text-faint">{view.feed.attribution}. {view.feed.licence}. Ten minutes allowed for each change. Scheduled times unless marked Live; check trains on NTES before you leave.</p>
         </section> : !busy && !error ? <Card index={1}><Empty icon={<Coach/>} title="Search a trip" body="Try Hyderabad to Tirupati, Bengaluru to Mysuru, Siddipet to Khammam, or Miyapur to LB Nagar. Tap any bus, train, metro or auto in the plan to open its panel."/></Card> : null}
       </div>
