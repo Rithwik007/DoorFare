@@ -282,3 +282,43 @@ test('R33 the Hindsight adapter: off by default, HTTPS or loopback only, sends f
   await assert.rejects(port.recall('../admin'));
   assert.equal(calls.length,3);
 });
+
+test('R17 R32 A11 a restart resumes a session from SQLite; a store that refuses leaves the session unchanged',async()=>{
+  const {openSqliteRepository} = await import('@doorfare/agent-orchestrator');
+  const {mkdtempSync, rmSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(),'doorfare-api-'));
+  try {
+    const path = join(dir,'state.db');
+    const repo1 = openSqliteRepository(path);
+    const app1 = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,repository:repo1});
+    const s = json(await app1.handle('POST','/api/session',{}));
+    const save = ((json(await app1.handle('POST','/api/say',{id:s.id,message:'Save this journey'})).turn as Body).pending as Body);
+    await app1.handle('POST','/api/confirm',{id:s.id,approval:save.approval});
+    const lock = ((json(await app1.handle('POST','/api/book',{id:s.id,mode:'intercity_bus'})).turn as Body).pending as Body);
+    const locked = json(await app1.handle('POST','/api/confirm',{id:s.id,approval:lock.approval}));
+    assert.equal((locked.view as Body).revision,2);
+    repo1.close();
+    // A new process: nothing in memory, the same database file.
+    const repo2 = openSqliteRepository(path);
+    const app2 = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,repository:repo2});
+    const back = json(await app2.handle('POST','/api/session',{resume:s.id}));
+    assert.deepEqual([back.id,back.resumed],[s.id,true]);
+    assert.deepEqual(back.view,locked.view);
+    const retry = json(await app2.handle('POST','/api/confirm',{id:s.id,approval:lock.approval}));
+    assert.deepEqual([(retry.outcome as Body).status,(retry.view as Body).revision],['replayed',2]);
+    // An unknown id starts a fresh session instead of guessing.
+    const fresh = json(await app2.handle('POST','/api/session',{resume:'0'.repeat(32)}));
+    assert.deepEqual([fresh.resumed,(fresh.view as Body).revision],[false,0]);
+    repo2.close();
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+  // Commit before acknowledging: a refusing store means no change.
+  const refusing = {load:() => [],append:() => { throw new Error('gone'); }};
+  const app = createApp({sample,newId:ids,providerLabel:'local',provider:localRules,repository:refusing});
+  const s = json(await app.handle('POST','/api/session',{}));
+  const save = ((json(await app.handle('POST','/api/say',{id:s.id,message:'Save this journey'})).turn as Body).pending as Body);
+  const r = await app.handle('POST','/api/confirm',{id:s.id,approval:save.approval});
+  assert.deepEqual([r.status,json(r).error],[409,'store_conflict']);
+  assert.equal((json(await app.handle('POST','/api/view',{id:s.id})).view as Body).revision,0);
+});

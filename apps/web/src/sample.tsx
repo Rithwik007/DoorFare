@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.ts';
+import { loadSession, storeSession } from './saved.ts';
 import type { CanvasLeg, CanvasView, Condition, Pending } from './api.ts';
 import { AskDock, ConfirmSheet } from './ask.tsx';
 import type { Message } from './ask.tsx';
@@ -26,8 +27,9 @@ export function SampleNight() {
   const push = useCallback((m:Omit<Message,'id'>) => setMessages(ms => [...ms,{...m,id:next.current++}]),[]);
 
   useEffect(() => {
-    api.open().then(r => {
-      setSession(r.id); setProvider(r.provider); setView(r.view);
+    api.open(loadSession()).then(r => {
+      setSession(r.id); setProvider(r.provider); setView(r.view); storeSession(r.id);
+      if (r.resumed) push({role:'event',text:'Reopened your saved session: saved plans and locks are as you left them.'});
       push({role:'doorfare',text:'Ask me anything about tonight: when to leave, what if the bus is early or late, what if you miss a connection. I only quote checked times and fares.',stop:'replied'});
     }).catch(() => setError('The DoorFare server is not running. Start it with npm.cmd run workspace.'));
   },[push]);

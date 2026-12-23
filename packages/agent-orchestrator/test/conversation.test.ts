@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { applyCommand, assembleSample, parseSample } from '@doorfare/core';
 import type { Result } from '@doorfare/core';
-import { confirm, decline, say, scriptedProvider, start, withSession } from '../src/index.ts';
+import { canvasView, confirm, decline, memoryRepository, resume, say, scriptedProvider, start, withSession } from '../src/index.ts';
 import type { Conversation, Payload, ScriptStep } from '../src/index.ts';
 
 function must<T>(r:Result<T,string>) {
@@ -250,4 +250,28 @@ test('R34 identical scripts produce identical results',async()=>{
   };
   assert.equal(await run(),await run());
   assert.ok(applyCommand);
+});
+
+test('R17 R32 a saved and locked journey survives a restart: replay restores it and a retry still replays',async()=>{
+  const saved = await saveJourney();
+  const r = await say(saved,'I booked the long bus',scriptedProvider([call({kind:'call',tool:'lockLeg',leg:'leg_d'})]));
+  const pending = r.turn.pending;
+  assert.ok(pending);
+  const done = confirm(r.conversation,pending.approval).conversation;
+  assert.deepEqual(done.history.map(e => [e.outcome,e.resultRevision]),[['applied',1],['applied',2]]);
+  // Store the history, then rebuild everything from it alone.
+  const repo = memoryRepository();
+  for (const e of done.history) repo.append('owner_private:session_private',e);
+  const back = resume(sample,host,repo.load('owner_private:session_private'));
+  assert.ok(back.ok);
+  assert.equal(revisionOf(back.value),2);
+  assert.deepEqual(JSON.parse(JSON.stringify(back.value.ctx.session)),JSON.parse(JSON.stringify(done.ctx.session)));
+  assert.deepEqual(canvasView(back.value.ctx,{arrival:null}),canvasView(done.ctx,{arrival:null}));
+  // The traveller taps confirm again after the restart: the stored receipt replays, nothing new is written.
+  const again = confirm(back.value,pending.approval);
+  assert.equal(again.outcome.status,'replayed');
+  assert.equal(again.conversation.ctx.session.receipts.length,2);
+  // A tampered history is refused rather than repaired.
+  const bad = done.history.map((e,i) => i === 1 ? {...e,reason:'locked_leg'} : e);
+  assert.deepEqual(resume(sample,host,bad),{ok:false,code:'corrupted_history'});
 });

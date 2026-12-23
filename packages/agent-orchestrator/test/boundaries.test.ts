@@ -5,9 +5,9 @@ import { auditPackages, checkSource, manifestErrors } from '../../../tools/bound
 const owner = 'packages/agent-orchestrator';
 const file = owner + '/src/index.ts';
 test('R34 only the orchestrator may consume Zod and prefixed Node builtins in production', () => {
-  for (const dep of ['node:crypto','node:fs','zod','@doorfare/core','@doorfare/reality-checker'])
+  for (const dep of ['node:crypto','node:fs','zod','@doorfare/core','@doorfare/reality-checker','@doorfare/storage'])
     assert.deepEqual(checkSource(file, "import '" + dep + "'"), [], dep);
-  for (const dep of ['fs','crypto','node:not_real','zod/v4','@doorfare/storage','openai',
+  for (const dep of ['fs','crypto','node:not_real','zod/v4','openai',
     '@doorfare/core/src/leg.ts','../../core/src/index.ts','../../../apps/web/src/index.ts'])
     assert.ok(checkSource(file, "export * from '" + dep + "'").length, dep);
   assert.deepEqual(manifestErrors(owner, {dependencies:{zod:'4.6.7'}}), []);

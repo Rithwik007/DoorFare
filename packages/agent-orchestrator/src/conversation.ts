@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { applyCommand } from '@doorfare/core';
+import { record, restore } from '@doorfare/storage';
+import type { Entry } from '@doorfare/storage';
 import type { Sample } from '@doorfare/core';
 import { createContext, discardDraft, revision, saved, withSession } from './context.ts';
 import type { ToolContext } from './context.ts';
@@ -36,6 +37,8 @@ type Used = Readonly<{approval:string;command:unknown}>;
 export type Conversation = Readonly<{
   ctx:ToolContext; ledger:Ledger; turn:number; arrival:string|null; pending:Pending|null;
   used:readonly Used[]; requests:number; records:readonly TurnRecord[];
+  // Every command that reached core, in order, with core's outcome (Tasks 17 and 18).
+  history:readonly Entry[];
 }>;
 export type Outcome = Readonly<{status:'applied'|'replayed'|'rejected'|'declined';code:string}>;
 
@@ -58,7 +61,22 @@ export function start(sample:Sample, host:Parameters<typeof createContext>[1]): 
   const ctx = createContext(sample,host);
   const first = recordTool(null,ctx,1,'planJourney',{arrival:null});
   if (!first.ok) throw new TypeError('invalid_sample');
-  return freeze({ctx:first.context,ledger:first.ledger,turn:1,arrival:null,pending:null,used:[],requests:0,records:[]});
+  return freeze({ctx:first.context,ledger:first.ledger,turn:1,arrival:null,pending:null,used:[],requests:0,records:[],history:[]});
+}
+
+// Restart: replay the stored commands into a fresh core session, then re-read the facts.
+// A history that does not replay exactly is refused; nothing is guessed or repaired.
+export function resume(sample:Sample, host:Parameters<typeof createContext>[1], history:readonly Entry[]):
+  Readonly<{ok:true;value:Conversation}|{ok:false;code:'corrupted_history'|'invalid_sample'}> {
+  const back = restore(history);
+  if (!back.ok) return {ok:false,code:'corrupted_history'};
+  const ctx = createContext(sample,{...host,session:back.session});
+  const first = recordTool(null,ctx,1,'planJourney',{arrival:null});
+  if (!first.ok) return {ok:false,code:'invalid_sample'};
+  const view = saved(first.context) ? recordTool(first.ledger,first.context,1,'readItinerary',{planHandle:first.ledger.planHandle}) : first;
+  if (!view.ok) return {ok:false,code:'invalid_sample'};
+  return {ok:true,value:freeze({ctx:view.context,ledger:view.ledger,turn:1,arrival:null,pending:null,
+    used:back.approvals.map(a => freeze({...a})),requests:0,records:[],history:[...history]})};
 }
 
 type Asked = Readonly<{ok:true;value:unknown}|{ok:false;code:'provider_timeout'|'provider_error'}>;
@@ -198,9 +216,10 @@ export function confirm(conv:Conversation, approval:string) {
   // D12 first: a genuine retry replays its stored receipt before any fresh-action check.
   const used = conv.used.find(u => u.approval === approval);
   if (used) {
-    const again = applyCommand(conv.ctx.session,used.command);
-    const same = again.ok && again.value.response.replay;
-    return finish(conv,'confirm',{status:same ? 'replayed' : 'rejected',code:same ? 'replayed' : 'internal_invariant'});
+    const again = record(conv.ctx.session,used.command,approval,conv.history.length+1);
+    const same = again.ok && again.response.replay;
+    return finish(conv,'confirm',{status:same ? 'replayed' : 'rejected',code:same ? 'replayed' : 'internal_invariant'},
+      again.ok ? {history:[...conv.history,again.entry]} : {});
   }
   const held = conv.pending;
   if (!held || held.approval !== approval) return finish(conv,'confirm',{status:'rejected',code:'no_pending_approval'});
@@ -215,17 +234,18 @@ export function confirm(conv:Conversation, approval:string) {
     return finish(conv,'confirm',{status:'rejected',code:'stale_confirmation'},cleared);
   if (fresh.preview.screening.verdict === 'blocked')
     return finish(conv,'confirm',{status:'rejected',code:'confirmation_blocked'},cleared);
-  const sent = applyCommand(ctx.session,held.command);
+  const sent = record(ctx.session,held.command,approval,conv.history.length+1);
   if (!sent.ok) return finish(conv,'confirm',{status:'rejected',code:'internal_invariant'},cleared);
-  const next = discardDraft(withSession(ctx,sent.value.session));
-  const response = sent.value.response;
+  const next = discardDraft(withSession(ctx,sent.session));
+  const response = sent.response;
   const used2 = [...conv.used,freeze({approval,command:held.command})];
+  const history = [...conv.history,sent.entry];
   if (response.outcome === 'rejected')
-    return finish(conv,'confirm',{status:'rejected',code:response.reason},{ctx:next,pending:null,used:used2});
+    return finish(conv,'confirm',{status:'rejected',code:response.reason},{ctx:next,pending:null,used:used2,history});
   const view = refresh(next,conv.ledger,conv.turn,conv.arrival);
-  if (!view.ok) return finish(conv,'confirm',{status:'applied',code:'ledger_refresh_failed'},{ctx:next,pending:null,used:used2});
+  if (!view.ok) return finish(conv,'confirm',{status:'applied',code:'ledger_refresh_failed'},{ctx:next,pending:null,used:used2,history});
   return finish(conv,'confirm',{status:'applied',code:'applied'},
-    {ctx:view.context,ledger:view.ledger,pending:null,used:used2});
+    {ctx:view.context,ledger:view.ledger,pending:null,used:used2,history});
 }
 
 export function decline(conv:Conversation, approval:string) {

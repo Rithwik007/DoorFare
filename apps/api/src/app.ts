@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { answerDoor, canvasView, confirm, decline, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+import { answerDoor, canvasView, confirm, decline, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
   tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
-import type { CanvasView, Conversation, Memory, Provider, Timetable } from '@doorfare/agent-orchestrator';
+import type { CanvasView, Conversation, Memory, Provider, Repository, Timetable } from '@doorfare/agent-orchestrator';
 
 // The API boundary (Task 23): owner-isolated, in-memory sessions over the checked
 // conversation and canvas. It is transport-free so tests call it in process; server.mts
@@ -19,7 +19,9 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   // Optional model that turns a door-to-door question into an intent object (decision 0027).
   intent?:(question:string)=>Promise<unknown>;
   // Experiential memory behind its port (decision 0028). Off without it: "No memory used".
-  memory?:Memory; memoryLabel?:string; newOwner?:()=>string}>;
+  memory?:Memory; memoryLabel?:string; newOwner?:()=>string;
+  // Durable command history (Tasks 17 and 18). Without it sessions end with the process.
+  repository?:Repository}>;
 
 const allowedConditions = (raw:unknown):readonly Condition[]|null => {
   if (raw === undefined) return [];
@@ -52,21 +54,43 @@ export function createApp(options:AppOptions) {
   const fail = (status:number,code:string):Reply => ({status,body:{error:code}});
   const field = (body:unknown,key:string) => body && typeof body === 'object' ? (body as Record<string,unknown>)[key] : undefined;
 
-  function open():Reply {
-    const id = newId();
-    if (!/^[a-z0-9]{16,64}$/.test(id)) return fail(500,'internal_invariant');
-    if (sessions.size >= limit) {
+  const hostOf = (id:string) => ({owner:'owner_'+id,sessionId:'session_'+id,journeyId:'journey:recorded'});
+  const keep = (id:string, entry:Entry) => {
+    if (!sessions.has(id) && sessions.size >= limit) {
       const oldest = sessions.keys().next().value;
       if (oldest !== undefined) sessions.delete(oldest);
     }
-    const entry:Entry = {conv:start(options.sample,{owner:'owner_'+id,sessionId:'session_'+id,journeyId:'journey:recorded'}),conditions:[],delayMinutes:null};
     sessions.set(id,entry);
-    return {status:200,body:{id,provider:options.providerLabel,view:view(entry)}};
+  };
+  // A random session id is the capability to reopen that session. With a repository, an id that
+  // is no longer in memory (after a restart) is rebuilt by replaying its stored commands.
+  function open(body:unknown):Reply {
+    const wanted = field(body,'resume');
+    if (typeof wanted === 'string' && /^[a-z0-9]{16,64}$/.test(wanted)) {
+      const live = sessions.get(wanted);
+      if (live) return {status:200,body:{id:wanted,provider:options.providerLabel,resumed:true,view:view(live)}};
+      if (options.repository) {
+        let history;
+        try { history = options.repository.load('session:'+wanted); } catch { return fail(503,'store_unavailable'); }
+        if (history.length) {
+          const back = resume(options.sample,hostOf(wanted),history);
+          if (!back.ok) return fail(409,back.code);
+          const entry:Entry = {conv:back.value,conditions:[],delayMinutes:null};
+          keep(wanted,entry);
+          return {status:200,body:{id:wanted,provider:options.providerLabel,resumed:true,view:view(entry)}};
+        }
+      }
+    }
+    const id = newId();
+    if (!/^[a-z0-9]{16,64}$/.test(id)) return fail(500,'internal_invariant');
+    const entry:Entry = {conv:start(options.sample,hostOf(id)),conditions:[],delayMinutes:null};
+    keep(id,entry);
+    return {status:200,body:{id,provider:options.providerLabel,resumed:false,view:view(entry)}};
   }
 
   async function handle(method:string, path:string, body:unknown):Promise<Reply> {
     if (method !== 'POST') return fail(405,'method_not_allowed');
-    if (path === '/api/session') return open();
+    if (path === '/api/session') return open(body);
     if (path === '/api/cities') return {status:200,body:{now:(options.now ?? istNow)(),memory:options.memory ? options.memoryLabel ?? 'local' : 'off',cities:Object.entries(options.timetables ?? {}).map(([key,tt]) => ({key,
       name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence,validFrom:tt.feed.validFrom,validTo:tt.feed.validTo}))}};
     if (path.startsWith('/api/memory')) {
@@ -224,6 +248,12 @@ export function createApp(options:AppOptions) {
           const approval = field(body,'approval');
           if (typeof approval !== 'string') return fail(400,'invalid_approval');
           const r = path === '/api/confirm' ? confirm(entry.conv,approval) : decline(entry.conv,approval);
+          // Commit before acknowledging: new history entries reach the store first. If the store
+          // refuses (another writer, or it is gone), the session stays as it was.
+          if (options.repository && typeof id === 'string') {
+            try { for (const e of r.conversation.history.slice(entry.conv.history.length)) options.repository.append('session:'+id,e); }
+            catch { return fail(409,'store_conflict'); }
+          }
           entry.conv = r.conversation;
           return {status:200,body:{outcome:r.outcome,view:view(entry)}};
         }

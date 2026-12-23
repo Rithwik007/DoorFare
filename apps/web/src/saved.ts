@@ -31,3 +31,12 @@ export function storeOwner(owner:string) {
 export function clearOwner() {
   try { window.localStorage.removeItem(OWNER); } catch { /* nothing kept */ }
 }
+
+// The sample-night session id, so a reload reopens the same saved plan and locks.
+const SESSION = 'doorfare.session.v1';
+export function loadSession():string|null {
+  try { const v = window.localStorage.getItem(SESSION); return v && /^[a-z0-9]{16,64}$/.test(v) ? v : null; } catch { return null; }
+}
+export function storeSession(id:string) {
+  try { window.localStorage.setItem(SESSION,id); } catch { /* the session lasts this visit only */ }
+}

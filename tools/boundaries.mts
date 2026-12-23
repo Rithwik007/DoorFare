@@ -11,12 +11,12 @@ const rules: Readonly<Record<string, readonly string[]>> = {
   'packages/reality-checker': ['core'],
   'packages/storage': ['core'],
   'packages/timetable': [],
-  'packages/agent-orchestrator': ['core', 'reality-checker', 'timetable'],
+  'packages/agent-orchestrator': ['core', 'reality-checker', 'timetable', 'storage'],
   'apps/api': ['agent-orchestrator'],
   'apps/web': ['agent-orchestrator']
 };
 // The Node API may use prefixed builtins (http, crypto) like the orchestrator.
-const nodeHosts = new Set([agent, 'apps/api']);
+const nodeHosts = new Set([agent, 'packages/storage', 'apps/api']);
 
 function owner(file: string) {
   return file.split('/').slice(0, 2).join('/');

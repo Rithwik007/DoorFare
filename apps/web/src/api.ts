@@ -38,7 +38,7 @@ export const api = {
   stops:(city:string,q:string) => post<{stops:{name:string;modes:string[]}[]}>('/api/trip/stops',{city,q}),
   trip:(city:string,from:string,to:string,date:string,time:string,laterMinutes:number) =>
     post<{trip:TripView}>('/api/trip',{city,from,to,date,time,laterMinutes}),
-  open:() => post<{id:string;provider:string;view:CanvasView}>('/api/session',{}),
+  open:(resume:string|null) => post<{id:string;provider:string;resumed:boolean;view:CanvasView}>('/api/session',resume ? {resume} : {}),
   view:(id:string) => post<{view:CanvasView}>('/api/view',{id}),
   say:(id:string,message:string) => post<{turn:Turn;view:CanvasView}>('/api/say',{id,message}),
   confirm:(id:string,approval:string) => post<{outcome:Outcome;view:CanvasView}>('/api/confirm',{id,approval}),

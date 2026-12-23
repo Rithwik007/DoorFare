@@ -189,7 +189,9 @@ export function recordTool(last:Ledger|null,ctx:ToolContext,turn:number,name:Too
   }
 }
 
-export { start, say, confirm, decline, stopPrefixes } from './conversation.ts';
+export { start, say, confirm, decline, resume, stopPrefixes } from './conversation.ts';
+export { memoryRepository, openSqliteRepository, StoreFailure, validStream } from '@doorfare/storage';
+export type { Entry, Repository } from '@doorfare/storage';
 export type { Conversation, Pending, TurnResult, TurnRecord, Outcome } from './conversation.ts';
 export { scriptedProvider, proposalSchema } from './provider.ts';
 export type { Payload, Provider, Proposal, ScriptStep } from './provider.ts';

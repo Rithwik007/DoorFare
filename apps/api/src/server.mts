@@ -1,10 +1,10 @@
 // Local workspace server. Binds loopback only, serves the built web app from apps/web/dist
 // and the API under /api. Logs fixed event codes only: never bodies, messages or headers.
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { createMemory, localRules, parseSample } from '@doorfare/agent-orchestrator';
+import { createMemory, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
 import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
@@ -46,7 +46,14 @@ const memoryOff = (process.env.DOORFARE_MEMORY ?? '').trim().toLowerCase() === '
 const memoryLabel = memoryOff ? 'off' : hs.value ? 'hindsight' : 'local';
 const memory = memoryOff ? undefined : createMemory(hs.value ? hindsightPort(hs.value, globalThis.fetch) : fileMemoryPort(join(state, 'memory.json')),
   fileRegistry(join(state, 'memory-owners.json')), () => 'b_' + randomBytes(12).toString('base64url'));
-const app = createApp({memoryLabel, ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+// Durable sessions (decision 0013): SQLite in the state folder. DOORFARE_STORE=off keeps them in memory.
+const storeOff = (process.env.DOORFARE_STORE ?? '').trim().toLowerCase() === 'off';
+let repository: ReturnType<typeof openSqliteRepository> | undefined;
+if (!storeOff) {
+  try { mkdirSync(state, {recursive:true}); repository = openSqliteRepository(join(state, 'sessions.db')); }
+  catch { process.stderr.write('store_unavailable: sessions stay in memory\n'); }
+}
+const app = createApp({memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
   ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');
@@ -82,4 +89,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + '\n'));
