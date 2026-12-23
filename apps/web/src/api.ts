@@ -1,8 +1,9 @@
-import type { CanvasView, DoorView, ProgressView, RecoveryView, TripView } from '@doorfare/agent-orchestrator';
+import type { CanvasView, DoorView, GoKind, GoLeg, GoPanel, GoPlace, GoView, ProgressView, RecoveryView, RidePanel, TripView } from '@doorfare/agent-orchestrator';
 
 // The browser talks only to the local workspace server on its own origin. It never
 // calls a model, a provider or any other host, and it never computes a value it shows.
 
+export type { GoKind, GoLeg, GoLink, GoOption, GoPanel, GoPlace, GoTime, GoView, RidePanel } from '@doorfare/agent-orchestrator';
 export type { DoorView, TripLeg, TripOption, TripView } from '@doorfare/agent-orchestrator';
 export type { ProgressView, RecoveryView, RecoveryOption } from '@doorfare/agent-orchestrator';
 export type { CanvasView, CanvasLeg, CanvasTransfer, Gauge, DelayRow, Stamp } from '@doorfare/agent-orchestrator';
@@ -44,6 +45,11 @@ export type Preferences = Readonly<{transfer_buffer?:'standard'|'extra';walking_
 export type MemoryState = Readonly<{source:'local'|'hindsight'|'off';consent:boolean;used:boolean;note:string;preferences:Preferences}>;
 export type ClockReport = Readonly<{leg:string;event:'started'|'finished';time:string}>;
 export const api = {
+  goInfo:() => post<{now:{date:string;time:string};region:{name:string;attribution:string;licence:string}|null}>('/api/go/info',{}),
+  goPlaces:(q:string) => post<{places:GoPlace[]}>('/api/go/places',{q}),
+  go:(from:number,to:number,date:string,time:string,kind:GoKind) => post<{go:GoView}>('/api/go',{from,to,date,time,kind}),
+  goLeg:(l:Extract<GoLeg,{kind:'ride'}>) => post<{panel:GoPanel}>('/api/go/leg',{fromStop:l.fromStop,toStop:l.toStop,mode:l.mode,date:l.depart.date,after:l.depart.display,number:l.number}),
+  goRide:(metres:number,people:number,at:string) => post<{ride:RidePanel}>('/api/go/ride',{metres,people,at}),
   stopFile:(city:string,names:readonly string[]) => post<{stops:StopPoints[]}>('/api/stopfile',{city,names}),
   doorProgress:(r:DoorRequest,atStop:string) => post<{progress:DoorProgress}>('/api/door/progress',{...r,atStop}),
   memoryOwner:() => post<{owner:string}>('/api/memory/owner',{}),

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
+import { findPlaces, panelFor, planGo, ridePanel, acceptRecovery, activateTrip, answerDoor, checkProgress, reportsFromClock, canvasView, confirm, decline, previewRecovery, resume, doorIntentSchema, localRules, planDoorToDoor, planTrip, readDoorIntent, safeToSend, say, start,
   tripStopChoices, validOwner } from '@doorfare/agent-orchestrator';
 import type { CanvasView, Conversation, Memory, Provider, Repository, Timetable } from '@doorfare/agent-orchestrator';
 
@@ -16,6 +16,8 @@ export type AppOptions = Readonly<{sample:Sample; provider:()=>Provider; provide
   newId?:()=>string; timeoutMs?:number; now?:()=>Readonly<{date:string;time:string}>;
   // Compiled public timetables by city key (decision 0024). Optional: trip planning is off without them.
   timetables?:Readonly<Record<string,Timetable>>;
+  // The any-town network (decision 0037). Optional: without it the Travel page says so.
+  region?:Timetable;
   // Optional model that turns a door-to-door question into an intent object (decision 0027).
   intent?:(question:string)=>Promise<unknown>;
   // Experiential memory behind its port (decision 0028). Off without it: "No memory used".
@@ -207,6 +209,34 @@ export function createApp(options:AppOptions) {
         }
         const answer = intent ? {text:answerDoor(r.value,intent),intent:intent.intent,source:intentSource,lateMinutes:late} : null;
         return {status:200,body:{door:r.value,plannedAt:now.date+' '+now.time,answer}};
+      } catch { return fail(500,'internal_invariant'); }
+    }
+    if (path.startsWith('/api/go')) {
+      const get = (k:string) => field(body,k), text = (k:string,max = 40) => { const v = get(k); return typeof v === 'string' && v.length <= max ? v : null; };
+      const num = (k:string) => { const v = get(k); return typeof v === 'number' && Number.isSafeInteger(v) ? v : -1; };
+      try {
+        if (path === '/api/go/ride') {
+          const r = ridePanel({metres:num('metres'),people:num('people'),at:text('at') ?? ''});
+          return r.ok ? {status:200,body:{ride:r.value}} : fail(400,r.code);
+        }
+        const tt = options.region;
+        if (path === '/api/go/info') return {status:200,body:{now:(options.now ?? istNow)(),region:tt ? {name:tt.feed.name,attribution:tt.feed.attribution,licence:tt.feed.licence} : null}};
+        if (!tt) return fail(503,'no_region');
+        if (path === '/api/go/places') {
+          const q = text('q',80);
+          return q === null ? fail(400,'invalid_query') : {status:200,body:{places:findPlaces(tt,q,8)}};
+        }
+        if (path === '/api/go/leg') {
+          const r = panelFor(tt,{fromStop:num('fromStop'),toStop:num('toStop'),mode:text('mode') ?? '',date:text('date') ?? '',after:text('after') ?? '',number:text('number',80) ?? ''});
+          return r.ok ? {status:200,body:{panel:r.value}} : fail(400,r.code);
+        }
+        if (path === '/api/go') {
+          const kind = get('kind') ?? 'any';
+          if (kind !== 'any' && kind !== 'bus' && kind !== 'train') return fail(400,'invalid_kind');
+          const r = planGo(tt,{from:num('from'),to:num('to'),date:text('date') ?? '',time:text('time') ?? '',kind});
+          return r.ok ? {status:200,body:{go:r.value}} : {status:422,body:{error:r.code}};
+        }
+        return fail(404,'not_found');
       } catch { return fail(500,'internal_invariant'); }
     }
     if (path === '/api/trip/stops' || path === '/api/trip') {

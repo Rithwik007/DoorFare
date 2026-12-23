@@ -13,6 +13,7 @@ function Svg({title,children,...rest}:P & {children:React.ReactNode}) {
 }
 export const Walk = (p:P) => <Svg {...p}><circle cx="13" cy="4" r="1.8"/><path d="M10 21l2-6 3 3v4M9 12l2-4 3 1 2 3M11 8l-1 5 3 2"/></Svg>;
 export const Metro = (p:P) => <Svg {...p}><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9" cy="14" r=".8"/><circle cx="15" cy="14" r=".8"/></Svg>;
+export const Train = (p:P) => <Svg {...p}><path d="M7 3h10a3 3 0 0 1 3 3v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6a3 3 0 0 1 3-3z"/><path d="M4 11h16M12 3v8M7 18l-2 3M17 18l2 3"/><circle cx="8.5" cy="14.5" r=".8"/><circle cx="15.5" cy="14.5" r=".8"/></Svg>;
 export const Coach = (p:P) => <Svg {...p}><rect x="3" y="5" width="18" height="11" rx="2.5"/><path d="M3 11h18M7 16v2M17 16v2M8 5v6M13 5v6"/></Svg>;
 export const Bus = (p:P) => <Svg {...p}><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 10h14M8 18v2M16 18v2"/><circle cx="8.5" cy="14" r=".8"/><circle cx="15.5" cy="14" r=".8"/></Svg>;
 export const Lock = (p:P) => <Svg {...p}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></Svg>;

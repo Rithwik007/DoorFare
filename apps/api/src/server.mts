@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { createMemory, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
+import { createMemory, decodeTimetable, localRules, openSqliteRepository, parseSample } from '@doorfare/agent-orchestrator';
 import { randomBytes } from 'node:crypto';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
@@ -33,8 +33,11 @@ if (existsSync(packed)) for (const f of readdirSync(packed).filter(n => /^[a-z0-
   sources.set(f.replace(/\.json\.gz$/, ''), () => gunzipSync(readFileSync(join(packed, f))).toString('utf8'));
 if (existsSync(compiled)) for (const f of readdirSync(compiled).filter(n => /^[a-z0-9_-]+\.json$/.test(n)))
   sources.set(f.replace(/\.json$/, ''), () => readFileSync(join(compiled, f), 'utf8'));
+// The compact form of either (tools/build-region.mts) costs a fraction of the memory, so it wins (decision 0037).
+const load = (k: string) => existsSync(join(compiled, k + '.dft')) ? decodeTimetable(readFileSync(join(compiled, k + '.dft'))) : JSON.parse(sources.get(k)?.() ?? 'null');
 const timetables = Object.fromEntries([...sources.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-  .map(k => [k, JSON.parse(sources.get(k)?.() ?? 'null')]));
+  .map(k => [k, load(k)]));
+const region = existsSync(join(compiled, 'telangana.dft')) ? load('telangana') : undefined;
 const intent = chosen.provider === 'local_rules' ? undefined
   : chatIntent({baseUrl:chosen.baseUrl, model:chosen.model, apiKey:chosen.apiKey, fetch:globalThis.fetch});
 // Memory (decision 0028): Hindsight when HINDSIGHT_URL is set, otherwise the local file store.
@@ -75,7 +78,7 @@ const stopFile = (city: string) => {
   }
   return stopFiles.get(city) as ReturnType<NonNullable<Parameters<typeof createApp>[0]['stopFile']>>;
 };
-const app = createApp({stopFile, memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
+const app = createApp({...(region ? {region} : {}), stopFile, memoryLabel, ...(repository ? {repository} : {}), ...(memory ? {memory} : {}),sample:parsed.value, provider, providerLabel:label, timeoutMs:chosen.provider === 'local_rules' ? 5000 : 60000, timetables,
   ...(intent ? {intent} : {})});
 
 const dist = join(root, 'apps', 'web', 'dist');
@@ -114,4 +117,4 @@ createServer((req, res) => {
   if (!existsSync(target)) { res.writeHead(503, {'content-type':'text/plain'}); res.end('Build the web app first: npm.cmd run build:web'); return; }
   res.writeHead(200, {'content-type':types[extname(target)] ?? 'application/octet-stream'});
   res.end(readFileSync(target));
-}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));
+}).listen(port, host, () => process.stdout.write('DoorFare workspace on http://' + host + ':' + port + ' · provider: ' + label + ' · timetables: ' + (Object.keys(timetables).join(', ') || 'none') + ' · any-town: ' + (region ? region.stops.length + ' stops' : 'off') + ' · memory: ' + memoryLabel + ' · sessions: ' + (repository ? 'sqlite' : 'memory') + ' · gps stops: ' + (['hyderabad', 'bmtc'].filter(c => stopFile(c)).join(', ') || 'none') + '\n'));

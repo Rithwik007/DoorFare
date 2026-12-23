@@ -36,3 +36,13 @@ New-Item -ItemType Directory -Force data/raw
 Invoke-WebRequest https://raw.githubusercontent.com/Vonter/bmtc-gtfs/main/gtfs/bmtc.zip -OutFile data/raw/bmtc.zip
 node --max-old-space-size=6144 tools/build-timetable.mts bmtc data/raw/bmtc.zip "Bengaluru · BMTC buses" "Contains BMTC timetable data from the unofficial bmtc-gtfs dataset by Vonter, sourced from the Namma BMTC app" "ODbL-1.0"
 ```
+
+## Any-town network (decision 0037)
+
+`timetables/regions.json` pins each feed by address and SHA-256. This downloads what is missing and writes the compact files the server prefers:
+
+```powershell
+node --max-old-space-size=2000 tools/build-region.mts --fetch
+```
+
+Add `--regions-only` to skip the city packs. The feeds state no licence, so `data/` keeps them out of Git.

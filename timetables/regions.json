@@ -1,0 +1,11 @@
+{
+  "telangana": {
+    "title": "Telangana buses + all-India trains",
+    "attribution": "Bus times: TGSRTC, via reclaim.city (India_GTFS). Train times: unofficial community timetable of Indian Railways by P. Radha Krishna, via India_GTFS",
+    "licence": "No licence stated by the sources; student project use, with credit",
+    "feeds": [
+      { "key": "tgsrtc-state", "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/telangana/tgsrtc.zip", "sha256": "11b1164914ad1d6480df7911d68a04f05e9e16788ab048547feb38343edc0c9c" },
+      { "key": "indian-railways", "url": "https://raw.githubusercontent.com/reclaimchennai/India_GTFS/main/india/indian-railways.zip", "sha256": "69dea85654b37462385d617fa0b904e61a9ba03817db297510beee7ba3ef1b48", "ignoreFeedDates": true }
+    ]
+  }
+}

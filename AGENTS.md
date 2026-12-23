@@ -2,6 +2,8 @@
 
 DoorFare helps people plan door-to-door journeys between Hyderabad and Bengaluru. It accounts for getting to the boarding point, travelling between cities and reaching the final door. It explains changes to connections while protecting the traveller’s commitments.
 
+**Scope note.** [Decision 0036](docs/decisions/0036-india-wide-travel.md) widens the product from one corridor to any town in India, in phases. [Decision 0037](docs/decisions/0037-any-town-engine-and-panels.md) describes what is built.
+
 **Current milestone**
 
 Stages 0 to 2: a person can change their arrival time, see the next viable bus and understand the change with the network disabled. No machine learning, no GPS, no live provider calls.

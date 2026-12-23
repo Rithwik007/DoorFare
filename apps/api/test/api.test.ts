@@ -402,3 +402,34 @@ test('Hindsight timeout: 90 s by default for a slow free host, HINDSIGHT_TIMEOUT
   assert.equal(hindsightTimeout({HINDSIGHT_TIMEOUT_MS:'20000'}),20_000);
   for (const bad of ['0','999','120001','abc','12.5','-5']) assert.equal(hindsightTimeout({HINDSIGHT_TIMEOUT_MS:bad}),90_000,bad);
 });
+
+test('0037 any-town routes: off without a region, closed on bad input, and answered with one',async()=>{
+  const base = {sample,newId:ids,providerLabel:'fake',provider:localRules};
+  const off = createApp(base);
+  assert.equal(json(await off.handle('POST','/api/go/info',{})).region,null);
+  assert.equal((await off.handle('POST','/api/go/places',{q:'x'})).status,503);
+  assert.equal((await off.handle('POST','/api/go/ride',{metres:5000,people:2,at:'08:00'})).status,200);
+  assert.equal((await off.handle('POST','/api/go/ride',{metres:5000.5,people:2,at:'08:00'})).status,400);
+  const at = (m:number) => [10+m/111_195,20].map(v => v.toFixed(6)).join(',');
+  const built = compileTimetable({'stops.txt':`stop_id,stop_name,stop_lat,stop_lon\nA,Arula Bus Station,${at(0)}\nB,Bela Bus Station,${at(60_000)}`,'routes.txt':'route_id,route_short_name,route_type\nR,77,3',
+    'trips.txt':'route_id,service_id,trip_id\nR,ALL,t','stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nt,08:00:00,08:00:00,A,1\nt,09:30:00,09:30:00,B,2',
+    'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20261201,20271231'},{name:'r',attribution:'synthetic',licence:'test',places:true});
+  if (!built.ok) assert.fail(built.code);
+  const app = createApp({...base,region:built.value});
+  const place = async (q:string) => ((json(await app.handle('POST','/api/go/places',{q})).places as Body[])[0] as Body).id;
+  const ask = {from:await place('arula'),to:await place('bela'),date:'2026-12-23',time:'07:00'};
+  const r = await app.handle('POST','/api/go',ask), leg = (((json(r).go as Body).options as Body[])[0] as Body).legs as Body[];
+  assert.deepEqual([r.status,leg[0]?.number,(leg[0]?.depart as Body).display],[200,'77','08:00']);
+  assert.equal((await app.handle('POST','/api/go/leg',{fromStop:leg[0]?.fromStop,toStop:leg[0]?.toStop,mode:'bus',date:'2026-12-23',after:'08:00',number:'77'})).status,200);
+  assert.equal((await app.handle('POST','/api/go/leg',{fromStop:0,toStop:99,mode:'bus',date:'2026-12-23',after:'08:00',number:'77'})).status,400);
+  assert.equal((await app.handle('POST','/api/go',{...ask,kind:'plane'})).status,400);
+  assert.equal((await app.handle('POST','/api/go',{...ask,from:'1'})).status,422);
+  assert.equal((await app.handle('POST','/api/go/other',{})).status,404);
+});
+
+test('0037 every regional feed is pinned to an https address and a SHA-256, and is never tracked',()=>{
+  const regions = JSON.parse(readFileSync(new URL('timetables/regions.json',root),'utf8')) as Record<string,{attribution:string;feeds:{url:string;sha256:string}[]}>;
+  for (const r of Object.values(regions)) { assert.ok(r.attribution.length > 20); for (const f of r.feeds) { assert.match(f.url,/^https:\/\//); assert.match(f.sha256,/^[0-9a-f]{64}$/); } }
+  assert.match(readFileSync(new URL('.gitignore',root),'utf8'),/^\/?data\/?/m);
+  assert.match(readFileSync(new URL('Dockerfile',root),'utf8'),/build-region\.mts --fetch && rm -rf data\/raw/);
+});

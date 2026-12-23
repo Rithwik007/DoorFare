@@ -1,8 +1,13 @@
-export type { Feed, Pattern, Route, Service, Timetable } from './types.ts';
+export type { Feed, Pattern, Place, Route, Service, Timetable, Times } from './types.ts';
 export { rows, gtfsSeconds } from './csv.ts';
 export { compile, compileFeeds, minorUnits } from './compile.ts';
 export type { CompileError, CompileOptions, FeedFiles } from './compile.ts';
 export { activeServices, latestStart, search, shiftDate } from './raptor.ts';
 export type { Journey, Query, Ride, SearchError, Walk } from './raptor.ts';
+export { decodeTimetable, encodeTimetable } from './pack.ts';
+export { departures } from './departures.ts';
+export type { Departure } from './departures.ts';
+export { findPlaces, tidy } from './places.ts';
+export type { PlaceChoice } from './places.ts';
 export { findStops, groups, stopsNamed } from './stops.ts';
 export type { StopChoice } from './stops.ts';

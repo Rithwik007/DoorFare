@@ -1,6 +1,6 @@
 # 0036 · From one corridor to any trip in India
 
-**Status** · Proposed. Direction requested by Rithwik on 23 December 2026. The data downloads and the use of feeds with no stated licence wait for an explicit yes.
+**Status** · Accepted by Rithwik on 23 December 2026, including the two downloads and the use of feeds with no stated licence for this student project. Point 6 (SQLite) is replaced by the compact packs of decision 0037.
 
 ## Context
 

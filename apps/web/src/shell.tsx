@@ -2,13 +2,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { onSlow } from './api.ts';
-import { Database, Flask, Gauge, Home, Route } from './icons.tsx';
+import { Coach, Database, Flask, Gauge, Home, Route } from './icons.tsx';
 
 // App shell (docs/design/dashboard.md): a dark navigation rail on desktop, a bottom tab bar on
 // phones, and a top bar with the page title and live status.
 
-export type Page = 'plan'|'tonight'|'cities'|'lab'|'data';
+export type Page = 'go'|'plan'|'tonight'|'cities'|'lab'|'data';
 export const pages:readonly Readonly<{id:Page;name:string;short:string;icon:(p:{className?:string})=>ReactNode;blurb:string}>[] = [
+  {id:'go',name:'Travel',short:'Travel',icon:Coach,blurb:'Any town to any town, by bus and train.'},
   {id:'plan',name:'Plan your night',short:'Plan',icon:Home,blurb:'Your booked bus in, the whole night out.'},
   {id:'tonight',name:'Tonight',short:'Tonight',icon:Gauge,blurb:'Your plan, live: leave-home time, the door, late-bus re-plans.'},
   {id:'cities',name:'City trips',short:'Trips',icon:Route,blurb:'Any metro or city-bus trip, on the published timetables.'},
@@ -34,8 +35,8 @@ function Logo({compact}:{compact?:boolean}) {
 export function Sidebar({page,go,status}:{page:Page;go:(p:Page)=>void;status:Status}) {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col bg-sidebar px-3 py-5 text-sidebar-ink lg:flex" aria-label="Main navigation">
-      <button type="button" onClick={() => go('plan')} className="px-3 text-left" aria-label="DoorFare home"><Logo/></button>
-      <p className="mt-1 px-3 text-[12px] text-sidebar-mute">Door to door, overnight</p>
+      <button type="button" onClick={() => go('go')} className="px-3 text-left" aria-label="DoorFare home"><Logo/></button>
+      <p className="mt-1 px-3 text-[12px] text-sidebar-mute">Door to door, any town</p>
       <nav className="mt-7 space-y-0.5">
         {pages.map(p => {
           const active = page === p.id, Icon = p.icon, locked = p.id === 'tonight' && !status.hasPlan;
@@ -96,7 +97,7 @@ export function Topbar({page,actions}:{page:Page;actions?:ReactNode}) {
 
 export function MobileTabs({page,go}:{page:Page;go:(p:Page)=>void}) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Main navigation">
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Main navigation">
       {pages.map(p => {
         const active = page === p.id, Icon = p.icon;
         return (

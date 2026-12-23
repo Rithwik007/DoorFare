@@ -1,29 +1,23 @@
+import { flatOf } from './flat.ts';
 import type { Timetable } from './types.ts';
 
 // Round-based public transit search (RAPTOR, Delling et al. 2012) over a compiled timetable.
 // Integer seconds throughout. Each round adds one vehicle; the result is the Pareto set of
 // (arrival time, number of vehicles). Deterministic: ties break on stop and trip order.
 
-export type Ride = Readonly<{kind:'ride'; route:number; headsign:string; from:number; to:number; depart:number; arrive:number; stops:number}>;
+export type Ride = Readonly<{kind:'ride'; route:number; headsign:string; from:number; to:number; depart:number; arrive:number; stops:number;
+  // Where the vehicle ends its run, for "towards" when the feed names no destination.
+  last:number}>;
 export type Walk = Readonly<{kind:'walk'; from:number; to:number; depart:number; arrive:number}>;
 export type Journey = Readonly<{depart:number; arrive:number; rides:number; legs:readonly (Ride|Walk)[]}>;
 export type Query = Readonly<{date:string; from:readonly number[]; to:readonly number[]; departAfter:number;
-  maxRides?:number; changeSeconds?:number; walkScale?:readonly [number,number]}>;
+  maxRides?:number; changeSeconds?:number; walkScale?:readonly [number,number];
+  // Service days to look at besides today: long trains board on day 2 or 3 of their run, and an
+  // evening search needs tomorrow's early departures. Default: yesterday only (decision 0037).
+  daysBack?:number; daysAhead?:number;
+  // Kinds of service to leave out, for "bus only" or "train only".
+  without?:readonly ('metro'|'bus'|'rail'|'other')[]}>;
 export type SearchError = 'invalid_date'|'invalid_time'|'no_stops'|'outside_feed'|'invalid_walk';
-
-type Index = {byStop:number[][]; walks:[number,number][][]};
-const cache = new WeakMap<Timetable,Index>();
-function index(tt:Timetable):Index {
-  const hit = cache.get(tt);
-  if (hit) return hit;
-  const byStop:number[][] = tt.stops.map(() => []);
-  tt.patterns.forEach((p,pi) => p.stops.forEach(s => { const list = byStop[s]; if (list && list.at(-1) !== pi) list.push(pi); }));
-  const walks:[number,number][][] = tt.stops.map(() => []);
-  for (const [a,b,s] of tt.footpaths) walks[a]?.push([b,s]);
-  const built = {byStop,walks};
-  cache.set(tt,built);
-  return built;
-}
 
 // Gregorian weekday (0 = Monday) without host date APIs.
 function weekday(y:number,m:number,d:number) {
@@ -68,78 +62,77 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
   if (!from.length || !to.size) return {ok:false,code:'no_stops'};
   const compact = q.date.replaceAll('-','');
   if ((tt.feed.validFrom && compact < tt.feed.validFrom) || (tt.feed.validTo && compact > tt.feed.validTo)) return {ok:false,code:'outside_feed'};
-  const {byStop,walks} = index(tt);
-  const today = activeServices(tt,q.date), yesterday = activeServices(tt,shiftDate(q.date,-1));
+  const f = flatOf(tt), {stops:ps,arr:A,dep:D,callAt,callPattern,callPos,walkAt,walkTo,walkSeconds} = f;
+  const back = q.daysBack ?? 1, ahead = q.daysAhead ?? 0;
+  if (![back,ahead].every(v => Number.isSafeInteger(v) && v >= 0 && v <= 6)) return {ok:false,code:'invalid_time'};
+  // [offset added to a trip's times, services running on that service day]: today, then back, then ahead.
+  const days:(readonly [number,Set<string>])[] = [[0,activeServices(tt,q.date)]];
+  for (let d = 1, on = q.date; d <= back; d++) { on = shiftDate(on,-1); days.push([-86_400*d,activeServices(tt,on)]); }
+  for (let d = 1, on = q.date; d <= ahead; d++) { on = shiftDate(on,1); days.push([86_400*d,activeServices(tt,on)]); }
+  const without = new Set<string>(q.without ?? []);
+  // Per service day, whether each service runs; the last slot is "unknown service", never running.
+  const running = days.map(([offset,on]) => ({offset,on:Uint8Array.from([...f.serviceIds.map(id => on.has(id) ? 1 : 0),0])}));
   // 120 s to change between vehicles at one stop: assumed placeholder (decision 0024).
   const rounds = (q.maxRides ?? 4)+1, change = q.changeSeconds ?? 120;
   const INF = Number.MAX_SAFE_INTEGER;
-  const best = new Array<number>(n).fill(INF);
-  const tau:number[][] = [], labels:(Label|undefined)[][] = [];
-  const start = new Array<number>(n).fill(INF), startLabel:(Label|undefined)[] = new Array(n);
+  const best = new Float64Array(n).fill(INF);
+  const tau:Float64Array[] = [], labels:(Label|undefined)[][] = [];
+  const start = new Float64Array(n).fill(INF), startLabel:(Label|undefined)[] = new Array(n);
   let marked = new Set<number>();
   for (const s of from) { start[s] = q.departAfter; startLabel[s] = {kind:'origin',round:0}; best[s] = q.departAfter; marked.add(s); }
-  for (const s of from) for (const [b,raw] of walks[s] ?? []) {
-    const sec = pace(raw), t = q.departAfter+sec;
+  for (const s of from) for (let w = walkAt[s] ?? 0; w < (walkAt[s+1] ?? 0); w++) {
+    const b = walkTo[w] ?? 0, sec = pace(walkSeconds[w] ?? 0), t = q.departAfter+sec;
     if (t < (start[b] ?? INF)) { start[b] = t; startLabel[b] = {kind:'walk',round:0,from:s,seconds:sec}; best[b] = Math.min(best[b] ?? INF,t); marked.add(b); }
   }
   tau.push(start); labels.push(startLabel);
 
-  // Trips active for this query: today's at offset 0, yesterday's past-midnight part shifted back a day.
-  const trips = (pi:number) => {
-    const p = tt.patterns[pi];
-    const lanes:{offset:number;list:number[]}[] = [{offset:0,list:[]},{offset:-86_400,list:[]}];
-    p?.trips.forEach((t,ti) => {
-      if (today.has(t.service)) lanes[0]?.list.push(ti);
-      if (yesterday.has(t.service) && (t.arr.at(-1) ?? 0) >= 86_400) lanes[1]?.list.push(ti);
-    });
-    return lanes;
-  };
-  const lanesCache = new Map<number,ReturnType<typeof trips>>();
-
   for (let k = 1; k < rounds && marked.size; k++) {
     const prev = tau[k-1] ?? start;
-    const cur = [...prev], lab:(Label|undefined)[] = [...(labels[k-1] ?? [])];
+    const cur = prev.slice(), lab:(Label|undefined)[] = [...(labels[k-1] ?? [])];
     let bound = INF;
     for (const t of to) bound = Math.min(bound,best[t] ?? INF);
     const queue = new Map<number,number>();
-    for (const s of marked) for (const pi of byStop[s] ?? []) {
-      const pos = tt.patterns[pi]?.stops.indexOf(s) ?? -1;
+    for (const s of marked) for (let c = callAt[s] ?? 0; c < (callAt[s+1] ?? 0); c++) {
+      const pi = callPattern[c] ?? 0, pos = callPos[c] ?? 0;
+      if (without.size && without.has(f.modes[f.route[pi] ?? -1] ?? 'other')) continue;
       const was = queue.get(pi);
-      if (pos >= 0 && (was === undefined || pos < was)) queue.set(pi,pos);
+      if (was === undefined || pos < was) queue.set(pi,pos);
     }
-    const improved = new Set<number>();
+    const improved = new Set<number>(), before = labels[k-1] ?? [];
     for (const [pi,first] of queue) {
-      const p = tt.patterns[pi];
-      if (!p) continue;
-      let lanes = lanesCache.get(pi);
-      if (!lanes) { lanes = trips(pi); lanesCache.set(pi,lanes); }
-      for (const {offset,list} of lanes) {
-        if (!list.length) continue;
-        let trip = -1, boardPos = -1, boardStop = -1;
-        for (let i = first; i < p.stops.length; i++) {
-          const s = p.stops[i] ?? -1;
-          const tr = trip >= 0 ? p.trips[list[trip] ?? -1] : undefined;
-          if (tr) {
-            const arr = (tr.arr[i] ?? 0)+offset;
-            if (arr < Math.min(best[s] ?? INF, bound)) {
+      const len = f.stopCount[pi] ?? 0, sBase = f.stopAt[pi] ?? 0, tBase = f.timeAt[pi] ?? 0, count = f.tripCount[pi] ?? 0, svc = f.tripAt[pi] ?? 0;
+      // Trips never overtake, so the first trip starts and the last trip ends the pattern's day.
+      const opens = D[tBase] ?? 0, closes = A[tBase+count*len-1] ?? 0;
+      for (const {offset,on} of running) {
+        if (closes+offset < q.departAfter || opens+offset >= bound) continue;
+        let trip = -1, row = 0, boardPos = -1, boardStop = -1;
+        for (let i = first; i < len; i++) {
+          const s = ps[sBase+i] ?? 0;
+          if (trip >= 0) {
+            const arr = (A[row+i] ?? 0)+offset;
+            if (arr < (best[s] ?? INF) && arr < bound) {
               cur[s] = arr; best[s] = arr; improved.add(s);
-              if (to.has(s)) bound = Math.min(bound,arr);
-              lab[s] = {kind:'ride',round:k,pattern:pi,trip:list[trip] ?? -1,offset,board:boardPos,alight:i,from:boardStop};
+              if (to.has(s)) bound = arr;
+              lab[s] = {kind:'ride',round:k,pattern:pi,trip,offset,board:boardPos,alight:i,from:boardStop};
             }
           }
           const ready = prev[s] ?? INF;
           if (ready === INF) continue;
-          const need = ready + (labels[k-1]?.[s]?.kind === 'ride' ? change : 0);
-          // Earliest trip at this stop departing at or after `need` (binary search; FIFO lane).
-          let lo = 0, hi = list.length;
-          while (lo < hi) { const mid = (lo+hi) >> 1; if (((p.trips[list[mid] ?? 0]?.dep[i] ?? 0)+offset) >= need) hi = mid; else lo = mid+1; }
-          if (lo < list.length && (trip < 0 || lo < trip)) { trip = lo; boardPos = i; boardStop = s; }
+          // Catching an earlier trip is only possible if we are here before the current one leaves.
+          if (trip >= 0 && (D[row+i] ?? 0)+offset < ready) continue;
+          const need = ready + (before[s]?.kind === 'ride' ? change : 0) - offset;
+          // Earliest trip leaving this stop at or after `need` (binary search), then the first that runs that day.
+          let lo = 0, hi = trip < 0 ? count : trip;
+          while (lo < hi) { const mid = (lo+hi) >> 1; if ((D[tBase+mid*len+i] ?? 0) >= need) hi = mid; else lo = mid+1; }
+          const end = trip < 0 ? count : trip;
+          while (lo < end && !on[f.service[svc+lo] ?? -1]) lo++;
+          if (lo < end) { trip = lo; row = tBase+lo*len; boardPos = i; boardStop = s; }
         }
       }
     }
     // One walking hop after riding.
-    for (const s of [...improved]) for (const [b,raw] of walks[s] ?? []) {
-      const sec = pace(raw), t = (cur[s] ?? INF)+sec;
+    for (const s of [...improved]) for (let w = walkAt[s] ?? 0; w < (walkAt[s+1] ?? 0); w++) {
+      const b = walkTo[w] ?? 0, sec = pace(walkSeconds[w] ?? 0), t = (cur[s] ?? INF)+sec;
       if (t < Math.min(cur[b] ?? INF, best[b] ?? INF)) { cur[b] = t; best[b] = t; lab[b] = {kind:'walk',round:k,from:s,seconds:sec}; improved.add(b); }
     }
     tau.push(cur); labels.push(lab);
@@ -165,10 +158,10 @@ export function search(tt:Timetable, q:Query):Readonly<{ok:true;value:readonly J
         s = l.from;
         continue;
       }
-      const p = tt.patterns[l.pattern], tr = p?.trips[l.trip];
-      if (!p || !tr) break;
-      legs.push({kind:'ride',route:p.route,headsign:tr.headsign,from:l.from,to:s,
-        depart:(tr.dep[l.board] ?? 0)+l.offset,arrive:(tr.arr[l.alight] ?? 0)+l.offset,stops:l.alight-l.board});
+      const row = (f.timeAt[l.pattern] ?? 0)+l.trip*(f.stopCount[l.pattern] ?? 0);
+      legs.push({kind:'ride',route:f.route[l.pattern] ?? 0,headsign:tt.patterns[l.pattern]?.headsign?.(l.trip) ?? tt.patterns[l.pattern]?.trips[l.trip]?.headsign ?? '',from:l.from,to:s,
+        depart:(D[row+l.board] ?? 0)+l.offset,arrive:(A[row+l.alight] ?? 0)+l.offset,stops:l.alight-l.board,
+        last:ps[(f.stopAt[l.pattern] ?? 0)+(f.stopCount[l.pattern] ?? 1)-1] ?? s});
       s = l.from; round -= 1;
     }
     legs.reverse();

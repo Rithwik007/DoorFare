@@ -1,4 +1,5 @@
 import { gtfsSeconds, rows } from './csv.ts';
+import { buildPlaces } from './places.ts';
 import type { Pattern, Route, Timetable } from './types.ts';
 
 export type FeedFiles = Readonly<Record<string,string|undefined>>;
@@ -6,7 +7,14 @@ export type CompileOptions = Readonly<{name:string; attribution:string; licence:
   walkMetresPerSecond?:number; maxWalkMetres?:number; detour?:number;
   // Getting into a metro station from the street (stairs, security, platform) and out again.
   // Assumed placeholders (decision 0024): 240 s in, 120 s out.
-  stationEntrySeconds?:number; stationExitSeconds?:number}>;
+  stationEntrySeconds?:number; stationExitSeconds?:number;
+  // Railway stations often stand further from the bus stand than city stops do from each other, and
+  // need time to find the platform. Off unless given (decision 0037).
+  railWalkMetres?:number; railEntrySeconds?:number;
+  // Leave out trips whose own times imply an impossible speed (km/h). Off unless given (decision 0037).
+  maxBusKmh?:number; maxRailKmh?:number;
+  // Build the any-town place list.
+  places?:boolean}>;
 export type CompileError = 'missing_file'|'no_stops'|'no_trips';
 
 const R = 6_371_000;
@@ -41,6 +49,7 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   Readonly<{ok:true;value:Timetable}|{ok:false;code:CompileError}> {
   const speed = options.walkMetresPerSecond ?? 1.2, limit = options.maxWalkMetres ?? 400, detour = options.detour ?? 1.3;
   const entry = options.stationEntrySeconds ?? 240, exit = options.stationExitSeconds ?? 120;
+  const railLimit = Math.max(limit,options.railWalkMetres ?? limit), railEntry = options.railEntrySeconds ?? 0;
   const stops:{name:string;group:number;zone?:string;mode?:'metro'|'bus'|'rail'|'other'}[] = [];
   const coords:([number,number]|null)[] = [];
   const services:Record<string,{days:number[];start:string;end:string;added:string[];removed:string[]}> = {};
@@ -50,7 +59,19 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   const patternMap = new Map<string,{route:number;stops:number[];trips:Trip[]}>();
   const fares:Record<string,number> = {};
   const currencies = new Set<string>();
-  let validFrom = '', validTo = '';
+  let validFrom = '', validTo = '', impossible = 0;
+  // A minute's grace, because feeds round to whole minutes; hops under 2 km are left alone.
+  const tooFast = (list:readonly {stop:number;arr:number;dep:number}[], cap:number) => {
+    let far = 0;
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i-1], b = list[i], x = a && coords[a.stop], y = b && coords[b.stop];
+      if (!a || !b || !x || !y) continue;
+      const d = metres(x,y);
+      far += d;
+      if (d >= 2000 && d*3.6 > cap*(b.arr-a.dep+60)) return true;
+    }
+    return far >= 2000 && far*3.6 > cap*((list.at(-1)?.arr ?? 0)-(list[0]?.dep ?? 0)+60);
+  };
   const versions:string[] = [];
 
   for (const {key,files} of feeds) {
@@ -125,6 +146,8 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
       if (kept.length < 2) continue;
       const info = tripInfo.get(id);
       if (!info) continue;
+      const mode = routes[info.route]?.mode, cap = mode === 'rail' ? options.maxRailKmh : mode === 'bus' ? options.maxBusKmh : undefined;
+      if (cap !== undefined && tooFast(kept,cap)) { impossible++; continue; }
       const pkey = info.route+':'+kept.map(x => x.stop).join(',');
       let p = patternMap.get(pkey);
       if (!p) { p = {route:info.route,stops:kept.map(x => x.stop),trips:[]}; patternMap.set(pkey,p); }
@@ -174,6 +197,10 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
     for (const s of p.stops) { const stop = stops[s]; if (stop && mode && stop.mode !== 'metro') stop.mode = mode; }
   }
 
+  // How many patterns call at each stop: a rough measure of how well known a place is.
+  const weights = new Int32Array(stops.length);
+  for (const p of patterns) for (const s of new Set(p.stops)) weights[s] = (weights[s] ?? 0)+1;
+
   // Walking links from straight-line distance with a detour factor, on a coarse grid, across feeds.
   const footpaths:[number,number,number][] = [];
   const cell = 0.005, grid = new Map<string,number[]>();
@@ -181,17 +208,22 @@ export function compileFeeds(feeds:readonly Readonly<{key:string;files:FeedFiles
   coords.forEach((c,i) => {
     if (!c) return;
     const gy = Math.floor(c[0]/cell), gx = Math.floor(c[1]/cell);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    // One grid cell is at least 480 m wide in India, so the reach grows with the longest link.
+    const reach = stops[i]?.mode === 'rail' ? Math.ceil(railLimit/480) : railLimit > limit ? Math.ceil(railLimit/480) : 1;
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
       for (const j of grid.get((gy+dy)+':'+(gx+dx)) ?? []) {
         const d = j === i ? Infinity : coords[j] ? metres(c,coords[j]) : Infinity;
-        if (d > limit) continue;
+        const intoRail = stops[j]?.mode === 'rail' && stops[i]?.mode !== 'rail', outRail = stops[i]?.mode === 'rail' && stops[j]?.mode !== 'rail';
+        if (d > (intoRail || outRail ? railLimit : limit)) continue;
         const into = stops[j]?.mode === 'metro' && stops[i]?.mode !== 'metro', out = stops[i]?.mode === 'metro' && stops[j]?.mode !== 'metro';
-        footpaths.push([i,j,Math.max(30,Math.ceil(d*detour/speed)) + (into ? entry : out ? exit : 0)]);
+        footpaths.push([i,j,Math.max(30,Math.ceil(d*detour/speed)) + (into ? entry : out ? exit : 0) + (intoRail ? railEntry : 0)]);
       }
     }
   });
   return {ok:true,value:{
     feed:{name:options.name,attribution:options.attribution,licence:options.licence,validFrom,validTo,version:versions.join('+')},
     stops,services,routes,patterns,footpaths,access:{entry,exit},
+    ...(impossible ? {dropped:impossible} : {}),
+    ...(options.places ? {places:buildPlaces(stops,stops.map(s => s.mode),weights,(a,b) => { const x = coords[a], y = coords[b]; return x && y ? metres(x,y) : Infinity; })} : {}),
     ...(Object.keys(fares).length && currencies.size === 1 ? {fares,currency:[...currencies][0] ?? ''} : {})}};
 }
