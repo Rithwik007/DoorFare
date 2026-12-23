@@ -22,7 +22,7 @@
 
 ## Not verified
 
-- How long Vercel waits on an external rewrite before giving up. Memory writes take 28 to 41 seconds on the free host. Checked on the live Vercel site after the first deploy; see the progress log.
+- How long Vercel waits on an external rewrite before giving up. Memory writes take 28 to 41 seconds on the free host. Checked on door-fare.vercel.app on 23 December 2026: a 92-second memory write (memory service waking) still returned 200 through the rewrite.
 
 ## Consequences
 
