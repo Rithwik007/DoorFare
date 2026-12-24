@@ -184,7 +184,7 @@ function LiveBox({l,credit}:{l:LiveLeg;credit:string|null}) {
         {l.seen ? <span className="ml-auto text-[12px] font-normal text-mute">{l.seen}</span> : null}</p>
       {l.depart || l.arrive ? <p className="mt-1.5 text-[13px]">{l.depart ? <>Expected about <b className="num">{l.depart}</b> at your stop</> : null}{l.depart && l.arrive ? ' · ' : null}{l.arrive ? <>arriving about <b className="num">{l.arrive}</b></> : null}</p> : null}
       {l.detail ? <p className="mt-1 text-[12.5px] text-mute">{l.detail}</p> : null}
-      {l.state === 'live' ? <p className="mt-1.5 text-[12.5px] font-medium">Forecasts can be 10 minutes out or more, and the bus can come early. Be at the stop well before.</p> : null}
+      {l.state === 'live' ? <p className="mt-1.5 text-[12.5px] font-medium">Forecasts can be 10 minutes out or more, and a bus shown on time can come early. Be at the stop at least 10 minutes before the published time.</p> : null}
       {strong && credit ? <p className="mt-2 text-[11.5px] text-faint">{credit}. Expected times are the source’s forecast.</p> : null}
     </div>
   );

@@ -91,6 +91,18 @@ test('0039 an early forecast never tells anyone the bus leaves before its publis
   assert.deepEqual([v.legs[0]?.headline,v.legs[0]?.depart,v.legs[0]?.late,v.risks],['On time','09:05',0,[]]);
 });
 
+test('0039 a tracker more than ten minutes ahead of the timetable is a doubt, not "On time"',async()=>{
+  // The next stop, Bela, is due at 09:00. Exactly ten minutes ahead is believed; a second more is not.
+  const at = async (s:number) => (await ask(T(8,30),[{id:'L1_1',calls:[[4,T(9,0)-s],[9,T(9,50)]]}],undefined,undefined,'bela')).legs[0];
+  assert.deepEqual([(await at(600))?.headline,(await at(600))?.state],['On time','live']);
+  const doubt = await at(601);
+  assert.deepEqual([doubt?.headline,doubt?.state,doubt?.depart,doubt?.arrive,doubt?.late],['Tracker does not fit the timetable','quiet',null,null,null]);
+  assert.match(doubt?.detail ?? '',/ahead of its times/);
+  // A bus waiting at its first stop is early by nature.
+  const first = (await ask(T(6,30),[{id:'L1_1',calls:[[1,T(6,31)],[4,T(9,0)],[9,T(10,0)]]}])).legs[0];
+  assert.equal(first?.state,'live');
+});
+
 test('0039 "due now" with no forecast behind it is said in words, not as a time',async()=>{
   const now = T(9,8), v = await ask(now,[{id:'L1_1',calls:[[4,now-20],[9,T(10,5)]]}],undefined,undefined,'bela');
   assert.deepEqual([v.legs[0]?.headline,v.legs[0]?.depart,v.legs[0]?.late],['Due at Bela Bus Station now',null,null]);

@@ -15,7 +15,7 @@ const checked = ['Every time and fare comes from a timetable search or your own 
   'Your booked bus is never moved, and a leg you mark as booked is never re-planned'];
 const notDone = ['No live tracking for trains, metro, Karnataka or Maharashtra buses, or city trips','No bookings, seats or payments','No bus or train fares: the timetables do not publish them','In Plan your night, the intercity bus times are the ones you enter',
   'Reporting cut-off at the bus station is unknown','Bengaluru city-bus fares are not published'];
-const states = [['Telangana','All TGSRTC buses and Hyderabad Metro','Few buses can be tracked live'],['Andhra Pradesh','APSRTC buses across the state','Most running buses can be tracked live'],
+const states = [['Telangana','All TGSRTC buses and Hyderabad Metro','About 1 scheduled bus in 8 can be tracked live by day, very few late at night'],['Andhra Pradesh','APSRTC buses across the state','About 4 scheduled buses in 10 can be tracked live by day'],
   ['Karnataka','Reserved long-distance buses only','No live tracking'],['Maharashtra','MSRTC buses from some towns; none starting from Mumbai, Thane, Nagpur, Chhatrapati Sambhajinagar, Nanded, Satara or Dhule. Times after the first stop are estimates','No live tracking'],['All India','Trains, from an unofficial timetable','No live tracking: use NTES']] as const;
 const photos = [
   {src:'./images/metro-hyderabad.jpg',title:'Hyderabad Metro near Begumpet',by:'iMahesh',licence:'CC BY-SA 4.0'},

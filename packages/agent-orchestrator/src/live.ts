@@ -25,6 +25,9 @@ export const feedLimit = 300, signalLimit = 900;
 // The longest delay believed from each network. Nearly every TGSRTC match we saw was about two hours
 // late, which fits a bus attached to an earlier run far better than a late bus.
 const believed:Readonly<Record<string,number>> = Object.freeze({apsrtc:14_400,tgsrtc:1800});
+// By day one TGSRTC tracker in six is more than this far ahead of its trip, and those are the ones that pass
+// a stop long before its time; no APSRTC tracker is (decision 0039, daytime table).
+const ahead = 600;
 const DAY = 86_400, IST = 19_800;
 function clock(at:number, way:'down'|'up'):string {
   const s = ((at+IST)%DAY+DAY)%DAY, r = (way === 'down' ? s-s%60 : Math.ceil(s/60)*60)%DAY, p = parseSeconds(String(r));
@@ -81,15 +84,16 @@ export function liveView(tt:Timetable, refs:readonly LiveRef[], feeds:Readonly<R
       const early = u.seen < departAt-600;
       const gone = at < 0 || at > ref.alight, there = gone ? null : call(ref.alight);
       known.push({leg:freeze({state:'passed' as const,headline:early ? 'Tracker does not fit the timetable' : gone ? 'This bus has already passed '+name(ref.alight) : 'This bus has already left '+name(ref.board),
-        detail:early ? 'It shows the bus past '+name(ref.board)+' before it is due there. Check with the bus station.' : gone ? null : nextStop ? 'Next stop: '+nextStop+'.' : null,tone:'warn' as const,depart:null,arrive:there === null || early ? null : clock(there,'up'),late:null,nextStop:gone || early ? null : nextStop,seen,at:early ? null : where}),
+        detail:early ? 'It shows the bus past '+name(ref.board)+' before it is due there. Check with the bus station.' : gone ? null : nextStop ? 'Next stop: '+nextStop+'.'+(network === 'tgsrtc' ? ' TGSRTC trackers sometimes jump ahead and back, so check before giving up.' : '') : null,tone:'warn' as const,depart:null,arrive:there === null || early ? null : clock(there,'up'),late:null,nextStop:gone || early ? null : nextStop,seen,at:early ? null : where}),
         departAt,arriveAt:early ? arriveAt : there ?? arriveAt,expected:there !== null && !early});
       continue;
     }
+    if (at > 0 && first < -ahead) { known.push(plain(blank('quiet','Tracker does not fit the timetable','It shows the bus well ahead of its times, so it may be following another run. Showing scheduled times.'))); continue; }
     const boardAt = call(ref.board), alightAt = call(ref.alight);
     // A bus does not leave a stop before its published time.
     const leaves = boardAt === null ? null : Math.max(boardAt,departAt), late = leaves === null ? null : Math.max(0,Math.round((leaves-departAt)/60));
     // With no forecast, a bus last heard short of your stop after its time is late by at least that much.
-    // About one overdue tracker in six stays on the same stop for 20 minutes while still sending
+    // Between one overdue tracker in twelve (daytime) and one in six (late evening) stays on the same stop for 20 minutes
     // (decision 0039), so a long overdue next stop is a warning that the bus may be further along.
     const nextDue = midnight+(trip.stops[at]?.arrive ?? 0), overdue = next.time <= feed.at+5 && u.seen-nextDue >= 1200;
     const starts = at === 0 && ref.board === 0;
