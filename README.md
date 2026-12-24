@@ -1,55 +1,112 @@
 # DoorFare
 
-DoorFare plans door-to-door journeys between Hyderabad and Bengaluru. Its deterministic TypeScript core checks which connections fit, protects booked legs and explains changes to time and cost. The [new direction](docs/decisions/0008-neuro-symbolic-direction.md) adds a conversational orchestrator that will ask about preferences and explain verified alternatives. Every time, fare and transfer gap must come from deterministic tools.
+DoorFare plans journeys from door to door. It began with one overnight trip, Hyderabad to Bengaluru, and now finds buses, trains and the Hyderabad Metro between any two towns its timetables cover. It shows live APSRTC and TGSRTC buses where they can be tracked, and re-plans the end of a trip when a bus runs late.
+
+**Open it:** [door-fare.vercel.app](https://door-fare.vercel.app). The free server sleeps when unused, so the first request can take a minute.
+
+This is a B.Tech minor project by Rithwik at VNR VJIET, Hyderabad. DoorFare sells nothing and books nothing.
+
+## The rule behind it
+
+Ordinary, repeatable code works out every time, fare, transfer gap and delay. A language model may work out what you are asking and phrase an answer, but **it is never the source of a number**. A reply containing a number that did not come from a checked result is refused, and the checked explanation is shown instead. Without a model, a built-in rule reader answers. [Decision 0008](docs/decisions/0008-neuro-symbolic-direction.md) explains why.
+
+## What it does
+
+| Page | What you can do |
+|---|---|
+| **Travel** | Search between any two towns, stations or village stops by bus, train and metro. Open a leg for the day's direct services, booking links and live status. Show the trip on a map with the live bus. |
+| **Plan your night** | Enter an overnight bus you have booked, Hyderabad to Bengaluru. DoorFare works out when to leave home and how to reach your door, and never moves the booked bus. |
+| **Tonight** | See the saved plan, re-plan for a late bus, ask questions, or match your location to your own stops. The last plan opens without a network. |
+| **City trips** | Metro and city buses in Hyderabad, city buses in Bengaluru. |
+| **Replay lab** | One recorded night with every checker: what-if arrivals, delays, locking a booked leg, re-planning after you confirm, and the copilot. |
+| **Data & privacy** | Where the numbers come from, what is not known, and what stays on your device. |
+
+## What is covered
+
+| Area | Timetables | Live buses |
+|---|---|---|
+| Telangana | All TGSRTC buses, Hyderabad Metro with fares | About 1 scheduled bus in 8 by day, very few late at night |
+| Andhra Pradesh | APSRTC | About 4 scheduled buses in 10 by day |
+| Karnataka | Reserved long-distance buses only, plus Bengaluru city buses in City trips | None |
+| Maharashtra | MSRTC from some towns, later stops estimated | None |
+| All India | Trains, from an unofficial timetable | None |
+
+The live shares were measured on one weekday morning, 24 December 2026 ([decision 0039](docs/decisions/0039-live-buses.md)).
+
+**What it cannot tell you:** bus or train fares, seats, boarding rules, the station's reporting cut-off, or cab prices. Those stay "unknown" and are never shown as zero. An auto estimate is offered in Telangana only. Live forecasts can be ten minutes out or more.
 
 ## Status
 
-- **Milestone 1 · Complete for the pinned sample.** The [replay](docs/milestone-1.md) and [standalone page](demo/doorfare.html) share the deterministic core. Rithwik confirmed [both browser checks](docs/milestone-1-browser-checks.md) (verified with DevTools Offline, network adapters connected).
-- **Milestone 2 · Not started.** Simulate delays at each transfer, account for supplied conditions and check feasibility.
-- **Milestone 3 · Not started.** Add tool contracts, persistent trip records, the orchestrator, disruption recovery and preference memory.
-- **Milestone 4 · Not started.** Put the chat copilot beside the journey timeline in a web workspace.
-- **Milestone 5 · Not started.** After Milestone 3, test simulated progress first. [Proposed decision 0015](docs/decisions/0015-on-device-tracking-boundary.md) covers optional foreground matching and manual fallback.
+| Milestone | State |
+|---|---|
+| 1. Deterministic core and offline replay | Complete for the recorded trip |
+| 2. Reality checker | Built: delays at each transfer, conditions, feasibility checks |
+| 3. Orchestrator, storage and memory | Built: checked tools, confirmations, late-bus recovery, restart-safe sessions, optional memory |
+| 4. Web workspace | Built and deployed |
+| 5. Progress and location | Built: manual reports and on-device GPS matching. Not yet tried on a real phone |
+| Beyond the first plan | Any-town travel, live buses, live map |
 
-The `.md` files are the source of truth. The older `.docx` copies are stale.
+[The requirements table](docs/traceability.md) lists what is built, partly built and not built. Ticket import, walk-up rules, alerts and reminders are not built. Tests with a real phone and a screen reader are still to do.
 
-## Open the offline demo
+## Run it on your computer
 
-Double-click `demo/doorfare.html` in File Explorer. The single file contains the replay and its private sample. Keep it private. It opens from disk without a server, installation or network connection.
-
-Edit **Arrival at Kempegowda** using HH:MM or HH:MM:SS and press Enter or **Recalculate**. Try 04:30:00 and then 04:30:01. The extra second moves the recommendation from 04:45 to 04:55. **Reset** restores the recorded comparison. Closing and reopening starts from 04:37. Edits stay in the open page only.
-
-To regenerate the file after source changes, use PowerShell at the project root with Node 24 and the locked development dependencies installed.
-
-```powershell
-npm.cmd --offline run build:demo
-Invoke-Item -LiteralPath .\demo\doorfare.html
-```
-
-Run `npm.cmd --offline test` to check the committed file against a fresh build and the replay results. The [manual checklist](docs/milestone-1-browser-checks.md) records the accepted browser results.
-
-## Run the replay
-
-From the repository root in PowerShell, use Node 24 with the project dependencies installed. Disconnect from the network and run any of these commands.
+You need Windows, Node.js 24 and npm. In PowerShell, from the project folder:
 
 ```powershell
-npm.cmd --offline run replay
-npm.cmd --offline run replay -- --arrival 04:30:01
-npm.cmd --offline --silent run replay -- --arrival 04:30 --json
+npm.cmd ci --ignore-scripts --no-audit --no-fund
 ```
 
-The default command prints the number of [required checks](docs/milestone-1-coverage.md) passed, compares two arrivals at Kempegowda, then explains the journey and ₹1,045 indicative fare. At 04:30 the 04:45 departure qualifies. One second later the next recommendation is 04:55. The edit changes only that calculation. Use HH:MM or HH:MM:SS on 17 December 2026. Use npm’s silent option for JSON without npm’s own banner.
+```powershell
+npm.cmd run workspace
+```
 
-This private comparison covers one adult and 42 retained onward options. It cannot establish boarding rights, reporting or terminal cut-offs, step-free access, current seats, checkout price or actual arrival. It makes no live request and performs no transaction.
+Then open http://127.0.0.1:8787. Plan your night, City trips and the Replay lab work straight away. Two parts need more setup:
 
-## Read in this order
+- **Travel** needs the regional timetables, which state no licence and so are not in this repository. [Timetable data](docs/timetables.md) and [decision 0037](docs/decisions/0037-any-town-engine-and-panels.md) explain the build; the Docker image does it by itself.
+- **A language model** is optional. Copy `.env.example` to `.env` and add a provider and key. Never commit `.env`.
 
-1. [Browser experiment and evidence](research/README.md) covers exactly what worked without credentials or screenshots and where it can fail.
-2. [Software requirements](docs/01-Requirements.md) define passenger outcomes, evidence limits and release checks.
-3. [Build and verification plan](docs/02-Implementation.md) describes the five milestones and their checks.
+To put it online, follow the [deployment guide](docs/deploy.md).
+
+## Test it
+
+```powershell
+npm.cmd --offline test
+```
+
+This runs the type checks and every test. It needs no network, browser or server.
+
+## Smaller demos
+
+- **Offline page.** Double-click `demo/doorfare.html`. Change **Arrival at Kempegowda** to 04:30:00, then 04:30:01: one second moves the recommended bus from 04:45 to 04:55. Rebuild the page with `npm.cmd --offline run build:demo`.
+- **Command line.** `npm.cmd --offline run replay -- --arrival 04:30:01` explains the same recorded trip and its ₹1,045 indicative fare.
+
+The [demo script](docs/demo-script.md) walks through the whole website for a presentation.
+
+## How the code is arranged
+
+| Folder | Job |
+|---|---|
+| `packages/core` | Times, money, journeys, booked-leg locks. Depends on nothing |
+| `packages/reality-checker` | Delays, transfers, feasibility, recovery |
+| `packages/timetable` | Reads timetables and searches them |
+| `packages/storage` | Saved sessions |
+| `packages/agent-orchestrator` | Tools, fact checking, copilot, travel and live views |
+| `apps/api`, `apps/web` | The server and the website |
+| `research` | The first evidence from the operator's site. Research only, never used by the product |
+
+## Read next
+
+1. [Demo script](docs/demo-script.md)
+2. [Requirements](docs/01-Requirements.md) and [their state today](docs/traceability.md)
+3. [Decisions](docs/decisions), one file each
+4. [Progress log](docs/progress-log.md)
+5. [Browser experiment and evidence](research/README.md)
+
+The `.md` files are the source of truth. The older `.docx` copies are stale. Timetable credits and licences are in [NOTICE](timetables/NOTICE.md).
 
 ## Decisions from the notebook
 
-These answers describe intended behaviour and research limits. The status list above identifies what runs today.
+These answers come from the design stage and explain the thinking. Some describe features that are not built, such as ticket import and walk-up trips. The status section above says what runs today.
 
 ### Can a browser agent do what a person did on TGSRTC?
 
@@ -85,7 +142,7 @@ Your reservation stays fixed. Your ride to the station, walking time, departure 
 
 ### Can I see where I am and what comes next?
 
-Milestone 5 proposes optional on-device location only while the journey is active and the page is in the foreground. Manual progress remains available without location. Tracking while the phone is locked or the page is closed is outside this scope. Show current leg, last reliable position and age, next stop, remaining stops, destination alert and next connection. Use the rider’s position to guide that rider. A passenger on a parallel road does not establish the location of a public bus. When GPS is denied, the passenger can choose a stop manually. [Where is My Train](https://play.google.com/store/apps/details?id=com.whereismytrain.android) describes cell-tower positioning onboard. The proposed matcher uses a private local stop file and keeps raw fixes on the device. It assumes no access to another app’s location data or private cell-tower database.
+Yes, on Tonight, if you turn it on. Location is used only while the page is open. Manual progress remains available without location. Tracking while the phone is locked or the page is closed is outside this scope. The aim is to show the current leg, next stop, remaining stops and next connection; destination alerts are not built. Use the rider’s position to guide that rider. A passenger on a parallel road does not establish the location of a public bus. When GPS is denied, the passenger can choose a stop manually. [Where is My Train](https://play.google.com/store/apps/details?id=com.whereismytrain.android) describes cell-tower positioning onboard. The matcher compares fixes with the stops in your own plan and keeps raw fixes on the device. It assumes no access to another app’s location data or private cell-tower database.
 
 ### What does confirmed or inferred tracking mean?
 
@@ -93,4 +150,4 @@ A fresh public record explicitly linked to the right service date and trip confi
 
 ### What can the copilot tell me about a delay?
 
-If the two schedules disagree, DoorFare shows both and plans from the later arrival. The copilot will explain the resulting change using only the tool’s facts and reason codes. If only some fares are known, the traveller sees a subtotal. If all fares are missing, the total stays unknown. DoorFare uses deterministic calculations for arrivals and fares.
+If the two schedules disagree, DoorFare shows both and plans from the later arrival. The copilot explains the resulting change using only the tool’s facts and reason codes. If only some fares are known, the traveller sees a subtotal. If all fares are missing, the total stays unknown. DoorFare uses deterministic calculations for arrivals and fares.

@@ -7,10 +7,10 @@ Revised 20 December 2026 under [decision 0008](decisions/0008-neuro-symbolic-dir
 | Milestone | Status | Deliverable and exit test |
 |---|---|---|
 | 1. Deterministic core, replay and offline browser bundle | Complete for the pinned sample | Rithwik confirmed [Checks 2 and 3](milestone-1-browser-checks.md) on 20 December 2026 (verified with DevTools Offline, network adapters connected). |
-| 2. Reality checker | Not started | Build the reality-checker package. Use the transfer-cliff simulator to test four delays at each transfer. Apply supplied conditions including walking pace, report slack in seconds and flag fragile connections using a supplied threshold. Report a feasibility score with named conflicts. A hard failure blocks the option. |
-| 3. Orchestration and memory | Not started | Introduce tool contracts, a hard-state store, an orchestrator loop, disruption recovery and preference memory. Recheck supplied progress and explain when no change is needed. Demonstrate recovery without changing a locked leg or acting without confirmation. |
-| 4. Split-screen web workspace | Not started | Place the chat copilot on the left and the journey timeline on the right. Show that both report the same checked numbers and that the traveller controls changes to the active trip. |
-| 5. Progress tracking | Not started | Follow [P1–P5](blueprint/05-roadmap.md) after Milestone 3. Prove progress and slack on simulated traces first. Add foreground-only local matching, manual input and confirmation before any change. |
+| 2. Reality checker | Built | Build the reality-checker package. Use the transfer-cliff simulator to test four delays at each transfer. Apply supplied conditions including walking pace, report slack in seconds and flag fragile connections using a supplied threshold. Report a feasibility score with named conflicts. A hard failure blocks the option. |
+| 3. Orchestration and memory | Built | Introduce tool contracts, a hard-state store, an orchestrator loop, disruption recovery and preference memory. Recheck supplied progress and explain when no change is needed. Demonstrate recovery without changing a locked leg or acting without confirmation. |
+| 4. Split-screen web workspace | Built and deployed | Place the chat copilot on the left and the journey timeline on the right. Show that both report the same checked numbers and that the traveller controls changes to the active trip. |
+| 5. Progress tracking | Built, not yet tried on a real phone | Follow [P1–P5](blueprint/05-roadmap.md) after Milestone 3. Prove progress and slack on simulated traces first. Add foreground-only local matching, manual input and confirmation before any change. |
 
 ### Original stages and their current scope
 

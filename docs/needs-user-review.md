@@ -31,3 +31,4 @@
 - **0039 Live buses** · Limits chosen: feed under 5 min old, bus heard within 15 min, TGSRTC delays over 30 min doubted, any tracker over 10 min ahead doubted. Accuracy measured on one late evening and one weekday morning (24 December 2026); other hours and days are not measured.
 - **0040 Live map** · Uses OpenStreetMap's free tiles, fine for a student project; a busy launch needs a tile provider and the operators' permission to show positions.
 - **0042 Hardening** · Search accepts one or two wrong letters in a town name. Seven district towns have hand-checked joins (Bhongir, Jagtial, Mahabubnagar, Srikalahasti, Madanapalle, Anakapalle, Proddatur) and three have preferred spellings; please report any other town that opens the wrong place.
+- **0043 Misplaced facts** · A copilot reply about a missed bus is refused if it uses the times of that bus, and one fixed sentence names the backup. A few correct replies are refused too.
