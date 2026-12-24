@@ -111,6 +111,16 @@ function factText(l:Ledger, field:string) {
   return f.rendered;
 }
 
+// "What if I miss it?" has one checked answer, used when a model's reply to that question is refused.
+function missedAnswer(l:Ledger, message:string):string|undefined {
+  if (!/\bmiss(ed)?\b/i.test(message)) return undefined;
+  const id = (field:string) => l.facts.find(x => !x.stale && x.field === field)?.id;
+  const main = id('primary.route'), backup = id('backup.route'), at = id('backup.departure.value');
+  if (!main || !backup || !at) return undefined;
+  const r = renderReply(l,'If you miss {{'+main+'}}, the backup is {{'+backup+'}} at {{'+at+'}}.');
+  return r.ok ? r.text : undefined;
+}
+
 type Options = Readonly<{timeoutMs?:number;maxIterations?:number;
   // What memory holds for this traveller, read by the host before the turn (decision 0028).
   memory?:Readonly<{used:boolean;preferences:Preferences}>|null}>;
@@ -159,7 +169,7 @@ export async function say(conv:Conversation, message:string, provider:Provider, 
     const proposal = parsed.data;
     if (proposal.kind === 'reply') {
       const rendered = renderReply(ledger,proposal.template);
-      return rendered.ok ? done('replied',i,rendered.text) : done('reply_rejected:'+rendered.code,i);
+      return rendered.ok ? done('replied',i,rendered.text) : done('reply_rejected:'+rendered.code,i,missedAnswer(ledger,message));
     }
     const signature = JSON.stringify(proposal);
     if (seen.has(signature)) return done('repeated_call',i);

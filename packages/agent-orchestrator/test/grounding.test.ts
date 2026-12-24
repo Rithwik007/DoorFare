@@ -125,7 +125,7 @@ test('R24 valid slots render locally and a scenario cannot lose its visible labe
 });
 
 test('A08 hostile literals, malformed slots and absent facts return the same-plan explanation and exact spans',()=>{
-  assert.deepEqual(replyCodes,['ungrounded_literal','unknown_slot','stale_slot','malformed_slot','empty_reply','scenario_slot_without_label']);
+  assert.deepEqual(replyCodes,['ungrounded_literal','unknown_slot','stale_slot','malformed_slot','empty_reply','scenario_slot_without_label','misplaced_slot']);
   const examples = [
     ...['Arrive 05:12','04:55','₹1,045','₹999','ten minutes','bus7stop','KBS-3A','Express',
       'Christ Central Campus','Ⅲ','１２','अन्य','third','twenty-five','5pm','⅓','1.5','half an hour',

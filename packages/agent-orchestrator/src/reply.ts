@@ -3,7 +3,7 @@ import { original } from './ledger.ts';
 import type { Fact, Ledger } from './ledger.ts';
 
 export const replyCodes=Object.freeze(['ungrounded_literal','unknown_slot','stale_slot','malformed_slot',
-  'empty_reply','scenario_slot_without_label'] as const);
+  'empty_reply','scenario_slot_without_label','misplaced_slot'] as const);
 type Code=typeof replyCodes[number];
 type Span=Readonly<{start:number;end:number}>;
 const glue='a an the your you can should would will may if it is are be to from for at on in by with and or then '+
@@ -23,6 +23,18 @@ export const replyVocabulary=Object.freeze(glue.split(' '));
 function forbidden(word:string) {
   const lower=word.toLowerCase();
   return words.split(' ').includes(lower) || !glue.split(' ').includes(lower);
+}
+// Times that belong to the recommended bus. They are wrong in any sentence about missing it, and after
+// the backup has been named, however true they are on their own (decision 0021, addendum).
+const ofRecommended=new Set(['earliest.departure.value','primary.departure.value','primary.gate.value',
+  'connection.facts.primary.slack','best.departure','best.gateArrival']);
+function misplaced(raw:string,parts:readonly (Span & {fact:Fact})[]) {
+  return parts.find(p=>{
+    if (!ofRecommended.has(p.fact.field)) return false;
+    const end=/[.!?\n]/.exec(raw.slice(p.end))?.index ?? raw.length;
+    return /\bmiss(ed)?\b/i.test(raw.slice(0,p.end+end)) ||
+      parts.some(q=>q.end<=p.start && q.fact.field.startsWith('backup.'));
+  });
 }
 function local(f:Fact) {
   const label=f.provenance==='scenario'?'what-if · ':f.provenance==='adjusted'?'what-if adjusted · ':'';
@@ -56,6 +68,8 @@ export function renderReply(l:Ledger,raw:unknown) {
     } else if (!/^[ \n.,!?:]+$/.test(token) && forbidden(token)) return reject('ungrounded_literal',start,end);
   }
   if (!parts.length) return reject('ungrounded_literal',0,raw.length);
+  const wrong=misplaced(raw,parts);
+  if (wrong) return reject('misplaced_slot',wrong.start,wrong.end);
   let text='',cursor=0;
   const bindings=parts.map(({start,end,fact})=>{
     text+=raw.slice(cursor,start);

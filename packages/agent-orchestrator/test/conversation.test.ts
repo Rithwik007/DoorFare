@@ -69,6 +69,34 @@ test('R23 a reply with a literal number falls back to the checked explanation',a
   assert.equal(turn.text,conversation.ledger.fallback);
 });
 
+test('R23 A08 a reply about a missed bus never carries the times of the bus that was missed',async()=>{
+  // Both wrong sentences came from the real model on 24 December 2026: every value was a checked fact,
+  // but 05:22 and the 3 minutes belong to KBS-3A, the bus the traveller has just missed.
+  const good = 'If you miss KBS-3A, the backup is 356-M at 05:00.';
+  const gate = (p:Payload) => slot(p,'estimated gate arrival'), backup = (p:Payload) => slot(p,'backup service'),
+    at = (p:Payload) => slot(p,'backup departure'), main = (p:Payload) => slot(p,'recommended service');
+  const ask = async (template:(p:Payload)=>string, message = 'What if I miss the city bus?') =>
+    (await say(fresh(),message,scriptedProvider([{reply:p => ({kind:'reply',template:template(p)})}]))).turn;
+  for (const wrong of [
+    (p:Payload) => 'If you miss '+main(p)+' take '+backup(p)+' at '+at(p)+' and reach the gate at '+gate(p)+'.',
+    (p:Payload) => 'If you miss '+backup(p)+' you can take '+main(p)+' or backup for arrival at '+gate(p)+'.',
+    (p:Payload) => 'Take '+backup(p)+' at '+at(p)+'. Reach the gate at '+gate(p)+'.',
+    (p:Payload) => 'Reach the gate at '+gate(p)+' if you miss '+main(p)+'.'
+  ]) {
+    const turn = await ask(wrong);
+    assert.equal(turn.stop,'reply_rejected:misplaced_slot');
+    assert.equal(turn.text,good);
+  }
+  // Right sentences still pass, including the whole plan with its backup last.
+  const right = await ask(p => 'If you miss '+main(p)+' take '+backup(p)+' at '+at(p)+'.');
+  assert.deepEqual([right.stop,right.text],['replied','If you miss KBS-3A take 356-M at 05:00.']);
+  const whole = await ask(p => 'Take '+main(p)+' at '+slot(p,'recommended departure')+', gate at '+gate(p)+'. Backup: '+backup(p)+' at '+at(p)+'.','Which bus?');
+  assert.deepEqual([whole.stop,whole.text],['replied','Take KBS-3A at 04:55, gate at 05:22. Backup: 356-M at 05:00.']);
+  // Any other rejected reply to the same question gets the same useful answer; other questions keep the old one.
+  assert.equal((await ask(() => 'Arrive at 05:22.')).text,good);
+  assert.notEqual((await ask(() => 'Arrive at 05:22.','When do I leave?')).text,good);
+});
+
 test('R22 an arrival the traveller never typed is refused before any tool runs',async()=>{
   const p = scriptedProvider([call({kind:'call',tool:'planJourney',arrival:'04:03'})]);
   const {turn,conversation} = await say(fresh(),'What if I arrive at 04:30?',p);

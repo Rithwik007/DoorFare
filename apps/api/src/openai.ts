@@ -26,6 +26,8 @@ export const instructions = [
   'already in your list, so your next answer must be a reply. Never call a tool listed in alreadyCalled.',
   'For a question unrelated to this trip, reply with a template that restates the plan using its slots.',
   'Example reply: {"kind":"reply","template":"Take {{f7}} at {{f8}} and reach the gate at {{f9}}."}',
+  'If the question is about missing the recommended bus, use only the backup facts: the recommended departure, its gate',
+  'arrival and its time to spare belong to the bus that was missed. The gate time after the backup is not known.',
   'In a reply template write every value as a slot {{fN}}',
   'using the fact id whose label matches; separate slots with spaces or punctuation. Use only these words: '+
     replyVocabulary.join(' ')+'.',
